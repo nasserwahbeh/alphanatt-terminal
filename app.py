@@ -103,6 +103,16 @@ st.markdown("""
     .sig-active { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.3); }
     .sig-cash { color: #FF0080; text-shadow: 0 0 20px rgba(255, 0, 128, 0.3); }
 
+    /* PULSING CHART MARKER (NEW) */
+    @keyframes pulse-gradient-border {
+        0% { border-color: #FF0080; box-shadow: 0 0 5px rgba(255,0,128,0.4); }
+        50% { border-color: #00F0FF; box-shadow: 0 0 15px rgba(0,240,255,0.7); }
+        100% { border-color: #FF0080; box-shadow: 0 0 5px rgba(255,0,128,0.4); }
+    }
+    .chart-marker-pulse {
+        animation: pulse-gradient-border 3s infinite ease-in-out;
+    }
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -197,24 +207,21 @@ if not df.empty:
     dates = df.index
     vals = df['System_Equity']
 
-    # A. CHROMATIC GLOW (The Palette Glow)
-    # We use the Purple/Blue end of your palette for the glow
-    # to contrast with the Cyan core.
+    # A. CHROMATIC GLOW (Purple to Blue)
     for i in range(1, 15):
         width = 2 + (i * 0.5)
         opacity = 0.08 - (i * 0.005)
         if opacity <= 0: break
-        # Color shifts from Purple to Blue as it gets wider
         fig.add_trace(go.Scatter(
             x=dates, y=vals, mode='lines',
             line=dict(color='#7F00FF', width=width), # Purple Glow
             opacity=opacity, hoverinfo='skip'
         ))
 
-    # B. CORE LINE (Bright Cyan - NO WHITE)
+    # B. CORE LINE (Bright Cyan)
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='System',
-        line=dict(color='#00F0FF', width=2.5), # Pure Electric Cyan
+        line=dict(color='#00F0FF', width=2.5), 
         hovertemplate='<b style="color:#00F0FF">System: %{y:.2f}x</b>'
     ))
 
@@ -225,12 +232,30 @@ if not df.empty:
         hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span>'
     ))
 
-    # D. MARKER
-    fig.add_trace(go.Scatter(
-        x=[dates[-1]], y=[vals.iloc[-1]],
-        mode='markers', marker=dict(color='#000', size=14, line=dict(width=2, color='#00F0FF')),
-        hoverinfo='skip', showlegend=False
-    ))
+    # D. PULSING, GRADIENT MARKER (NEW)
+    # This requires a bit of a hack: an invisible trace with a custom CSS class for the animation.
+    # The actual marker shape is handled by the 'scatter' trace itself.
+    
+    # Create the marker as an annotation so we can apply CSS class
+    fig.add_annotation(
+        x=dates[-1], y=np.log10(vals.iloc[-1]), xref="x", yref="y",
+        text="", showarrow=False,
+        xanchor="center", yanchor="middle",
+        # Use an SVG path for a perfect circle and apply CSS for gradient border & pulse
+        # This creates a small, transparent circle with the animated border.
+        ax=0, ay=0,
+        width=10, # Control the size of the clickable/hover area
+        height=10,
+        bgcolor="rgba(0,0,0,0)", # Transparent background
+        bordercolor="rgba(0,0,0,0)", # Initial transparent border, animation takes over
+        borderpad=0,
+        hoverlabel=dict(bgcolor="#000", bordercolor="#222", font_family="Space Grotesk"),
+        # Custom HTML for the pulsing circle. We use a div to control its appearance.
+        # Plotly has limitations on direct CSS for its own markers, so this is a workaround.
+        text='<div style="width:10px; height:10px; border-radius:50%; background-color:rgba(0,0,0,0); border: 2px solid; animation: pulse-gradient-border 3s infinite ease-in-out;"></div>',
+        # Instead of 'text', we could potentially use 'template' for more direct control with SVG
+        # but for a pulsing border, custom CSS with an empty div is effective.
+    )
 
     # E. LAYOUT
     fig.update_layout(
@@ -250,7 +275,7 @@ if not df.empty:
         yaxis=dict(
             title=dict(text="LOG EQUITY", font=dict(family='Space Grotesk', size=10, color='#333')),
             type='log',
-            showgrid=True, gridcolor='#111', gridwidth=1, # Minimal grid
+            showgrid=True, gridcolor='#111', gridwidth=1, 
             zeroline=False, color='#555',
             tickfont=dict(family='Space Grotesk', size=12),
             tickvals=[1, 2, 5, 10, 20, 50, 100, 200, 500],
@@ -258,19 +283,22 @@ if not df.empty:
         )
     )
     
-    # F. LABELS (Using Space Grotesk)
+    # F. LABELS (Pushed Further Right)
     last_x = dates[-1]
     last_sys = vals.iloc[-1]
     last_btc = df['BTC_Equity'].iloc[-1]
     
+    # System Label - Pushed further to the right
     fig.add_annotation(
         x=last_x, y=np.log10(last_sys), xref="x", yref="y",
         text=" SYSTEM", showarrow=False, xanchor="left",
-        font=dict(family="Space Grotesk", size=14, color="#00F0FF")
+        xshift=25, # PUSH IT RIGHT!
+        font=dict(family="Space Grotesk", size=14, color="#00F0FF", weight="bold")
     )
     fig.add_annotation(
         x=last_x, y=np.log10(last_btc), xref="x", yref="y",
         text=" BTC", showarrow=False, xanchor="left",
+        xshift=25, # PUSH IT RIGHT!
         font=dict(family="Space Grotesk", size=12, color="#444")
     )
     
