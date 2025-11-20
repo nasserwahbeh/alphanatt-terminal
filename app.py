@@ -224,7 +224,7 @@ if not df.empty:
     # D. MARKER (UPDATED: Size reduced to 8)
     fig.add_trace(go.Scatter(
         x=[dates[-1]], y=[vals.iloc[-1]],
-        mode='markers', marker=dict(color='#000', size=8, line=dict(width=2, color='#00F0FF')),
+        mode='markers', marker=dict(color='#000', size=4, line=dict(width=2, color='#00F0FF')),
         hoverinfo='skip', showlegend=False
     ))
 
@@ -262,13 +262,13 @@ if not df.empty:
     fig.add_annotation(
         x=last_x, y=np.log10(last_sys), xref="x", yref="y",
         text=" SYSTEM", showarrow=False, xanchor="left",
-        xshift=20, # Pushed further right
+        xshift=10, # Pushed further right
         font=dict(family="Space Grotesk", size=14, color="#00F0FF")
     )
     fig.add_annotation(
         x=last_x, y=np.log10(last_btc), xref="x", yref="y",
         text=" BTC", showarrow=False, xanchor="left",
-        xshift=20, # Pushed further right
+        xshift=10, # Pushed further right
         font=dict(family="Space Grotesk", size=12, color="#444")
     )
     
