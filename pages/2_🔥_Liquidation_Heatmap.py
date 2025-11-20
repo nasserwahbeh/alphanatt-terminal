@@ -4,6 +4,7 @@ import numpy as np
 import yfinance as yf
 import plotly.graph_objects as go
 from datetime import datetime, timedelta
+from scipy.signal import argrelextrema
 import sys
 import os
 
@@ -15,7 +16,7 @@ from utils import inject_custom_css
 st.set_page_config(page_title="Liq Heatmap | AlphaNatt", page_icon="🔥", layout="wide", initial_sidebar_state="collapsed")
 inject_custom_css()
 
-# --- CSS ---
+# --- CSS OVERRIDES ---
 st.markdown("""
 <style>
     [data-testid="stSidebar"] { display: none; }
@@ -31,23 +32,24 @@ st.markdown("""
 
 # --- SETTINGS ---
 TIME_MODES = {
-    "12 Hours": {"interval": "5m",  "days": 0.5},
-    "24 Hours": {"interval": "5m",  "days": 1},
-    "48 Hours": {"interval": "15m", "days": 2},
-    "3 Days":   {"interval": "15m", "days": 3},
-    "1 Week":   {"interval": "30m", "days": 7},
-    "2 Weeks":  {"interval": "60m", "days": 14},
-    "1 Month":  {"interval": "60m", "days": 30},
-    "3 Months": {"interval": "1d",  "days": 90},
-    "6 Months": {"interval": "1d",  "days": 180},
-    "1 Year":   {"interval": "1d",  "days": 365},
+    "12 Hours": {"interval": "5m",  "days": 0.5, "pivot_len": 5},
+    "24 Hours": {"interval": "5m",  "days": 1,   "pivot_len": 10},
+    "48 Hours": {"interval": "15m", "days": 2,   "pivot_len": 5},
+    "3 Days":   {"interval": "15m", "days": 3,   "pivot_len": 8},
+    "1 Week":   {"interval": "30m", "days": 7,   "pivot_len": 5},
+    "2 Weeks":  {"interval": "60m", "days": 14,  "pivot_len": 5},
+    "1 Month":  {"interval": "60m", "days": 30,  "pivot_len": 8},
+    "3 Months": {"interval": "1d",  "days": 90,  "pivot_len": 3},
+    "6 Months": {"interval": "1d",  "days": 180, "pivot_len": 5},
+    "1 Year":   {"interval": "1d",  "days": 365, "pivot_len": 10},
 }
 
 # --- DATA ENGINE ---
 @st.cache_data(ttl=300)
 def get_market_data(ticker, mode_key):
     settings = TIME_MODES[mode_key]
-    fetch_days = max(2, settings["days"] * 3) # 3x buffer to find pivots before view starts
+    fetch_days = max(2, settings["days"] * 2.0) # Buffer for pivot finding
+    
     start = (datetime.now() - timedelta(days=fetch_days)).strftime('%Y-%m-%d')
     
     try:
@@ -57,16 +59,16 @@ def get_market_data(ticker, mode_key):
         return df
     except: return pd.DataFrame()
 
-def generate_hard_block_heatmap(df, mode_key, y_res=600):
+def generate_pine_heatmap(df, mode_key, y_res=800):
     """
-    Mk. XI Engine: 'Hard Block Persistence'
-    1. Levels do NOT fade.
-    2. Levels expand to neighbors (Thick Blocks).
-    3. Levels vanish INSTANTLY on price contact.
+    Pine Script Port:
+    1. Find Pivots
+    2. Extend Zones Forward
+    3. Stop Extension on Wick Contact (Liquidation)
     """
-    # 1. COARSE GRID (Defined Blocks)
-    p_min = df['Low'].min() * 0.95
-    p_max = df['High'].max() * 1.05
+    # 1. GRID
+    p_min = df['Low'].min() * 0.97
+    p_max = df['High'].max() * 1.03
     y_bins = np.linspace(p_min, p_max, y_res)
     n_cols = len(df)
     matrix = np.zeros((y_res, n_cols))
@@ -76,66 +78,74 @@ def generate_hard_block_heatmap(df, mode_key, y_res=600):
     lows = df['Low'].values
     volumes = df['Volume'].values
     
-    # Volume Weighting
+    # Volume Normalization (Heat Intensity)
     if volumes.max() > volumes.min():
         vol_norm = (volumes - volumes.min()) / (volumes.max() - volumes.min())
     else: vol_norm = np.zeros_like(volumes)
-    vol_norm = 0.4 + (vol_norm * 0.6) # Minimum brightness 40%
+    vol_norm = 0.2 + (vol_norm * 0.8) # Base heat
     
-    # 3. PIVOT LOGIC (No Decay)
-    active_shorts = {} # {y_index: intensity}
-    active_longs = {} 
+    # 3. PIVOT DETECTION (Vectorized)
+    pivot_len = TIME_MODES[mode_key]["pivot_len"]
     
-    leverages = [100, 50, 25, 10]
-    window = 3
+    # Find Local Maxima (Swing Highs)
+    high_idxs = argrelextrema(highs, np.greater, order=pivot_len)[0]
+    # Find Local Minima (Swing Lows)
+    low_idxs = argrelextrema(lows, np.less, order=pivot_len)[0]
     
-    for t in range(window, n_cols):
-        curr_h = highs[t]
-        curr_l = lows[t]
+    # 4. ZONE PROJECTION (The Loop)
+    # We iterate through pivots and "draw" them until price hits them
+    
+    # --- RESISTANCE (Shorts Liquidation) ---
+    for start_t in high_idxs:
+        price_lvl = highs[start_t]
+        intensity = vol_norm[start_t]
         
-        # --- A. DETECT PIVOTS ---
-        # Swing High -> Shorts Entering
-        if highs[t-1] == max(highs[t-window:t+1]):
-            base = highs[t-1]
-            intensity = vol_norm[t-1]
-            for lev in leverages:
-                lvl = base * (1 + 1/lev)
-                idx = np.searchsorted(y_bins, lvl)
-                if 0 <= idx < y_res:
-                    # Accumulate: Add to existing stack, cap at 1.0 (White Hot)
-                    current = active_shorts.get(idx, 0)
-                    active_shorts[idx] = min(1.0, current + (intensity * 0.4))
-
-        # Swing Low -> Longs Entering
-        if lows[t-1] == min(lows[t-window:t+1]):
-            base = lows[t-1]
-            intensity = vol_norm[t-1]
-            for lev in leverages:
-                lvl = base * (1 - 1/lev)
-                idx = np.searchsorted(y_bins, lvl)
-                if 0 <= idx < y_res:
-                    current = active_longs.get(idx, 0)
-                    active_longs[idx] = min(1.0, current + (intensity * 0.4))
-                    
-        # --- B. HARD WIPEOUT (Liquidity Taken) ---
-        h_idx = np.searchsorted(y_bins, curr_h)
-        l_idx = np.searchsorted(y_bins, curr_l)
+        # Find Y-Bin
+        y_idx = np.searchsorted(y_bins, price_lvl)
+        if not (0 <= y_idx < y_res): continue
         
-        # Delete any level touched by price
-        active_shorts = {k:v for k,v in active_shorts.items() if k > h_idx}
-        active_longs = {k:v for k,v in active_longs.items() if k < l_idx}
+        # Find End Time (When does price BREAK this level?)
+        # We look for a future HIGH that is HIGHER than this level
+        future_highs = highs[start_t+1:]
+        hit_indices = np.where(future_highs >= price_lvl)[0]
         
-        # --- C. RENDER BLOCKS (No Fade) ---
-        # We expand the single index to a block of 3 pixels height for visibility
-        for idx, val in active_shorts.items():
-            matrix[max(0, idx-1):min(y_res, idx+2), t] = val # Set value directly
+        if len(hit_indices) > 0:
+            duration = hit_indices[0] + 1 # Stop at the break candle
+            end_t = start_t + duration
+        else:
+            end_t = n_cols # Never hit, goes to end
             
-        for idx, val in active_longs.items():
-            matrix[max(0, idx-1):min(y_res, idx+2), t] = val # Set value directly
+        # Draw the zone (3px thick block)
+        y_s = max(0, y_idx - 1)
+        y_e = min(y_res, y_idx + 2)
+        
+        # Fill Matrix
+        matrix[y_s:y_e, start_t:end_t] += intensity
 
-    # 4. NO BLUR (Raw Pixels)
-    
-    # 5. SLICE
+    # --- SUPPORT (Longs Liquidation) ---
+    for start_t in low_idxs:
+        price_lvl = lows[start_t]
+        intensity = vol_norm[start_t]
+        
+        y_idx = np.searchsorted(y_bins, price_lvl)
+        if not (0 <= y_idx < y_res): continue
+        
+        # Find End Time (When does price BREAK BELOW this level?)
+        future_lows = lows[start_t+1:]
+        hit_indices = np.where(future_lows <= price_lvl)[0]
+        
+        if len(hit_indices) > 0:
+            duration = hit_indices[0] + 1
+            end_t = start_t + duration
+        else:
+            end_t = n_cols
+            
+        y_s = max(0, y_idx - 1)
+        y_e = min(y_res, y_idx + 2)
+        
+        matrix[y_s:y_e, start_t:end_t] += intensity
+
+    # 5. SLICE TO VIEW
     view_days = TIME_MODES[mode_key]["days"]
     cutoff_date = datetime.now() - timedelta(days=view_days)
     mask = df.index >= cutoff_date
@@ -146,9 +156,13 @@ def generate_hard_block_heatmap(df, mode_key, y_res=600):
     final_matrix = matrix[:, start_idx:]
     final_df = df.loc[mask]
     
+    # Contrast Boost
+    v_max = np.percentile(final_matrix, 99.5)
+    if v_max > 0: final_matrix = np.clip(final_matrix / v_max, 0, 1)
+    
     return final_matrix, y_bins, final_df
 
-# --- UI ---
+# --- UI HEADER ---
 st.markdown(f"""
 <div class="header-container">
     <div><div class="sub-title">DERIVATIVES ANALYTICS</div><div class="main-title grad-palette-text">LIQUIDATION HEATMAP</div></div>
@@ -156,30 +170,32 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
+# --- CONTROLS ---
 with st.container():
     c1, c2 = st.columns([1, 1])
     with c1: ticker = st.selectbox("ASSET", ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "DOGE-USD"], index=0)
     with c2: mode = st.selectbox("HEATMAP VIEW", list(TIME_MODES.keys()), index=1)
 
-# --- PLOT ---
+# --- PLOTTING ---
 full_df = get_market_data(ticker, mode)
 
 if not full_df.empty and len(full_df) > 20:
-    z, y, plot_df = generate_hard_block_heatmap(full_df, mode)
+    z, y, plot_df = generate_pine_heatmap(full_df, mode)
     
     fig = go.Figure()
 
-    # 1. HARD BLOCK MAP
+    # 1. HEATMAP (Your Palette + Hard Pixels)
     fig.add_trace(go.Heatmap(
         z=z, x=plot_df.index, y=y,
-        zsmooth=False, # HARD PIXELS
+        zsmooth=False, # Hard Pixels (Coinglass Style)
         colorscale=[
             [0.0, 'rgba(0,0,0,0)'],   # Void
-            [0.2, '#240046'],        # Dark Purple (Low Interest)
-            [0.4, '#7B2CBF'],        # Violet
-            [0.6, '#0070F3'],        # Blue (Medium Interest)
-            [0.8, '#00F0FF'],        # Cyan (High Interest)
-            [1.0, '#FFFFFF']         # White (Massive Cluster)
+            [0.1, '#1a0033'],        # Shadow Purple
+            [0.3, '#3C096C'],        # Deep Purple
+            [0.5, '#0070F3'],        # Electric Blue
+            [0.7, '#00F0FF'],        # Cyan
+            [0.9, '#FF0080'],        # Hot Pink
+            [1.0, '#FFFFFF']         # White Hot
         ],
         showscale=False, hoverinfo='skip'
     ))
@@ -213,7 +229,7 @@ if not full_df.empty and len(full_df) > 20:
     <div style="margin-top:20px; font-family:'Space Grotesk'; color:#666; font-size:12px; display:flex; gap:30px;">
         <div>PRICE: <span style="color:#fff; font-size:16px;">${curr:,.2f}</span></div>
         <div>MODE: <span style="color:#00F0FF">{mode}</span></div>
-        <div>GRID: <span style="color:#fff">HARD BLOCK</span></div>
+        <div>GRID: <span style="color:#fff">PINE LOGIC</span></div>
     </div>
     """, unsafe_allow_html=True)
 
