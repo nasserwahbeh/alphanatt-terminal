@@ -14,77 +14,43 @@ st.set_page_config(
 # --- LIQUID NEON CSS ---
 st.markdown("""
 <style>
-    /* IMPORT ROUNDED FONTS */
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;800&display=swap');
 
-    /* CORE THEME */
     .stApp { background-color: #000000; font-family: 'Outfit', sans-serif; }
     #MainMenu, footer, header { visibility: hidden; }
     
-    /* TEXT GRADIENTS */
-    .grad-cyan {
-        background: linear-gradient(90deg, #00F0FF, #0099FF);
-        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    }
-    .grad-silver {
-        background: linear-gradient(90deg, #FFFFFF, #777777);
-        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    }
-    .grad-fire {
-        background: linear-gradient(90deg, #FF4D4D, #FF8800);
-        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    }
+    /* GRADIENTS */
+    .grad-cyan { background: linear-gradient(90deg, #00F0FF, #0099FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .grad-silver { background: linear-gradient(90deg, #FFFFFF, #777777); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .grad-fire { background: linear-gradient(90deg, #FF4D4D, #FF8800); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 
     /* HEADER */
-    .main-header {
-        font-size: 12px; color: #666; letter-spacing: 2px; text-transform: uppercase; font-weight: 500;
-        margin-bottom: 5px;
-    }
-    .main-title {
-        font-size: 60px; font-weight: 800; letter-spacing: -1px; margin-bottom: 5px;
-    }
+    .main-header { font-size: 12px; color: #666; letter-spacing: 2px; text-transform: uppercase; font-weight: 500; margin-bottom: 5px; }
+    .main-title { font-size: 60px; font-weight: 800; letter-spacing: -1px; margin-bottom: 5px; }
     .pill-badge {
         background: rgba(0, 240, 255, 0.1); border: 1px solid rgba(0, 240, 255, 0.3);
-        color: #00F0FF; padding: 5px 15px; border-radius: 50px; /* Super Round */
+        color: #00F0FF; padding: 5px 15px; border-radius: 50px;
         font-size: 11px; font-weight: 800; letter-spacing: 1px; display: inline-block;
-        box-shadow: 0 0 15px rgba(0,240,255,0.1);
-        margin-bottom: 40px;
+        box-shadow: 0 0 15px rgba(0,240,255,0.1); margin-bottom: 40px;
     }
 
-    /* CURVY METRIC CARDS */
-    .metric-container {
-        display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; margin-bottom: 60px;
-    }
+    /* METRIC CARDS */
+    .metric-container { display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; margin-bottom: 60px; }
     .metric-card {
         background: linear-gradient(145deg, rgba(20,20,20,0.8), rgba(5,5,5,0.9));
-        border: 1px solid rgba(255,255,255,0.05);
-        border-radius: 24px; /* CURVY */
-        padding: 25px 20px;
-        position: relative; overflow: hidden;
+        border: 1px solid rgba(255,255,255,0.05); border-radius: 24px; padding: 25px 20px;
     }
-    .metric-card::before {
-        content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-    }
-    
-    .metric-label {
-        font-size: 12px; color: #555; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px;
-    }
-    .metric-value {
-        font-size: 32px; font-weight: 800; letter-spacing: -1px; line-height: 1;
-    }
+    .metric-label { font-size: 12px; color: #555; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+    .metric-value { font-size: 32px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
     .metric-sub { font-size: 12px; color: #555; margin-top: 8px; font-weight: 500; }
 
-    /* SIGNAL BOX (LIQUID SHAPE) */
+    /* SIGNAL CARD */
     .signal-card {
         grid-column: span 1; display: flex; align-items: center; justify-content: center;
-        border-radius: 24px; padding: 0; overflow: hidden;
-        background: #050505; border: 1px solid #222;
+        border-radius: 24px; background: #050505; border: 1px solid #222;
     }
     .signal-pill {
-        padding: 10px 25px; border-radius: 50px; /* Pill Shape */
-        font-weight: 800; font-size: 16px; letter-spacing: 1px;
-        box-shadow: 0 0 30px currentColor;
+        padding: 10px 25px; border-radius: 50px; font-weight: 800; font-size: 16px; letter-spacing: 1px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -106,16 +72,16 @@ def load_data():
 
 def calc_metrics(s):
     if s.empty: return 0,0,0,0,0
-    net_profit = (s.iloc[-1] - 1) * 100
+    net = (s.iloc[-1] - 1) * 100
     daily = s.pct_change().dropna()
     sharpe = (daily.mean() / daily.std()) * np.sqrt(365) if daily.std() != 0 else 0
     neg = daily[daily<0]
     sortino = (daily.mean() / neg.std()) * np.sqrt(365) if neg.std() != 0 else 0
     dd = (s - s.cummax()) / s.cummax()
-    max_dd = dd.min() * 100
-    pos_sum, neg_sum = daily[daily>0].sum(), abs(daily[daily<0].sum())
-    omega = pos_sum/neg_sum if neg_sum!=0 else 0
-    return net_profit, sharpe, sortino, omega, max_dd
+    mdd = dd.min() * 100
+    pos, neg_sum = daily[daily>0].sum(), abs(daily[daily<0].sum())
+    omega = pos/neg_sum if neg_sum!=0 else 0
+    return net, sharpe, sortino, omega, mdd
 
 # --- MAIN APP ---
 df = load_data()
@@ -125,13 +91,11 @@ if not df.empty:
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
     curr_state = df['State'].iloc[-1]
     
-    # Signal Colors
+    # Signal Styling
     if curr_state in ["CASH", "WAIT"]:
-        s_col = "#FFD700"
-        s_bg = "rgba(255, 215, 0, 0.1)"
+        s_col, s_bg = "#FFD700", "rgba(255, 215, 0, 0.1)"
     else:
-        s_col = "#00F0FF"
-        s_bg = "rgba(0, 240, 255, 0.1)"
+        s_col, s_bg = "#00F0FF", "rgba(0, 240, 255, 0.1)"
 
     # 1. HEADER
     st.markdown('<div class="main-header">QUANTITATIVE STRATEGY</div>', unsafe_allow_html=True)
@@ -140,7 +104,7 @@ if not df.empty:
     <div class="pill-badge">● SYSTEM ACTIVE</div>
     """, unsafe_allow_html=True)
 
-    # 2. METRICS (Curvy Cards)
+    # 2. METRICS
     st.markdown(f"""
     <div class="metric-container">
         <div class="metric-card">
@@ -179,7 +143,7 @@ if not df.empty:
     dates = df.index
     vals = df['System_Equity']
 
-    # A. Neon Glow (Smooth, many layers)
+    # A. Halo Glow
     for i in range(1, 12):
         width = 2 + (i * 1.2)
         opacity = 0.06 
@@ -189,10 +153,10 @@ if not df.empty:
             opacity=opacity, hoverinfo='skip'
         ))
 
-    # B. Core Line (Cyan, not white)
+    # B. Core Line
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='System',
-        line=dict(color='#00F0FF', width=2.5), # Solid Cyan Core
+        line=dict(color='#00F0FF', width=2.5),
         hovertemplate='<b style="color:#00F0FF">System: %{y:.2f}x</b>'
     ))
 
@@ -210,7 +174,7 @@ if not df.empty:
         hoverinfo='skip', showlegend=False
     ))
 
-    # E. Layout & Grid
+    # E. Layout (FIXED AXIS DICTIONARIES)
     fig.update_layout(
         height=650,
         template="plotly_dark",
@@ -220,51 +184,45 @@ if not df.empty:
         hovermode="x unified",
         showlegend=False,
         
-        # AXES (The fix you asked for)
         xaxis=dict(
-            title="TIME (YEARS)",
-            titlefont=dict(family='Outfit', size=12, color='#555'),
+            title=dict(text="TIME (YEARS)", font=dict(family='Outfit', size=12, color='#555')),
             showgrid=False, 
             zeroline=False, 
             color='#444',
             tickfont=dict(family='Outfit', size=12)
         ),
         yaxis=dict(
-            title="LOG EQUITY MULTIPLE",
-            titlefont=dict(family='Outfit', size=12, color='#555'),
+            title=dict(text="EQUITY MULTIPLE (LOG)", font=dict(family='Outfit', size=12, color='#555')),
             type='log',
             showgrid=True, 
-            gridcolor='#1a1a1a', # Very subtle dark grey lines
+            gridcolor='#1a1a1a',
             gridwidth=1,
             zeroline=False,
             color='#444',
             tickfont=dict(family='Outfit', size=12),
-            # SIGNIFICANT NUMBERS ONLY
             tickvals=[1, 2, 5, 10, 20, 50, 100, 200, 500],
             ticktext=["1x", "2x", "5x", "10x", "20x", "50x", "100x", "200x", "500x"]
         )
     )
     
-    # F. Direct Label Annotations
+    # F. Annotations (Fixed Log Logic)
     last_x = dates[-1]
-    last_y_sys = np.log10(vals.iloc[-1]) if True else vals.iloc[-1] # log calc handled by plotly usually, but for annotations sometimes need help. 
-    # Actually, simple xy with log axis works:
+    last_sys = vals.iloc[-1]
+    last_btc = df['BTC_Equity'].iloc[-1]
     
     fig.add_annotation(
-        x=last_x, y=np.log10(vals.iloc[-1]),
+        x=last_x, y=np.log10(last_sys),
         text=" SYSTEM", xref="x", yref="y",
         showarrow=False, xanchor="left", 
         font=dict(family="Outfit", size=14, color="#00F0FF", weight="bold")
     )
-    
     fig.add_annotation(
-        x=last_x, y=np.log10(df['BTC_Equity'].iloc[-1]),
+        x=last_x, y=np.log10(last_btc),
         text=" BTC", xref="x", yref="y",
         showarrow=False, xanchor="left", 
         font=dict(family="Outfit", size=12, color="#555")
     )
     
-    # Tooltip styling
     fig.update_layout(hoverlabel=dict(
         bgcolor="#111", bordercolor="#333", font_family="Outfit"
     ))
