@@ -11,47 +11,65 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- LIQUID NEON CSS ---
+# --- PHANTOM HUD CSS ---
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;800&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700&family=JetBrains+Mono:wght@400&display=swap');
 
+    /* CORE SETTINGS */
     .stApp { background-color: #000000; font-family: 'Outfit', sans-serif; }
     #MainMenu, footer, header { visibility: hidden; }
     
-    /* GRADIENTS */
-    .grad-cyan { background: linear-gradient(90deg, #00F0FF, #0099FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .grad-silver { background: linear-gradient(90deg, #FFFFFF, #777777); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .grad-fire { background: linear-gradient(90deg, #FF4D4D, #FF8800); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    /* TEXT GRADIENTS */
+    .grad-cyan { background: linear-gradient(180deg, #00F0FF 0%, #0080FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .grad-red { background: linear-gradient(180deg, #FF4444 0%, #990000 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .grad-white { background: linear-gradient(180deg, #FFFFFF 0%, #666666 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 
-    /* HEADER */
-    .main-header { font-size: 12px; color: #666; letter-spacing: 2px; text-transform: uppercase; font-weight: 500; margin-bottom: 5px; }
-    .main-title { font-size: 60px; font-weight: 800; letter-spacing: -1px; margin-bottom: 5px; }
-    .pill-badge {
-        background: rgba(0, 240, 255, 0.1); border: 1px solid rgba(0, 240, 255, 0.3);
-        color: #00F0FF; padding: 5px 15px; border-radius: 50px;
-        font-size: 11px; font-weight: 800; letter-spacing: 1px; display: inline-block;
-        box-shadow: 0 0 15px rgba(0,240,255,0.1); margin-bottom: 40px;
+    /* HEADER (Minimalist) */
+    .header-container {
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+        padding-bottom: 20px;
+        margin-bottom: 40px;
+        display: flex; justify-content: space-between; align-items: flex-end;
+    }
+    .main-title { font-size: 48px; font-weight: 700; letter-spacing: -1px; color: #fff; line-height: 1; }
+    .sub-title { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #444; letter-spacing: 2px; text-transform: uppercase; }
+    
+    /* PULSING LIVE DOT */
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+    .live-dot {
+        display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+        background-color: #00F0FF; margin-right: 8px;
+        box-shadow: 0 0 10px #00F0FF;
+        animation: pulse 2s infinite;
     }
 
-    /* METRIC CARDS */
-    .metric-container { display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; margin-bottom: 60px; }
+    /* PHANTOM METRIC CARDS (No Borders, Blended) */
+    .metric-container {
+        display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; /* Tight gap */
+        background: rgba(255,255,255,0.03); /* Divider line color */
+        border-radius: 16px; overflow: hidden;
+        margin-bottom: 60px;
+        border: 1px solid rgba(255,255,255,0.05);
+    }
     .metric-card {
-        background: linear-gradient(145deg, rgba(20,20,20,0.8), rgba(5,5,5,0.9));
-        border: 1px solid rgba(255,255,255,0.05); border-radius: 24px; padding: 25px 20px;
+        background: #000000; /* Black card on top of divider background */
+        padding: 25px 20px;
+        display: flex; flex-direction: column; justify-content: center;
+        transition: background 0.3s;
     }
-    .metric-label { font-size: 12px; color: #555; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
-    .metric-value { font-size: 32px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
-    .metric-sub { font-size: 12px; color: #555; margin-top: 8px; font-weight: 500; }
+    .metric-card:hover { background: rgba(255,255,255,0.02); }
+    
+    .metric-label {
+        font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #555; 
+        text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;
+    }
+    .metric-value { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+    .metric-sub { font-size: 11px; color: #444; margin-top: 5px; }
 
-    /* SIGNAL CARD */
-    .signal-card {
-        grid-column: span 1; display: flex; align-items: center; justify-content: center;
-        border-radius: 24px; background: #050505; border: 1px solid #222;
-    }
-    .signal-pill {
-        padding: 10px 25px; border-radius: 50px; font-weight: 800; font-size: 16px; letter-spacing: 1px;
-    }
+    /* SIGNAL STATUS */
+    .signal-active { color: #00F0FF; text-shadow: 0 0 15px rgba(0, 240, 255, 0.4); }
+    .signal-cash { color: #FFD700; text-shadow: 0 0 15px rgba(255, 215, 0, 0.4); }
 </style>
 """, unsafe_allow_html=True)
 
@@ -91,20 +109,21 @@ if not df.empty:
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
     curr_state = df['State'].iloc[-1]
     
-    # Signal Styling
-    if curr_state in ["CASH", "WAIT"]:
-        s_col, s_bg = "#FFD700", "rgba(255, 215, 0, 0.1)"
-    else:
-        s_col, s_bg = "#00F0FF", "rgba(0, 240, 255, 0.1)"
+    # Signal Logic
+    sig_class = "signal-cash" if curr_state in ["CASH", "WAIT"] else "signal-active"
 
     # 1. HEADER
-    st.markdown('<div class="main-header">QUANTITATIVE STRATEGY</div>', unsafe_allow_html=True)
     st.markdown(f"""
-    <div class="main-title grad-silver">EMRS Rotation</div>
-    <div class="pill-badge">● SYSTEM ACTIVE</div>
+    <div class="header-container">
+        <div>
+            <div class="sub-title">QUANTITATIVE SYSTEM // EMRS</div>
+            <div class="main-title">Majors Rotation</div>
+        </div>
+        <div class="sub-title" style="color:#00F0FF"><span class="live-dot"></span>SYSTEM ONLINE</div>
+    </div>
     """, unsafe_allow_html=True)
 
-    # 2. METRICS
+    # 2. PHANTOM HUD METRICS
     st.markdown(f"""
     <div class="metric-container">
         <div class="metric-card">
@@ -114,26 +133,28 @@ if not df.empty:
         </div>
         <div class="metric-card">
             <div class="metric-label">Sharpe Ratio</div>
-            <div class="metric-value grad-silver">{sys_shrp:.2f}</div>
-            <div class="metric-sub">Risk Adjusted</div>
+            <div class="metric-value grad-white">{sys_shrp:.2f}</div>
+            <div class="metric-sub">Risk Adj.</div>
         </div>
         <div class="metric-card">
             <div class="metric-label">Sortino</div>
-            <div class="metric-value grad-silver">{sys_sort:.2f}</div>
+            <div class="metric-value grad-white">{sys_sort:.2f}</div>
             <div class="metric-sub">Downside Prot.</div>
         </div>
         <div class="metric-card">
             <div class="metric-label">Omega</div>
-            <div class="metric-value grad-silver">{sys_omega:.2f}</div>
+            <div class="metric-value grad-white">{sys_omega:.2f}</div>
             <div class="metric-sub">Win Magnitude</div>
         </div>
         <div class="metric-card">
             <div class="metric-label">Max Drawdown</div>
-            <div class="metric-value grad-fire">{sys_dd:.1f}%</div>
+            <div class="metric-value grad-red">{sys_dd:.1f}%</div>
             <div class="metric-sub">Peak to Valley</div>
         </div>
-        <div class="signal-card">
-             <div class="signal-pill" style="color:{s_col}; background:{s_bg}; border:1px solid {s_col}">{curr_state}</div>
+        <div class="metric-card">
+             <div class="metric-label">Current Signal</div>
+             <div class="metric-value {sig_class}">{curr_state}</div>
+             <div class="metric-sub">Live Mode</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -143,88 +164,84 @@ if not df.empty:
     dates = df.index
     vals = df['System_Equity']
 
-    # A. Halo Glow
-    for i in range(1, 12):
-        width = 2 + (i * 1.2)
-        opacity = 0.06 
+    # A. TIGHT LASER GLOW (The "Thin Smooth" fix)
+    # 20 Layers, but width increases by tiny 0.35px increments
+    # This keeps the glow hugged tight to the line, removing "chunkiness"
+    for i in range(1, 20):
+        width = 1.5 + (i * 0.35)  # Tiny increment
+        opacity = 0.08 - (i * 0.003) # Slow fade
+        if opacity <= 0: break
+        
         fig.add_trace(go.Scatter(
             x=dates, y=vals, mode='lines',
             line=dict(color='#00F0FF', width=width),
             opacity=opacity, hoverinfo='skip'
         ))
 
-    # B. Core Line
+    # B. CORE LINE (Sharp Cyan)
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='System',
-        line=dict(color='#00F0FF', width=2.5),
+        line=dict(color='#00F0FF', width=1.8),
         hovertemplate='<b style="color:#00F0FF">System: %{y:.2f}x</b>'
     ))
 
-    # C. BTC Line
+    # C. BTC LINE (Subtle)
     fig.add_trace(go.Scatter(
         x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
-        line=dict(color='#444', width=1.5, dash='dot'),
-        hovertemplate='<span style="color:#888">BTC: %{y:.2f}x</span>'
+        line=dict(color='#333', width=1, dash='dot'),
+        hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span>'
     ))
 
-    # D. Marker
+    # D. MARKER
     fig.add_trace(go.Scatter(
         x=[dates[-1]], y=[vals.iloc[-1]],
-        mode='markers', marker=dict(color='#000', size=14, line=dict(width=3, color='#00F0FF')),
+        mode='markers', marker=dict(color='#000', size=10, line=dict(width=2, color='#00F0FF')),
         hoverinfo='skip', showlegend=False
     ))
 
-    # E. Layout (FIXED AXIS DICTIONARIES)
+    # E. LAYOUT
     fig.update_layout(
         height=650,
         template="plotly_dark",
         paper_bgcolor='rgba(0,0,0,0)',
         plot_bgcolor='rgba(0,0,0,0)',
-        margin=dict(l=10, r=10, t=40, b=40),
+        margin=dict(l=0, r=60, t=20, b=40), # Right margin for labels
         hovermode="x unified",
         showlegend=False,
         
+        # Clean Axes
         xaxis=dict(
-            title=dict(text="TIME (YEARS)", font=dict(family='Outfit', size=12, color='#555')),
-            showgrid=False, 
-            zeroline=False, 
-            color='#444',
-            tickfont=dict(family='Outfit', size=12)
+            title=dict(text="TIME (YEARS)", font=dict(family='JetBrains Mono', size=10, color='#333')),
+            showgrid=False, zeroline=False, color='#444',
+            tickfont=dict(family='JetBrains Mono', size=10)
         ),
         yaxis=dict(
-            title=dict(text="EQUITY MULTIPLE (LOG)", font=dict(family='Outfit', size=12, color='#555')),
             type='log',
-            showgrid=True, 
-            gridcolor='#1a1a1a',
-            gridwidth=1,
-            zeroline=False,
-            color='#444',
-            tickfont=dict(family='Outfit', size=12),
+            showgrid=True, gridcolor='#111', gridwidth=1, # Barely visible grid
+            zeroline=False, color='#444',
+            tickfont=dict(family='JetBrains Mono', size=10),
             tickvals=[1, 2, 5, 10, 20, 50, 100, 200, 500],
             ticktext=["1x", "2x", "5x", "10x", "20x", "50x", "100x", "200x", "500x"]
         )
     )
     
-    # F. Annotations (Fixed Log Logic)
+    # F. LABELS
     last_x = dates[-1]
     last_sys = vals.iloc[-1]
     last_btc = df['BTC_Equity'].iloc[-1]
     
     fig.add_annotation(
-        x=last_x, y=np.log10(last_sys),
-        text=" SYSTEM", xref="x", yref="y",
-        showarrow=False, xanchor="left", 
-        font=dict(family="Outfit", size=14, color="#00F0FF", weight="bold")
+        x=last_x, y=np.log10(last_sys), xref="x", yref="y",
+        text=" SYSTEM", showarrow=False, xanchor="left",
+        font=dict(family="JetBrains Mono", size=12, color="#00F0FF")
     )
     fig.add_annotation(
-        x=last_x, y=np.log10(last_btc),
-        text=" BTC", xref="x", yref="y",
-        showarrow=False, xanchor="left", 
-        font=dict(family="Outfit", size=12, color="#555")
+        x=last_x, y=np.log10(last_btc), xref="x", yref="y",
+        text=" BTC", showarrow=False, xanchor="left",
+        font=dict(family="JetBrains Mono", size=10, color="#444")
     )
     
-    fig.update_layout(hoverlabel=dict(
-        bgcolor="#111", bordercolor="#333", font_family="Outfit"
-    ))
+    # Tooltip
+    fig.update_layout(hoverlabel=dict(bgcolor="#050505", bordercolor="#222", font_family="JetBrains Mono"))
 
     st.plotly_chart(fig, use_container_width=True)
