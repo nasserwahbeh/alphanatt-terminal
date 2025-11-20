@@ -4,6 +4,7 @@ import numpy as np
 import yfinance as yf
 import plotly.graph_objects as go
 from datetime import datetime, timedelta
+from scipy.ndimage import gaussian_filter
 import sys
 import os
 
@@ -15,7 +16,7 @@ from utils import inject_custom_css
 st.set_page_config(page_title="Liq Heatmap | AlphaNatt", page_icon="🔥", layout="wide", initial_sidebar_state="collapsed")
 inject_custom_css()
 
-# --- CSS OVERRIDES ---
+# --- CSS ---
 st.markdown("""
 <style>
     [data-testid="stSidebar"] { display: none; }
@@ -47,8 +48,7 @@ TIME_MODES = {
 @st.cache_data(ttl=300)
 def get_market_data(ticker, mode_key):
     settings = TIME_MODES[mode_key]
-    # FETCH BUFFER: Get 3x data to allow clouds to form before the view starts
-    fetch_days = max(2, settings["days"] * 3)
+    fetch_days = max(2, settings["days"] * 2.5) # 2.5x Buffer for cloud generation
     
     start = (datetime.now() - timedelta(days=fetch_days)).strftime('%Y-%m-%d')
     
@@ -59,9 +59,10 @@ def get_market_data(ticker, mode_key):
         return df
     except: return pd.DataFrame()
 
-def generate_cloud_matrix(df, mode_key, y_res=1500):
+def generate_confluence_heatmap(df, mode_key, y_res=1600):
     """
-    Mk. VII Engine: Uses Gaussian Beam Projection instead of Lines.
+    The 'Anti-Spaghetti' Engine.
+    Uses vertical Gaussian Beams to merge nearby lines into coherent clouds.
     """
     # 1. GRID
     p_min = df['Low'].min() * 0.97
@@ -70,25 +71,24 @@ def generate_cloud_matrix(df, mode_key, y_res=1500):
     n_cols = len(df)
     matrix = np.zeros((y_res, n_cols))
     
-    # 2. ARRAYS
+    # 2. DATA
     highs = df['High'].values
     lows = df['Low'].values
     volumes = df['Volume'].values
     
-    # Volume Intensity (Weighted)
+    # Volume Weighting
     if volumes.max() > volumes.min():
         vol_norm = (volumes - volumes.min()) / (volumes.max() - volumes.min())
     else: vol_norm = np.zeros_like(volumes)
-    vol_norm = 0.2 + (vol_norm * 0.8) # Minimum brightness
+    vol_norm = 0.3 + (vol_norm * 0.7)
     
-    # 3. BEAM GENERATOR (The Gaussian Spread)
-    # Instead of 1 pixel, we paint a weighted band: [0.2, 0.5, 1.0, 0.5, 0.2]
-    # This creates the "Soft Cloud" look immediately without blurring later
-    beam_width = 7 # Vertical pixels
-    beam_profile = np.exp(-np.linspace(-2, 2, beam_width)**2) # Gaussian curve
+    # 3. BEAM PROFILE (The "Glow" Math)
+    # Instead of a 1px line, we project a 9px tall Gaussian Beam.
+    # Overlapping beams add up (Confluence).
+    beam_height = 9
+    beam_curve = np.exp(-np.linspace(-2, 2, beam_height)**2) # Soft edges, bright center
     
-    # 4. LOGIC
-    active_shorts = {} # {y_idx: {intensity, start_time}}
+    active_shorts = {} 
     active_longs = {} 
     
     leverages = [100, 50, 25]
@@ -98,8 +98,8 @@ def generate_cloud_matrix(df, mode_key, y_res=1500):
         curr_h = highs[t]
         curr_l = lows[t]
         
-        # --- A. DETECT PIVOTS ---
-        # Swing High -> Shorts
+        # --- A. PIVOTS ---
+        # Swing High
         if highs[t-1] == max(highs[t-window:t+1]):
             base = highs[t-1]
             intensity = vol_norm[t-1]
@@ -107,11 +107,10 @@ def generate_cloud_matrix(df, mode_key, y_res=1500):
                 lvl = base * (1 + 1/lev)
                 idx = np.searchsorted(y_bins, lvl)
                 if 0 <= idx < y_res:
-                    # Accumulate intensity if level already exists
-                    curr_val = active_shorts.get(idx, 0)
-                    active_shorts[idx] = curr_val + (intensity * 0.5)
+                    # Add intensity (Accumulate)
+                    active_shorts[idx] = active_shorts.get(idx, 0) + (intensity * 0.6)
 
-        # Swing Low -> Longs
+        # Swing Low
         if lows[t-1] == min(lows[t-window:t+1]):
             base = lows[t-1]
             intensity = vol_norm[t-1]
@@ -119,53 +118,52 @@ def generate_cloud_matrix(df, mode_key, y_res=1500):
                 lvl = base * (1 - 1/lev)
                 idx = np.searchsorted(y_bins, lvl)
                 if 0 <= idx < y_res:
-                    curr_val = active_longs.get(idx, 0)
-                    active_longs[idx] = curr_val + (intensity * 0.5)
+                    active_longs[idx] = active_longs.get(idx, 0) + (intensity * 0.6)
                     
         # --- B. WIPEOUT (Stop Run) ---
         h_idx = np.searchsorted(y_bins, curr_h)
         l_idx = np.searchsorted(y_bins, curr_l)
         
-        # Wipe logic
+        # Wipe zones touched by price
         active_shorts = {k:v for k,v in active_shorts.items() if k > h_idx}
         active_longs = {k:v for k,v in active_longs.items() if k < l_idx}
         
-        # --- C. RENDER BEAMS ---
-        # Paint Shorts
+        # --- C. RENDER BEAMS (The Merge Logic) ---
+        # Instead of drawing lines, we project the beam profile
+        
+        # Shorts
         for idx, val in active_shorts.items():
-            # Apply Gaussian Beam vertically
-            start = max(0, idx - beam_width//2)
-            end = min(y_res, idx + beam_width//2 + 1)
+            start = max(0, idx - beam_height//2)
+            end = min(y_res, idx + beam_height//2 + 1)
             
-            # How much of the beam fits?
-            prof_start = 0 if idx - beam_width//2 >= 0 else -(idx - beam_width//2)
-            prof_end = beam_width if idx + beam_width//2 < y_res else beam_width - ((idx + beam_width//2) - y_res) - 1
+            # Calculate slice indices for the beam profile
+            p_start = 0 if idx - beam_height//2 >= 0 else -(idx - beam_height//2)
+            p_end = beam_height if idx + beam_height//2 < y_res else beam_height - ((idx + beam_height//2) - y_res) - 1
             
             if start < end:
-                # Add heat using the profile (Soft edges)
-                slice_profile = beam_profile[prof_start:prof_start + (end-start)]
-                if len(slice_profile) == (end-start):
-                     matrix[start:end, t] += val * slice_profile
+                beam_slice = beam_curve[p_start:p_start+(end-start)]
+                if len(beam_slice) == (end-start):
+                    # Add the weighted beam to the matrix column
+                    matrix[start:end, t] += val * beam_slice
             
-            active_shorts[idx] *= 0.995 # Very slow decay
+            active_shorts[idx] *= 0.995 # Slow decay
 
-        # Paint Longs
+        # Longs
         for idx, val in active_longs.items():
-            start = max(0, idx - beam_width//2)
-            end = min(y_res, idx + beam_width//2 + 1)
+            start = max(0, idx - beam_height//2)
+            end = min(y_res, idx + beam_height//2 + 1)
             
-            prof_start = 0 if idx - beam_width//2 >= 0 else -(idx - beam_width//2)
-            prof_end = beam_width if idx + beam_width//2 < y_res else beam_width - ((idx + beam_width//2) - y_res) - 1
+            p_start = 0 if idx - beam_height//2 >= 0 else -(idx - beam_height//2)
+            p_end = beam_height if idx + beam_height//2 < y_res else beam_height - ((idx + beam_height//2) - y_res) - 1
             
             if start < end:
-                slice_profile = beam_profile[prof_start:prof_start + (end-start)]
-                if len(slice_profile) == (end-start):
-                    matrix[start:end, t] += val * slice_profile
+                beam_slice = beam_curve[p_start:p_start+(end-start)]
+                if len(beam_slice) == (end-start):
+                    matrix[start:end, t] += val * beam_slice
 
             active_longs[idx] *= 0.995
 
-    # 5. SLICE & NORMALIZE
-    # Cut to user view
+    # 4. SLICE & CONTRAST
     view_days = TIME_MODES[mode_key]["days"]
     cutoff_date = datetime.now() - timedelta(days=view_days)
     mask = df.index >= cutoff_date
@@ -176,15 +174,20 @@ def generate_cloud_matrix(df, mode_key, y_res=1500):
     final_matrix = matrix[:, start_idx:]
     final_df = df.loc[mask]
     
-    # Dynamic Normalization (Crucial for Colors)
-    # Find the 99th percentile heat in the visible area to set "White Hot"
-    v_max = np.percentile(final_matrix, 99.5)
+    # 5. DYNAMIC NORMALIZATION (Fixes Color)
+    # We clip the top 1% outliers so the main clouds pop
+    v_max = np.percentile(final_matrix, 99) 
     if v_max > 0:
         final_matrix = np.clip(final_matrix / v_max, 0, 1)
+        
+    # 6. NOISE GATE (Fixes Spaghetti)
+    # If a pixel is < 15% intensity, make it 0 (Black)
+    # This cleans up the weak, stray lines
+    final_matrix[final_matrix < 0.15] = 0
     
     return final_matrix, y_bins, final_df
 
-# --- UI HEADER ---
+# --- UI ---
 st.markdown(f"""
 <div class="header-container">
     <div><div class="sub-title">DERIVATIVES ANALYTICS</div><div class="main-title grad-palette-text">LIQUIDATION HEATMAP</div></div>
@@ -192,37 +195,37 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-# --- CONTROLS ---
 with st.container():
     c1, c2 = st.columns([1, 1])
     with c1: ticker = st.selectbox("ASSET", ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "DOGE-USD"], index=0)
     with c2: mode = st.selectbox("HEATMAP VIEW", list(TIME_MODES.keys()), index=1)
 
-# --- PLOTTING ---
+# --- PLOT ---
 full_df = get_market_data(ticker, mode)
 
 if not full_df.empty and len(full_df) > 20:
-    z, y, plot_df = generate_cloud_matrix(full_df, mode)
+    z, y, plot_df = generate_confluence_heatmap(full_df, mode)
     
     fig = go.Figure()
 
-    # 1. HEATMAP (Exact Palette: Black->Purple->Blue->Pink->Cyan->White)
+    # 1. CLOUD LAYER
     fig.add_trace(go.Heatmap(
         z=z, x=plot_df.index, y=y,
-        zsmooth='best', # Smooths the pixels horizontally
+        # This ensures it looks organic, not blocky
+        zsmooth='best', 
         colorscale=[
-            [0.0, 'rgba(0,0,0,0)'],   # Transparent Background
-            [0.1, '#180029'],        # Deepest Purple
-            [0.3, '#3C096C'],        # Deep Violet
-            [0.5, '#0070F3'],        # Electric Blue
-            [0.7, '#FF0080'],        # Hot Pink
-            [0.85, '#00F0FF'],       # Cyan
-            [1.0, '#FFFFFF']         # White Hot Liquidation
+            [0.0, 'rgba(0,0,0,0)'],   # Void (Black)
+            [0.1, '#1a0033'],        # Faint Purple
+            [0.3, '#3C096C'],        # Deep Purple
+            [0.5, '#0070F3'],        # Blue
+            [0.7, '#00F0FF'],        # Cyan
+            [0.9, '#FFFFFF'],        # White Hot (Confluence)
+            [1.0, '#FFFFFF']
         ],
         showscale=False, hoverinfo='skip'
     ))
 
-    # 2. CANDLESTICKS (Neon)
+    # 2. CANDLES
     fig.add_trace(go.Candlestick(
         x=plot_df.index,
         open=plot_df['Open'], high=plot_df['High'],
@@ -234,32 +237,19 @@ if not full_df.empty and len(full_df) > 20:
 
     # 3. LAYOUT
     fig.update_layout(
-        height=800,
-        template="plotly_dark",
-        paper_bgcolor='rgba(0,0,0,0)',
-        plot_bgcolor='rgba(0,0,0,0)',
+        height=800, template="plotly_dark",
+        paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
         margin=dict(l=0, r=60, t=10, b=20),
-        hovermode="x unified",
-        showlegend=False,
-        xaxis_rangeslider_visible=False,
+        hovermode="x unified", showlegend=False, xaxis_rangeslider_visible=False,
         
-        xaxis=dict(
-            showgrid=False, zeroline=False, color='#444',
-            tickfont=dict(family='Space Grotesk', size=10)
-        ),
-        yaxis=dict(
-            showgrid=True, gridcolor='#1a1a1a', gridwidth=1,
-            zeroline=False, color='#444',
-            tickfont=dict(family='Space Grotesk', size=10),
-            side='right',
-            title=dict(text="PRICE LEVELS", font=dict(family='Space Grotesk', size=10))
-        )
+        xaxis=dict(showgrid=False, zeroline=False, color='#444', tickfont=dict(family='Space Grotesk', size=10)),
+        yaxis=dict(showgrid=True, gridcolor='#1a1a1a', gridwidth=1, zeroline=False, color='#444', side='right', tickfont=dict(family='Space Grotesk', size=10))
     )
     
     fig.update_layout(hoverlabel=dict(bgcolor="#000", bordercolor="#333", font_family="Space Grotesk"))
     st.plotly_chart(fig, use_container_width=True)
     
-    # Footer
+    # Stats
     curr = plot_df['Close'].iloc[-1]
     st.markdown(f"""
     <div style="margin-top:20px; font-family:'Space Grotesk'; color:#666; font-size:12px; display:flex; gap:30px;">
@@ -270,4 +260,4 @@ if not full_df.empty and len(full_df) > 20:
     """, unsafe_allow_html=True)
 
 else:
-    st.warning("Initializing Data Stream... Please refresh in 5 seconds.")
+    st.warning("Initializing... Data stream starting.")
