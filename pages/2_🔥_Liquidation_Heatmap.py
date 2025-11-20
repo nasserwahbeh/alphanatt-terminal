@@ -4,6 +4,7 @@ import numpy as np
 import yfinance as yf
 import plotly.graph_objects as go
 from datetime import datetime, timedelta
+from scipy.ndimage import uniform_filter
 import sys
 import os
 
@@ -15,7 +16,7 @@ from utils import inject_custom_css
 st.set_page_config(page_title="Liq Heatmap | AlphaNatt", page_icon="🔥", layout="wide", initial_sidebar_state="collapsed")
 inject_custom_css()
 
-# --- CSS OVERRIDES ---
+# --- CSS ---
 st.markdown("""
 <style>
     [data-testid="stSidebar"] { display: none; }
@@ -47,8 +48,11 @@ TIME_MODES = {
 @st.cache_data(ttl=300)
 def get_market_data(ticker, mode_key):
     settings = TIME_MODES[mode_key]
-    fetch_days = max(2, settings["days"] * 3) # Buffer for calculations
+    # Fetch 3x Data for Pre-Roll Calculation
+    fetch_days = max(2, settings["days"] * 3)
+    
     start = (datetime.now() - timedelta(days=fetch_days)).strftime('%Y-%m-%d')
+    
     try:
         df = yf.download(ticker, start=start, interval=settings["interval"], progress=False)
         if isinstance(df.columns, pd.MultiIndex): df.columns = df.columns.get_level_values(0)
@@ -56,41 +60,41 @@ def get_market_data(ticker, mode_key):
         return df
     except: return pd.DataFrame()
 
-def generate_pixel_grid(df, mode_key, y_res=800):
+def generate_block_cloud(df, mode_key, y_res=600):
     """
-    Mk. IX Engine: Pixel-Perfect Binning.
-    No Blur. Discrete Grid Cells.
+    Mk. X Engine: 'Block Cloud'
+    Uses coarser bins and Box Filters to create square-edged clouds.
     """
-    # 1. GRID (Discrete Bins)
-    p_min = df['Low'].min() * 0.97
-    p_max = df['High'].max() * 1.03
+    # 1. COARSE GRID (Bigger Squares)
+    p_min = df['Low'].min() * 0.95
+    p_max = df['High'].max() * 1.05
     y_bins = np.linspace(p_min, p_max, y_res)
     n_cols = len(df)
     matrix = np.zeros((y_res, n_cols))
     
-    # 2. DATA
+    # 2. DATA ARRAYS
     highs = df['High'].values
     lows = df['Low'].values
     volumes = df['Volume'].values
     
-    # Volume Normalization
+    # Volume Weighting
     if volumes.max() > volumes.min():
         vol_norm = (volumes - volumes.min()) / (volumes.max() - volumes.min())
     else: vol_norm = np.zeros_like(volumes)
     vol_norm = 0.3 + (vol_norm * 0.7)
     
-    # 3. LOGIC
-    active_shorts = {} # {bin_index: intensity}
+    # 3. PIVOT LOGIC
+    active_shorts = {} 
     active_longs = {} 
     
-    leverages = [100, 50, 25, 10]
+    leverages = [100, 50, 25]
     window = 3
     
     for t in range(window, n_cols):
         curr_h = highs[t]
         curr_l = lows[t]
         
-        # --- A. PIVOTS ---
+        # A. DETECT PIVOTS
         if highs[t-1] == max(highs[t-window:t+1]):
             base = highs[t-1]
             intensity = vol_norm[t-1]
@@ -98,7 +102,8 @@ def generate_pixel_grid(df, mode_key, y_res=800):
                 lvl = base * (1 + 1/lev)
                 idx = np.searchsorted(y_bins, lvl)
                 if 0 <= idx < y_res:
-                    active_shorts[idx] = active_shorts.get(idx, 0) + (intensity * 0.5)
+                    # Accumulate Heat
+                    active_shorts[idx] = active_shorts.get(idx, 0) + (intensity * 0.8)
 
         if lows[t-1] == min(lows[t-window:t+1]):
             base = lows[t-1]
@@ -107,29 +112,39 @@ def generate_pixel_grid(df, mode_key, y_res=800):
                 lvl = base * (1 - 1/lev)
                 idx = np.searchsorted(y_bins, lvl)
                 if 0 <= idx < y_res:
-                    active_longs[idx] = active_longs.get(idx, 0) + (intensity * 0.5)
+                    active_longs[idx] = active_longs.get(idx, 0) + (intensity * 0.8)
                     
-        # --- B. WIPEOUT (Price hits Level) ---
+        # B. WIPEOUT (Liquidity Taken)
         h_idx = np.searchsorted(y_bins, curr_h)
         l_idx = np.searchsorted(y_bins, curr_l)
         
-        # Python Dict comprehension for fast filtering
         active_shorts = {k:v for k,v in active_shorts.items() if k > h_idx}
         active_longs = {k:v for k,v in active_longs.items() if k < l_idx}
         
-        # --- C. HARD BINNING (No Blur) ---
-        # We fill the exact bin and 1 neighbor for visibility
+        # C. FILL MATRIX (Raw Injection)
         for idx, val in active_shorts.items():
-            matrix[max(0, idx-1):min(y_res, idx+2), t] += val
-            active_shorts[idx] *= 0.995 # Decay
-
+            matrix[idx, t] += val
+            active_shorts[idx] *= 0.99 
+            
         for idx, val in active_longs.items():
-            matrix[max(0, idx-1):min(y_res, idx+2), t] += val
-            active_longs[idx] *= 0.995 # Decay
+            matrix[idx, t] += val
+            active_longs[idx] *= 0.99 
 
-    # 4. NO BLUR STEP HERE - WE WANT PIXELS
+    # 4. THE BOX FILTER (Square Clouds)
+    # uniform_filter creates "blocks" instead of "blobs"
+    # size=(vertical_spread, horizontal_spread)
+    # (8, 2) means merge 8 bins vertically (tall blocks) and blend 2 time steps
+    block_matrix = uniform_filter(matrix, size=(8, 2))
     
-    # 5. SLICE TO VIEW
+    # 5. CONTRAST BOOST
+    # Clip high values to make white hotspots appear faster
+    v_max = np.percentile(block_matrix, 99)
+    if v_max > 0: block_matrix = np.clip(block_matrix / v_max, 0, 1)
+
+    # 6. CLEAN NOISE (Remove faint spaghetti)
+    block_matrix[block_matrix < 0.15] = 0
+    
+    # 7. SLICE TO VIEW
     view_days = TIME_MODES[mode_key]["days"]
     cutoff_date = datetime.now() - timedelta(days=view_days)
     mask = df.index >= cutoff_date
@@ -137,19 +152,15 @@ def generate_pixel_grid(df, mode_key, y_res=800):
     if not any(mask): return matrix, y_bins, df
     
     start_idx = np.argmax(mask)
-    final_matrix = matrix[:, start_idx:]
+    final_matrix = block_matrix[:, start_idx:]
     final_df = df.loc[mask]
-    
-    # Contrast Boost (Make pixels pop)
-    v_max = np.percentile(final_matrix, 99.5)
-    if v_max > 0: final_matrix = np.clip(final_matrix / v_max, 0, 1)
     
     return final_matrix, y_bins, final_df
 
 # --- UI ---
 st.markdown(f"""
 <div class="header-container">
-    <div><div class="sub-title">DERIVATIVES ANALYTICS</div><div class="main-title grad-palette-text">LIQUIDATION GRID</div></div>
+    <div><div class="sub-title">DERIVATIVES ANALYTICS</div><div class="main-title grad-palette-text">LIQUIDATION HEATMAP</div></div>
     <div class="live-pill"><div class="live-dot"></div> LIVE FEED</div>
 </div>
 """, unsafe_allow_html=True)
@@ -163,22 +174,21 @@ with st.container():
 full_df = get_market_data(ticker, mode)
 
 if not full_df.empty and len(full_df) > 20:
-    z, y, plot_df = generate_pixel_grid(full_df, mode)
+    z, y, plot_df = generate_block_cloud(full_df, mode)
     
     fig = go.Figure()
 
-    # 1. PIXEL HEATMAP (zsmooth=False is CRITICAL)
+    # 1. HEATMAP (Square Blocks)
     fig.add_trace(go.Heatmap(
         z=z, x=plot_df.index, y=y,
-        zsmooth=False,  # <--- THIS CREATES THE BLOCKS/SQUARES
+        zsmooth=False, # <--- CRITICAL: FALSE = PIXELS, TRUE = BLUR
         colorscale=[
             [0.0, 'rgba(0,0,0,0)'],   # Void
-            [0.1, '#180029'],        # Background Purple
-            [0.2, '#240046'],        # Deep Purple
-            [0.4, '#0070F3'],        # Blue
-            [0.6, '#FF0080'],        # Pink
-            [0.8, '#00F0FF'],        # Cyan
-            [1.0, '#FFFFFF']         # White Hot
+            [0.1, '#240046'],        # Dark Purple
+            [0.3, '#5A189A'],        # Purple
+            [0.5, '#0070F3'],        # Blue
+            [0.7, '#00F0FF'],        # Cyan
+            [1.0, '#FFFFFF']         # White
         ],
         showscale=False, hoverinfo='skip'
     ))
@@ -212,9 +222,9 @@ if not full_df.empty and len(full_df) > 20:
     <div style="margin-top:20px; font-family:'Space Grotesk'; color:#666; font-size:12px; display:flex; gap:30px;">
         <div>PRICE: <span style="color:#fff; font-size:16px;">${curr:,.2f}</span></div>
         <div>MODE: <span style="color:#00F0FF">{mode}</span></div>
-        <div>GRID: <span style="color:#fff">PIXEL-PERFECT</span></div>
+        <div>GRID: <span style="color:#fff">BLOCK CLOUD</span></div>
     </div>
     """, unsafe_allow_html=True)
 
 else:
-    st.warning("Initializing Grid...")
+    st.warning("Initializing...")
