@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
+from utils import inject_custom_css
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -11,50 +12,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- CSS ---
-st.markdown("""
-<style>
-    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&family=Inter:wght@300;400&display=swap');
-
-    .stApp { background-color: #000000; font-family: 'Inter', sans-serif; }
-    #MainMenu, footer, header { visibility: hidden; }
-    
-    /* GRADIENTS */
-    .grad-palette-text { background: linear-gradient(90deg, #FF0080 0%, #7928CA 33%, #0070F3 66%, #00F0FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .grad-cyan-text { background: linear-gradient(180deg, #00F0FF 0%, #0080FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .grad-pink-text { background: linear-gradient(180deg, #FF0080 0%, #FF4444 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .text-silver { color: #888; }
-
-    /* HEADER */
-    .header-container {
-        border-bottom: 1px solid #1a1a1a; padding-bottom: 20px; margin-bottom: 40px;
-        display: flex; justify-content: space-between; align-items: flex-end;
-    }
-    .sub-title { font-family: 'Space Grotesk', sans-serif; font-size: 12px; color: #666; letter-spacing: 4px; text-transform: uppercase; margin-bottom: 5px; }
-    .main-title { font-family: 'Space Grotesk', sans-serif; font-size: 72px; font-weight: 300; letter-spacing: -2px; line-height: 1; margin: 0; }
-    
-    .live-pill {
-        background: #000; border: 1px solid #333; padding: 6px 16px; border-radius: 100px;
-        display: flex; align-items: center; gap: 8px; font-family: 'Space Grotesk', sans-serif; font-size: 12px; color: #888;
-    }
-    .live-dot { width: 6px; height: 6px; background: #00F0FF; border-radius: 50%; box-shadow: 0 0 8px #00F0FF; }
-
-    /* METRIC CARDS */
-    .metric-container { display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; margin-bottom: 60px; }
-    .metric-card { background: transparent; padding: 15px 0; border-bottom: 1px solid #222; position: relative; }
-    .metric-card::after { content: ''; position: absolute; bottom: -1px; left: 0; width: 0%; height: 1px; background: linear-gradient(90deg, #FF0080, #00F0FF); transition: width 0.5s ease; }
-    .metric-card:hover::after { width: 100%; }
-    
-    .metric-label { font-family: 'Space Grotesk', sans-serif; font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 5px; }
-    .metric-value { font-family: 'Space Grotesk', sans-serif; font-size: 42px; font-weight: 500; letter-spacing: -1px; line-height: 1; }
-    .metric-sub { font-family: 'Inter', sans-serif; font-size: 12px; color: #444; margin-top: 5px; }
-
-    /* SIGNAL TEXT */
-    .sig-active { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.3); }
-    .sig-cash { color: #FF0080; text-shadow: 0 0 20px rgba(255, 0, 128, 0.3); }
-
-</style>
-""", unsafe_allow_html=True)
+inject_custom_css()
 
 # --- DATA ---
 CSV_FILE = "backtest_results.csv"
