@@ -98,7 +98,7 @@ if not df.empty:
     <div class="header-container">
         <div>
             <div class="sub-title">QUANTITATIVE STRATEGY</div>
-            <div class="main-title grad-palette-text">MAJORS ROTATION</div>
+            <div class="main-title grad-palette-text">EXTENDED MAJORS ROTATION</div>
         </div>
         <div class="live-pill"><div class="live-dot"></div> LIVE EXECUTION</div>
     </div>
