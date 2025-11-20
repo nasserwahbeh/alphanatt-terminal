@@ -4,7 +4,6 @@ import numpy as np
 import yfinance as yf
 import plotly.graph_objects as go
 from datetime import datetime, timedelta
-from scipy.ndimage import gaussian_filter
 import sys
 import os
 
@@ -48,11 +47,8 @@ TIME_MODES = {
 @st.cache_data(ttl=300)
 def get_market_data(ticker, mode_key):
     settings = TIME_MODES[mode_key]
-    # Fetch 3x buffer for cloud formation
-    fetch_days = max(2, settings["days"] * 3)
-    
+    fetch_days = max(2, settings["days"] * 3) # Buffer for calculations
     start = (datetime.now() - timedelta(days=fetch_days)).strftime('%Y-%m-%d')
-    
     try:
         df = yf.download(ticker, start=start, interval=settings["interval"], progress=False)
         if isinstance(df.columns, pd.MultiIndex): df.columns = df.columns.get_level_values(0)
@@ -60,14 +56,14 @@ def get_market_data(ticker, mode_key):
         return df
     except: return pd.DataFrame()
 
-def generate_gamma_cloud(df, mode_key, y_res=1600):
+def generate_pixel_grid(df, mode_key, y_res=800):
     """
-    Mk. VIII Engine: 'Gamma Cloud'
-    Uses Vertical Fusion + Power Law to remove spaghetti and create glowing zones.
+    Mk. IX Engine: Pixel-Perfect Binning.
+    No Blur. Discrete Grid Cells.
     """
-    # 1. GRID
-    p_min = df['Low'].min() * 0.95
-    p_max = df['High'].max() * 1.05
+    # 1. GRID (Discrete Bins)
+    p_min = df['Low'].min() * 0.97
+    p_max = df['High'].max() * 1.03
     y_bins = np.linspace(p_min, p_max, y_res)
     n_cols = len(df)
     matrix = np.zeros((y_res, n_cols))
@@ -77,17 +73,16 @@ def generate_gamma_cloud(df, mode_key, y_res=1600):
     lows = df['Low'].values
     volumes = df['Volume'].values
     
-    # Volume Weighting
+    # Volume Normalization
     if volumes.max() > volumes.min():
         vol_norm = (volumes - volumes.min()) / (volumes.max() - volumes.min())
     else: vol_norm = np.zeros_like(volumes)
     vol_norm = 0.3 + (vol_norm * 0.7)
     
     # 3. LOGIC
-    active_shorts = {} 
+    active_shorts = {} # {bin_index: intensity}
     active_longs = {} 
     
-    # Using tighter leverages for better confluence
     leverages = [100, 50, 25, 10]
     window = 3
     
@@ -95,7 +90,7 @@ def generate_gamma_cloud(df, mode_key, y_res=1600):
         curr_h = highs[t]
         curr_l = lows[t]
         
-        # --- A. PIVOT DETECTION ---
+        # --- A. PIVOTS ---
         if highs[t-1] == max(highs[t-window:t+1]):
             base = highs[t-1]
             intensity = vol_norm[t-1]
@@ -103,8 +98,7 @@ def generate_gamma_cloud(df, mode_key, y_res=1600):
                 lvl = base * (1 + 1/lev)
                 idx = np.searchsorted(y_bins, lvl)
                 if 0 <= idx < y_res:
-                    # Add to cluster
-                    active_shorts[idx] = active_shorts.get(idx, 0) + (intensity * 0.8)
+                    active_shorts[idx] = active_shorts.get(idx, 0) + (intensity * 0.5)
 
         if lows[t-1] == min(lows[t-window:t+1]):
             base = lows[t-1]
@@ -113,36 +107,27 @@ def generate_gamma_cloud(df, mode_key, y_res=1600):
                 lvl = base * (1 - 1/lev)
                 idx = np.searchsorted(y_bins, lvl)
                 if 0 <= idx < y_res:
-                    active_longs[idx] = active_longs.get(idx, 0) + (intensity * 0.8)
+                    active_longs[idx] = active_longs.get(idx, 0) + (intensity * 0.5)
                     
-        # --- B. WIPEOUT (Stop Run) ---
+        # --- B. WIPEOUT (Price hits Level) ---
         h_idx = np.searchsorted(y_bins, curr_h)
         l_idx = np.searchsorted(y_bins, curr_l)
         
+        # Python Dict comprehension for fast filtering
         active_shorts = {k:v for k,v in active_shorts.items() if k > h_idx}
         active_longs = {k:v for k,v in active_longs.items() if k < l_idx}
         
-        # --- C. DRAW (Raw Injection) ---
-        # We inject raw heat points first, then blur them later
-        # This is much faster and allows for better "clouding"
+        # --- C. HARD BINNING (No Blur) ---
+        # We fill the exact bin and 1 neighbor for visibility
         for idx, val in active_shorts.items():
-            matrix[idx, t] += val
-            active_shorts[idx] *= 0.99 
-            
-        for idx, val in active_longs.items():
-            matrix[idx, t] += val
-            active_longs[idx] *= 0.99 
+            matrix[max(0, idx-1):min(y_res, idx+2), t] += val
+            active_shorts[idx] *= 0.995 # Decay
 
-    # 4. THE FUSION ENGINE (Anti-Spaghetti)
-    
-    # A. Vertical Blur (Sigma Y=12): Merges lines into zones
-    # B. Horizontal Blur (Sigma X=2): Smooths time transitions
-    cloud_matrix = gaussian_filter(matrix, sigma=(12, 2))
-    
-    # C. Gamma Correction (Power Law): Crushes weak lines to black
-    # Any pixel < 20% intensity gets squared down to near-zero
-    # High intensity clusters get boosted
-    cloud_matrix = np.power(cloud_matrix, 1.5)
+        for idx, val in active_longs.items():
+            matrix[max(0, idx-1):min(y_res, idx+2), t] += val
+            active_longs[idx] *= 0.995 # Decay
+
+    # 4. NO BLUR STEP HERE - WE WANT PIXELS
     
     # 5. SLICE TO VIEW
     view_days = TIME_MODES[mode_key]["days"]
@@ -152,10 +137,10 @@ def generate_gamma_cloud(df, mode_key, y_res=1600):
     if not any(mask): return matrix, y_bins, df
     
     start_idx = np.argmax(mask)
-    final_matrix = cloud_matrix[:, start_idx:]
+    final_matrix = matrix[:, start_idx:]
     final_df = df.loc[mask]
     
-    # Dynamic Normalization
+    # Contrast Boost (Make pixels pop)
     v_max = np.percentile(final_matrix, 99.5)
     if v_max > 0: final_matrix = np.clip(final_matrix / v_max, 0, 1)
     
@@ -164,7 +149,7 @@ def generate_gamma_cloud(df, mode_key, y_res=1600):
 # --- UI ---
 st.markdown(f"""
 <div class="header-container">
-    <div><div class="sub-title">DERIVATIVES ANALYTICS</div><div class="main-title grad-palette-text">LIQUIDATION HEATMAP</div></div>
+    <div><div class="sub-title">DERIVATIVES ANALYTICS</div><div class="main-title grad-palette-text">LIQUIDATION GRID</div></div>
     <div class="live-pill"><div class="live-dot"></div> LIVE FEED</div>
 </div>
 """, unsafe_allow_html=True)
@@ -178,22 +163,22 @@ with st.container():
 full_df = get_market_data(ticker, mode)
 
 if not full_df.empty and len(full_df) > 20:
-    z, y, plot_df = generate_gamma_cloud(full_df, mode)
+    z, y, plot_df = generate_pixel_grid(full_df, mode)
     
     fig = go.Figure()
 
-    # 1. HEATMAP (YOUR PALETTE)
+    # 1. PIXEL HEATMAP (zsmooth=False is CRITICAL)
     fig.add_trace(go.Heatmap(
         z=z, x=plot_df.index, y=y,
-        zsmooth='best', 
+        zsmooth=False,  # <--- THIS CREATES THE BLOCKS/SQUARES
         colorscale=[
             [0.0, 'rgba(0,0,0,0)'],   # Void
-            [0.1, '#240046'],        # Deep Purple (Faint)
-            [0.3, '#7928CA'],        # Purple
-            [0.5, '#FF0080'],        # Hot Pink (Medium)
-            [0.7, '#0070F3'],        # Blue (High)
-            [0.9, '#00F0FF'],        # Cyan (Very High)
-            [1.0, '#FFFFFF']         # White (Cluster)
+            [0.1, '#180029'],        # Background Purple
+            [0.2, '#240046'],        # Deep Purple
+            [0.4, '#0070F3'],        # Blue
+            [0.6, '#FF0080'],        # Pink
+            [0.8, '#00F0FF'],        # Cyan
+            [1.0, '#FFFFFF']         # White Hot
         ],
         showscale=False, hoverinfo='skip'
     ))
@@ -227,9 +212,9 @@ if not full_df.empty and len(full_df) > 20:
     <div style="margin-top:20px; font-family:'Space Grotesk'; color:#666; font-size:12px; display:flex; gap:30px;">
         <div>PRICE: <span style="color:#fff; font-size:16px;">${curr:,.2f}</span></div>
         <div>MODE: <span style="color:#00F0FF">{mode}</span></div>
-        <div>POINTS: <span style="color:#fff">{len(plot_df)}</span></div>
+        <div>GRID: <span style="color:#fff">PIXEL-PERFECT</span></div>
     </div>
     """, unsafe_allow_html=True)
 
 else:
-    st.warning("Initializing...")
+    st.warning("Initializing Grid...")
