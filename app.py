@@ -22,7 +22,6 @@ st.markdown("""
     #MainMenu, footer, header { visibility: hidden; }
     
     /* --- COLOR PALETTE GRADIENTS --- */
-    /* Matches the Pink -> Purple -> Blue -> Cyan image provided */
     .grad-palette-text {
         background: linear-gradient(90deg, #FF0080 0%, #7928CA 33%, #0070F3 66%, #00F0FF 100%);
         -webkit-background-clip: text; -webkit-text-fill-color: transparent;
@@ -52,7 +51,7 @@ st.markdown("""
     }
     .main-title { 
         font-family: 'Space Grotesk', sans-serif; 
-        font-size: 72px; font-weight: 300; /* THIN MODE */
+        font-size: 72px; font-weight: 300; 
         letter-spacing: -2px; line-height: 1;
         margin: 0;
     }
@@ -77,10 +76,9 @@ st.markdown("""
     .metric-card {
         background: transparent;
         padding: 15px 0;
-        border-bottom: 1px solid #222; /* Subtle underline */
+        border-bottom: 1px solid #222; 
         position: relative;
     }
-    /* The Color Bar Underline */
     .metric-card::after {
         content: ''; position: absolute; bottom: -1px; left: 0; width: 0%; height: 1px;
         background: linear-gradient(90deg, #FF0080, #00F0FF);
@@ -94,7 +92,7 @@ st.markdown("""
     }
     .metric-value { 
         font-family: 'Space Grotesk', sans-serif; 
-        font-size: 42px; font-weight: 500; /* Not too bold, not too thin */
+        font-size: 42px; font-weight: 500;
         letter-spacing: -1px; line-height: 1;
     }
     .metric-sub { font-family: 'Inter', sans-serif; font-size: 12px; color: #444; margin-top: 5px; }
@@ -103,16 +101,13 @@ st.markdown("""
     .sig-active { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.3); }
     .sig-cash { color: #FF0080; text-shadow: 0 0 20px rgba(255, 0, 128, 0.3); }
 
-    /* PULSING CHART MARKER (NEW) */
+    /* PULSING CHART MARKER ANIMATION */
     @keyframes pulse-gradient-border {
         0% { border-color: #FF0080; box-shadow: 0 0 5px rgba(255,0,128,0.4); }
         50% { border-color: #00F0FF; box-shadow: 0 0 15px rgba(0,240,255,0.7); }
         100% { border-color: #FF0080; box-shadow: 0 0 5px rgba(255,0,128,0.4); }
     }
-    .chart-marker-pulse {
-        animation: pulse-gradient-border 3s infinite ease-in-out;
-    }
-
+    
 </style>
 """, unsafe_allow_html=True)
 
@@ -154,7 +149,7 @@ if not df.empty:
     
     sig_class = "sig-cash" if curr_state in ["CASH", "WAIT"] else "sig-active"
 
-    # 1. HEADER (Gradient Text, Thinner Font)
+    # 1. HEADER
     st.markdown(f"""
     <div class="header-container">
         <div>
@@ -167,7 +162,7 @@ if not df.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # 2. METRICS (Clean, No Blocks)
+    # 2. METRICS
     st.markdown(f"""
     <div class="metric-container">
         <div class="metric-card">
@@ -207,54 +202,43 @@ if not df.empty:
     dates = df.index
     vals = df['System_Equity']
 
-    # A. CHROMATIC GLOW (Purple to Blue)
+    # A. CHROMATIC GLOW
     for i in range(1, 15):
         width = 2 + (i * 0.5)
         opacity = 0.08 - (i * 0.005)
         if opacity <= 0: break
         fig.add_trace(go.Scatter(
             x=dates, y=vals, mode='lines',
-            line=dict(color='#7F00FF', width=width), # Purple Glow
+            line=dict(color='#7F00FF', width=width), 
             opacity=opacity, hoverinfo='skip'
         ))
 
-    # B. CORE LINE (Bright Cyan)
+    # B. CORE LINE
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='System',
         line=dict(color='#00F0FF', width=2.5), 
         hovertemplate='<b style="color:#00F0FF">System: %{y:.2f}x</b>'
     ))
 
-    # C. BTC LINE (Subtle Grey)
+    # C. BTC LINE
     fig.add_trace(go.Scatter(
         x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
         line=dict(color='#333', width=1.5, dash='dot'),
         hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span>'
     ))
 
-    # D. PULSING, GRADIENT MARKER (NEW)
-    # This requires a bit of a hack: an invisible trace with a custom CSS class for the animation.
-    # The actual marker shape is handled by the 'scatter' trace itself.
-    
-    # Create the marker as an annotation so we can apply CSS class
+    # D. PULSING MARKER (FIXED)
     fig.add_annotation(
         x=dates[-1], y=np.log10(vals.iloc[-1]), xref="x", yref="y",
-        text="", showarrow=False,
+        showarrow=False,
         xanchor="center", yanchor="middle",
-        # Use an SVG path for a perfect circle and apply CSS for gradient border & pulse
-        # This creates a small, transparent circle with the animated border.
         ax=0, ay=0,
-        width=10, # Control the size of the clickable/hover area
-        height=10,
-        bgcolor="rgba(0,0,0,0)", # Transparent background
-        bordercolor="rgba(0,0,0,0)", # Initial transparent border, animation takes over
+        width=15, height=15,
+        bgcolor="rgba(0,0,0,0)",
         borderpad=0,
         hoverlabel=dict(bgcolor="#000", bordercolor="#222", font_family="Space Grotesk"),
-        # Custom HTML for the pulsing circle. We use a div to control its appearance.
-        # Plotly has limitations on direct CSS for its own markers, so this is a workaround.
-        text='<div style="width:10px; height:10px; border-radius:50%; background-color:rgba(0,0,0,0); border: 2px solid; animation: pulse-gradient-border 3s infinite ease-in-out;"></div>',
-        # Instead of 'text', we could potentially use 'template' for more direct control with SVG
-        # but for a pulsing border, custom CSS with an empty div is effective.
+        # THE FIXED HTML PART (Removed duplicate text argument)
+        text='<div style="width:12px; height:12px; border-radius:50%; background-color:rgba(0,0,0,0); border: 2px solid #00F0FF; animation: pulse-gradient-border 2s infinite ease-in-out;"></div>',
     )
 
     # E. LAYOUT
@@ -283,22 +267,21 @@ if not df.empty:
         )
     )
     
-    # F. LABELS (Pushed Further Right)
+    # F. LABELS (Pushed Right)
     last_x = dates[-1]
     last_sys = vals.iloc[-1]
     last_btc = df['BTC_Equity'].iloc[-1]
     
-    # System Label - Pushed further to the right
     fig.add_annotation(
         x=last_x, y=np.log10(last_sys), xref="x", yref="y",
         text=" SYSTEM", showarrow=False, xanchor="left",
-        xshift=25, # PUSH IT RIGHT!
-        font=dict(family="Space Grotesk", size=14, color="#00F0FF", weight="bold")
+        xshift=15, 
+        font=dict(family="Space Grotesk", size=14, color="#00F0FF")
     )
     fig.add_annotation(
         x=last_x, y=np.log10(last_btc), xref="x", yref="y",
         text=" BTC", showarrow=False, xanchor="left",
-        xshift=25, # PUSH IT RIGHT!
+        xshift=15,
         font=dict(family="Space Grotesk", size=12, color="#444")
     )
     
