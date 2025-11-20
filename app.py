@@ -221,13 +221,6 @@ if not df.empty:
         hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span>'
     ))
 
-    # D. MARKER (UPDATED: Size reduced to 8)
-    fig.add_trace(go.Scatter(
-        x=[dates[-1]], y=[vals.iloc[-1]],
-        mode='markers', marker=dict(color='#000', size=4, line=dict(width=2, color='#00F0FF')),
-        hoverinfo='skip', showlegend=False
-    ))
-
     # E. LAYOUT
     fig.update_layout(
         height=700,
