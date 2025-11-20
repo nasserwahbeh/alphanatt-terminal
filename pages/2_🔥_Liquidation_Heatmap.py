@@ -4,7 +4,6 @@ import numpy as np
 import yfinance as yf
 import plotly.graph_objects as go
 from datetime import datetime, timedelta
-from scipy.signal import argrelextrema
 import sys
 import os
 
@@ -16,7 +15,7 @@ from utils import inject_custom_css
 st.set_page_config(page_title="Liq Heatmap | AlphaNatt", page_icon="🔥", layout="wide", initial_sidebar_state="collapsed")
 inject_custom_css()
 
-# --- CSS OVERRIDES ---
+# --- CSS ---
 st.markdown("""
 <style>
     [data-testid="stSidebar"] { display: none; }
@@ -30,26 +29,26 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- SETTINGS ---
+# --- SETTINGS (Pivot Lookback Windows) ---
 TIME_MODES = {
-    "12 Hours": {"interval": "5m",  "days": 0.5, "pivot_len": 5},
-    "24 Hours": {"interval": "5m",  "days": 1,   "pivot_len": 10},
-    "48 Hours": {"interval": "15m", "days": 2,   "pivot_len": 5},
-    "3 Days":   {"interval": "15m", "days": 3,   "pivot_len": 8},
-    "1 Week":   {"interval": "30m", "days": 7,   "pivot_len": 5},
-    "2 Weeks":  {"interval": "60m", "days": 14,  "pivot_len": 5},
-    "1 Month":  {"interval": "60m", "days": 30,  "pivot_len": 8},
-    "3 Months": {"interval": "1d",  "days": 90,  "pivot_len": 3},
-    "6 Months": {"interval": "1d",  "days": 180, "pivot_len": 5},
-    "1 Year":   {"interval": "1d",  "days": 365, "pivot_len": 10},
+    "12 Hours": {"interval": "5m",  "days": 0.5, "window": 6},
+    "24 Hours": {"interval": "5m",  "days": 1,   "window": 12},
+    "48 Hours": {"interval": "15m", "days": 2,   "window": 8},
+    "3 Days":   {"interval": "15m", "days": 3,   "window": 12},
+    "1 Week":   {"interval": "30m", "days": 7,   "window": 8},
+    "2 Weeks":  {"interval": "60m", "days": 14,  "window": 10},
+    "1 Month":  {"interval": "60m", "days": 30,  "window": 12},
+    "3 Months": {"interval": "1d",  "days": 90,  "window": 5},
+    "6 Months": {"interval": "1d",  "days": 180, "window": 8},
+    "1 Year":   {"interval": "1d",  "days": 365, "window": 10},
 }
 
 # --- DATA ENGINE ---
 @st.cache_data(ttl=300)
 def get_market_data(ticker, mode_key):
     settings = TIME_MODES[mode_key]
-    fetch_days = max(2, settings["days"] * 2.0) # Buffer for pivot finding
-    
+    # Fetch 3x buffer to allow accumulation before the view starts
+    fetch_days = max(2, settings["days"] * 3) 
     start = (datetime.now() - timedelta(days=fetch_days)).strftime('%Y-%m-%d')
     
     try:
@@ -59,93 +58,83 @@ def get_market_data(ticker, mode_key):
         return df
     except: return pd.DataFrame()
 
-def generate_pine_heatmap(df, mode_key, y_res=800):
+def generate_growth_heatmap(df, mode_key, y_res=700):
     """
-    Pine Script Port:
-    1. Find Pivots
-    2. Extend Zones Forward
-    3. Stop Extension on Wick Contact (Liquidation)
+    Mk. XII Engine: Loop-Based Accumulation Clouds.
+    Logic: Liquidity grows over time as new pivots add to existing levels.
     """
-    # 1. GRID
-    p_min = df['Low'].min() * 0.97
-    p_max = df['High'].max() * 1.03
+    # 1. GRID SETUP
+    p_min = df['Low'].min() * 0.95
+    p_max = df['High'].max() * 1.05
     y_bins = np.linspace(p_min, p_max, y_res)
     n_cols = len(df)
     matrix = np.zeros((y_res, n_cols))
     
-    # 2. ARRAYS
+    # 2. DATA & NORMALIZATION
     highs = df['High'].values
     lows = df['Low'].values
     volumes = df['Volume'].values
     
-    # Volume Normalization (Heat Intensity)
+    vol_norm = np.zeros_like(volumes)
     if volumes.max() > volumes.min():
         vol_norm = (volumes - volumes.min()) / (volumes.max() - volumes.min())
-    else: vol_norm = np.zeros_like(volumes)
-    vol_norm = 0.2 + (vol_norm * 0.8) # Base heat
+    vol_norm = 0.2 + (vol_norm * 0.8) # Base intensity multiplier
     
-    # 3. PIVOT DETECTION (Vectorized)
-    pivot_len = TIME_MODES[mode_key]["pivot_len"]
+    # 3. STATE TRACKING (The "Snowball" buckets)
+    # Format: { bin_index : accumulated_intensity }
+    active_shorts = {} 
+    active_longs = {} 
     
-    # Find Local Maxima (Swing Highs)
-    high_idxs = argrelextrema(highs, np.greater, order=pivot_len)[0]
-    # Find Local Minima (Swing Lows)
-    low_idxs = argrelextrema(lows, np.less, order=pivot_len)[0]
+    leverages = [100, 50, 25, 10]
+    window = TIME_MODES[mode_key]["window"]
     
-    # 4. ZONE PROJECTION (The Loop)
-    # We iterate through pivots and "draw" them until price hits them
-    
-    # --- RESISTANCE (Shorts Liquidation) ---
-    for start_t in high_idxs:
-        price_lvl = highs[start_t]
-        intensity = vol_norm[start_t]
+    # --- THE MAIN LOOP (Iterate through time) ---
+    for t in range(window, n_cols):
+        curr_h = highs[t]
+        curr_l = lows[t]
         
-        # Find Y-Bin
-        y_idx = np.searchsorted(y_bins, price_lvl)
-        if not (0 <= y_idx < y_res): continue
-        
-        # Find End Time (When does price BREAK this level?)
-        # We look for a future HIGH that is HIGHER than this level
-        future_highs = highs[start_t+1:]
-        hit_indices = np.where(future_highs >= price_lvl)[0]
-        
-        if len(hit_indices) > 0:
-            duration = hit_indices[0] + 1 # Stop at the break candle
-            end_t = start_t + duration
-        else:
-            end_t = n_cols # Never hit, goes to end
-            
-        # Draw the zone (3px thick block)
-        y_s = max(0, y_idx - 1)
-        y_e = min(y_res, y_idx + 2)
-        
-        # Fill Matrix
-        matrix[y_s:y_e, start_t:end_t] += intensity
+        # --- A. CHECK FOR NEW PIVOTS (Grow liquidity) ---
+        # Swing High -> Add to Short Liquidity
+        if highs[t-1] == max(highs[t-window:t+1]):
+            base = highs[t-1]
+            added_heat = vol_norm[t-1] * 0.3 # How much heat this pivot adds
+            for lev in leverages:
+                lvl = base * (1 + 1/lev)
+                idx = np.searchsorted(y_bins, lvl)
+                if 0 <= idx < y_res:
+                    # ACCUMULATE: Add to existing heat, cap at a reasonable max (e.g., 5.0) before norm
+                    current_heat = active_shorts.get(idx, 0)
+                    active_shorts[idx] = min(5.0, current_heat + added_heat)
 
-    # --- SUPPORT (Longs Liquidation) ---
-    for start_t in low_idxs:
-        price_lvl = lows[start_t]
-        intensity = vol_norm[start_t]
+        # Swing Low -> Add to Long Liquidity
+        if lows[t-1] == min(lows[t-window:t+1]):
+            base = lows[t-1]
+            added_heat = vol_norm[t-1] * 0.3
+            for lev in leverages:
+                lvl = base * (1 - 1/lev)
+                idx = np.searchsorted(y_bins, lvl)
+                if 0 <= idx < y_res:
+                    current_heat = active_longs.get(idx, 0)
+                    active_longs[idx] = min(5.0, current_heat + added_heat)
+                    
+        # --- B. CHECK FOR WIPEOUTS (Instant removal) ---
+        h_idx = np.searchsorted(y_bins, curr_h)
+        l_idx = np.searchsorted(y_bins, curr_l)
         
-        y_idx = np.searchsorted(y_bins, price_lvl)
-        if not (0 <= y_idx < y_res): continue
+        # Filter out anything touched by price this candle
+        active_shorts = {k:v for k,v in active_shorts.items() if k > h_idx}
+        active_longs = {k:v for k,v in active_longs.items() if k < l_idx}
         
-        # Find End Time (When does price BREAK BELOW this level?)
-        future_lows = lows[start_t+1:]
-        hit_indices = np.where(future_lows <= price_lvl)[0]
-        
-        if len(hit_indices) > 0:
-            duration = hit_indices[0] + 1
-            end_t = start_t + duration
-        else:
-            end_t = n_cols
+        # --- C. RENDER CURRENT STATE (Paint the blocks) ---
+        # Paint a 3-bin tall block for visibility, creating "clouds" when close
+        for idx, intensity in active_shorts.items():
+            # We use the raw accumulated intensity here
+            matrix[max(0, idx-1):min(y_res, idx+2), t] = intensity
             
-        y_s = max(0, y_idx - 1)
-        y_e = min(y_res, y_idx + 2)
-        
-        matrix[y_s:y_e, start_t:end_t] += intensity
+        for idx, intensity in active_longs.items():
+            matrix[max(0, idx-1):min(y_res, idx+2), t] = intensity
 
-    # 5. SLICE TO VIEW
+    # 4. SLICE & NORMALIZE
     view_days = TIME_MODES[mode_key]["days"]
     cutoff_date = datetime.now() - timedelta(days=view_days)
     mask = df.index >= cutoff_date
@@ -156,13 +145,14 @@ def generate_pine_heatmap(df, mode_key, y_res=800):
     final_matrix = matrix[:, start_idx:]
     final_df = df.loc[mask]
     
-    # Contrast Boost
-    v_max = np.percentile(final_matrix, 99.5)
-    if v_max > 0: final_matrix = np.clip(final_matrix / v_max, 0, 1)
+    # Normalize the accumulated heat to 0-1 range for plotting
+    v_max = np.percentile(final_matrix, 99.5) # Use percentile to ignore extreme outliers
+    if v_max > 0:
+        final_matrix = np.clip(final_matrix / v_max, 0, 1)
     
     return final_matrix, y_bins, final_df
 
-# --- UI HEADER ---
+# --- UI ---
 st.markdown(f"""
 <div class="header-container">
     <div><div class="sub-title">DERIVATIVES ANALYTICS</div><div class="main-title grad-palette-text">LIQUIDATION HEATMAP</div></div>
@@ -170,32 +160,31 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-# --- CONTROLS ---
 with st.container():
     c1, c2 = st.columns([1, 1])
     with c1: ticker = st.selectbox("ASSET", ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "DOGE-USD"], index=0)
     with c2: mode = st.selectbox("HEATMAP VIEW", list(TIME_MODES.keys()), index=1)
 
-# --- PLOTTING ---
+# --- PLOT ---
 full_df = get_market_data(ticker, mode)
 
-if not full_df.empty and len(full_df) > 20:
-    z, y, plot_df = generate_pine_heatmap(full_df, mode)
+if not full_df.empty and len(full_df) > 50:
+    z, y, plot_df = generate_growth_heatmap(full_df, mode)
     
     fig = go.Figure()
 
-    # 1. HEATMAP (Your Palette + Hard Pixels)
+    # 1. GROWTH HEATMAP (Hard Pixels)
     fig.add_trace(go.Heatmap(
         z=z, x=plot_df.index, y=y,
-        zsmooth=False, # Hard Pixels (Coinglass Style)
+        zsmooth=False, # Hard pixels for blocky cloud look
         colorscale=[
             [0.0, 'rgba(0,0,0,0)'],   # Void
-            [0.1, '#1a0033'],        # Shadow Purple
-            [0.3, '#3C096C'],        # Deep Purple
-            [0.5, '#0070F3'],        # Electric Blue
+            [0.1, '#1a0033'],        # Dark Purple (Low Accumulation)
+            [0.3, '#3C096C'],        # Purple
+            [0.5, '#0070F3'],        # Blue (Medium Accumulation)
             [0.7, '#00F0FF'],        # Cyan
-            [0.9, '#FF0080'],        # Hot Pink
-            [1.0, '#FFFFFF']         # White Hot
+            [0.9, '#FF0080'],        # Hot Pink (High Accumulation)
+            [1.0, '#FFFFFF']         # White (Extreme Cluster)
         ],
         showscale=False, hoverinfo='skip'
     ))
@@ -229,9 +218,9 @@ if not full_df.empty and len(full_df) > 20:
     <div style="margin-top:20px; font-family:'Space Grotesk'; color:#666; font-size:12px; display:flex; gap:30px;">
         <div>PRICE: <span style="color:#fff; font-size:16px;">${curr:,.2f}</span></div>
         <div>MODE: <span style="color:#00F0FF">{mode}</span></div>
-        <div>GRID: <span style="color:#fff">PINE LOGIC</span></div>
+        <div>LOGIC: <span style="color:#fff">ACCUMULATION LOOP</span></div>
     </div>
     """, unsafe_allow_html=True)
 
 else:
-    st.warning("Initializing...")
+    st.warning("Initializing Data Stream... (Needs sufficient history to build clouds)")
