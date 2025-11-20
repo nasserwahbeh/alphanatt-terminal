@@ -48,114 +48,125 @@ TIME_MODES = {
 @st.cache_data(ttl=300)
 def get_market_data(ticker, mode_key):
     settings = TIME_MODES[mode_key]
-    # We fetch exactly what is needed for the calculation + small buffer for initial pivots
-    fetch_days = settings["days"] * 1.2 
-    if fetch_days < 1: fetch_days = 2
+    
+    # FETCH BUFFER: We need history BEFORE the start date to generate clouds
+    # that flow INTO the visible area. We fetch 3x the needed duration or min 5 days.
+    fetch_days = max(5, settings["days"] * 3)
     
     start = (datetime.now() - timedelta(days=fetch_days)).strftime('%Y-%m-%d')
     
     try:
         df = yf.download(ticker, start=start, interval=settings["interval"], progress=False)
         if isinstance(df.columns, pd.MultiIndex): df.columns = df.columns.get_level_values(0)
-        # Slice to exact user request to keep it "Currently Plotted"
-        cutoff = datetime.now() - timedelta(days=settings["days"])
-        return df[df.index >= cutoff]
+        
+        # TIMEZONE FIX: Remove timezone info to allow comparison with datetime.now()
+        if df.index.tz is not None:
+            df.index = df.index.tz_localize(None)
+            
+        return df
     except: return pd.DataFrame()
 
-def generate_precise_heatmap(df, y_res=2000):
+def generate_precise_heatmap(df, mode_key, y_res=1500):
     """
-    High-Precision Liquidation Engine.
-    Calculates 100x, 50x, 25x liquidation levels from local pivots.
+    Calculates Liquidation Density based on Pivot Points.
+    Slices the final result to match the User's View.
     """
-    # 1. GRID SETUP
+    # 1. SETUP FULL GRID (Based on Full Data)
     p_min = df['Low'].min() * 0.97
     p_max = df['High'].max() * 1.03
     y_bins = np.linspace(p_min, p_max, y_res)
     n_cols = len(df)
     matrix = np.zeros((y_res, n_cols))
     
-    # 2. MARKET DATA ARRAYS
+    # 2. ARRAYS
     highs = df['High'].values
     lows = df['Low'].values
-    closes = df['Close'].values
     volumes = df['Volume'].values
     
-    # Volume Normalization (Intensity multiplier)
+    # Normalize Volume
     if volumes.max() > volumes.min():
         vol_norm = (volumes - volumes.min()) / (volumes.max() - volumes.min())
     else:
         vol_norm = np.zeros_like(volumes)
-    vol_norm = 0.2 + (vol_norm * 0.8) # Floor intensity at 0.2
+    vol_norm = 0.3 + (vol_norm * 0.7)
     
     # 3. LIQUIDATION LOGIC
-    # Active Levels: {y_index: intensity}
-    short_liqs = {} # Above Price
-    long_liqs = {}  # Below Price
+    active_shorts = {} # {y_idx: intensity}
+    active_longs = {} 
     
-    # Leverage Tiers to simulate
-    leverages = [100, 50, 25]
+    # Pivots: Look 2 bars back and 2 bars forward (Fractal)
+    # We can't look forward in real-time, so we look at completed pivots (2 bars lag)
+    window = 3
     
-    # We need a small lookback window to define a "Pivot"
-    window = 3 
-    
+    leverages = [100, 50, 25, 10]
+
     for t in range(window, n_cols):
-        # --- A. DETECT PIVOTS (Entry Points) ---
+        # --- A. IDENTIFY PIVOTS ---
+        curr_high = highs[t]
+        curr_low = lows[t]
         
-        # Swing High (Shorts Entered)
+        # Swing High (Shorts Enter)
         if highs[t-1] == max(highs[t-window:t+1]):
             entry = highs[t-1]
             intensity = vol_norm[t-1]
             for lev in leverages:
-                # Liq Price = Entry + (Entry / Leverage)
                 liq_price = entry * (1 + (1/lev))
-                if liq_price < p_max:
-                    idx = np.searchsorted(y_bins, liq_price)
-                    if idx < y_res:
-                        # Add to active short liquidations
-                        short_liqs[idx] = short_liqs.get(idx, 0) + (intensity * 0.5)
+                idx = np.searchsorted(y_bins, liq_price)
+                if 0 <= idx < y_res:
+                    active_shorts[idx] = active_shorts.get(idx, 0) + (intensity / lev * 20) # Weight by lev
 
-        # Swing Low (Longs Entered)
+        # Swing Low (Longs Enter)
         if lows[t-1] == min(lows[t-window:t+1]):
             entry = lows[t-1]
             intensity = vol_norm[t-1]
             for lev in leverages:
-                # Liq Price = Entry - (Entry / Leverage)
                 liq_price = entry * (1 - (1/lev))
-                if liq_price > p_min:
-                    idx = np.searchsorted(y_bins, liq_price)
-                    if idx > 0:
-                        long_liqs[idx] = long_liqs.get(idx, 0) + (intensity * 0.5)
-        
-        # --- B. WIPEOUT LOGIC (Liquidity Taken) ---
-        current_h = highs[t]
-        current_l = lows[t]
-        
-        # Remove Short Liqs if Price hits them
-        h_idx = np.searchsorted(y_bins, current_h)
-        short_liqs = {k:v for k,v in short_liqs.items() if k > h_idx}
-        
-        # Remove Long Liqs if Price hits them
-        l_idx = np.searchsorted(y_bins, current_l)
-        long_liqs = {k:v for k,v in long_liqs.items() if k < l_idx}
-        
-        # --- C. RENDER COLUMN ---
-        # Draw Short Liqs (Resistance Clouds)
-        for idx, val in short_liqs.items():
-            # Spread heat vertically slightly for "Cloud" look
-            matrix[max(0, idx-3):min(y_res, idx+4), t] += val
-            short_liqs[idx] *= 0.98 # Decay heat over time
-            
-        # Draw Long Liqs (Support Clouds)
-        for idx, val in long_liqs.items():
-            matrix[max(0, idx-3):min(y_res, idx+4), t] += val
-            long_liqs[idx] *= 0.98 # Decay heat over time
+                idx = np.searchsorted(y_bins, liq_price)
+                if 0 <= idx < y_res:
+                    active_longs[idx] = active_longs.get(idx, 0) + (intensity / lev * 20)
 
-    # 4. SMOOTHING (The "Coinglass" Aesthetic)
-    # Low Sigma on X (Time) keeps distinct start points
-    # Medium Sigma on Y (Price) blends the leverage tiers
-    heatmap = gaussian_filter(matrix, sigma=(6, 1))
+        # --- B. WIPEOUT (Price hits Liq) ---
+        h_idx = np.searchsorted(y_bins, curr_high)
+        l_idx = np.searchsorted(y_bins, curr_low)
+        
+        # Shorts Rekt (Price went up)
+        wipe_s = [k for k in active_shorts if k <= h_idx]
+        for k in wipe_s: del active_shorts[k]
+        
+        # Longs Rekt (Price went down)
+        wipe_l = [k for k in active_longs if k >= l_idx]
+        for k in wipe_l: del active_longs[k]
+        
+        # --- C. DRAW ---
+        for idx, val in active_shorts.items():
+            matrix[max(0, idx-2):min(y_res, idx+3), t] += val
+            active_shorts[idx] *= 0.99 # Decay
+            
+        for idx, val in active_longs.items():
+            matrix[max(0, idx-2):min(y_res, idx+3), t] += val
+            active_longs[idx] *= 0.99 # Decay
+
+    # 4. SMOOTHING
+    heatmap = gaussian_filter(matrix, sigma=(4, 1))
     
-    return heatmap, y_bins, df
+    # 5. SLICE TO USER VIEW (The Final Cut)
+    # We did all that math, now we only show the requested timeframe
+    view_days = TIME_MODES[mode_key]["days"]
+    cutoff_date = datetime.now() - timedelta(days=view_days)
+    
+    # Find the index in the DataFrame where the date is >= cutoff
+    # This ensures the heatmap matrix and the price data line up perfectly
+    mask = df.index >= cutoff_date
+    
+    if not any(mask): return heatmap, y_bins, df # Fallback if empty
+    
+    # Slice both
+    final_df = df.loc[mask]
+    # We need the integer indices for the matrix slicing
+    start_idx = np.argmax(mask) # First True value
+    final_heatmap = heatmap[:, start_idx:]
+    
+    return final_heatmap, y_bins, final_df
 
 # --- UI HEADER ---
 st.markdown(f"""
@@ -165,45 +176,43 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-# --- CONTROLS (Only 2 Inputs) ---
+# --- CONTROLS ---
 with st.container():
     c1, c2 = st.columns([1, 1])
     with c1: ticker = st.selectbox("ASSET", ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "DOGE-USD"], index=0)
-    with c2: mode = st.selectbox("HEATMAP VIEW", list(TIME_MODES.keys()), index=1) # Default 24H
+    with c2: mode = st.selectbox("HEATMAP VIEW", list(TIME_MODES.keys()), index=1)
 
 # --- PLOTTING ---
-df = get_market_data(ticker, mode)
+full_df = get_market_data(ticker, mode)
 
-if not df.empty and len(df) > 10:
-    z, y, plot_df = generate_precise_heatmap(df)
+if not full_df.empty and len(full_df) > 20:
+    z, y, plot_df = generate_precise_heatmap(full_df, mode)
     
     fig = go.Figure()
 
-    # 1. HEATMAP (Synthwave Palette)
+    # 1. HEATMAP
     fig.add_trace(go.Heatmap(
         z=z, x=plot_df.index, y=y,
-        zsmooth='best', # Essential for cloud look
+        zsmooth='best',
         colorscale=[
             [0.0, 'rgba(0,0,0,0)'],   # Void
-            [0.1, '#1a0033'],        # Deep Shadow
-            [0.2, '#240046'],        # Deep Purple
-            [0.4, '#0070F3'],        # Electric Blue
-            [0.6, '#FF0080'],        # Hot Pink
-            [0.8, '#00F0FF'],        # Cyan
-            [1.0, '#FFFFFF']         # White Hot
+            [0.05, '#1a0033'],        # Shadow
+            [0.2, '#240046'],         # Deep Purple
+            [0.4, '#0070F3'],         # Blue
+            [0.6, '#FF0080'],         # Pink
+            [0.8, '#00F0FF'],         # Cyan
+            [1.0, '#FFFFFF']          # White
         ],
         showscale=False, hoverinfo='skip'
     ))
 
-    # 2. NEON CANDLESTICKS
+    # 2. NEON CANDLES
     fig.add_trace(go.Candlestick(
         x=plot_df.index,
         open=plot_df['Open'], high=plot_df['High'],
         low=plot_df['Low'], close=plot_df['Close'],
-        increasing_line_color='#00F0FF', # Cyan
-        decreasing_line_color='#FF0080', # Pink
-        increasing_fillcolor='rgba(0, 240, 255, 0.5)', # Glowing Body
-        decreasing_fillcolor='rgba(255, 0, 128, 0.5)',
+        increasing_line_color='#00F0FF', increasing_fillcolor='rgba(0,240,255,0.1)',
+        decreasing_line_color='#FF0080', decreasing_fillcolor='rgba(255,0,128,0.1)',
         name='Price'
     ))
 
@@ -226,7 +235,8 @@ if not df.empty and len(df) > 10:
             showgrid=True, gridcolor='#1a1a1a', gridwidth=1,
             zeroline=False, color='#444',
             tickfont=dict(family='Space Grotesk', size=10),
-            side='right'
+            side='right',
+            title=dict(text="PRICE LEVELS", font=dict(family='Space Grotesk', size=10))
         )
     )
     
@@ -239,9 +249,9 @@ if not df.empty and len(df) > 10:
     <div style="margin-top:20px; font-family:'Space Grotesk'; color:#666; font-size:12px; display:flex; gap:30px;">
         <div>PRICE: <span style="color:#fff; font-size:16px;">${curr:,.2f}</span></div>
         <div>MODE: <span style="color:#00F0FF">{mode}</span></div>
-        <div>DATA POINTS: <span style="color:#fff">{len(plot_df)}</span></div>
+        <div>DATA: <span style="color:#fff">{len(plot_df)} candles</span></div>
     </div>
     """, unsafe_allow_html=True)
 
 else:
-    st.error("Initializing Market Data... Please wait.")
+    st.warning("Initializing Market Data... If this persists, the API may be rate-limiting or the asset has no recent data.")
