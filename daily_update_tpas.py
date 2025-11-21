@@ -183,13 +183,15 @@ for i in range(1, len(aligned)):
     if not pd.isna(ema_s.iloc[i]) and not pd.isna(ema_l.iloc[i]):
         use_mds = ema_s.iloc[i] > ema_l.iloc[i]
     
+    if i < 2: 
+        target = "CASH"    
     if use_mds:
-        target = mds_sigs[i-1]
+        target = mds_sigs[i-2]
         sys_tag = "MDS"
     else:
-        target = mrs_sigs[i-1]
+        target = mrs_sigs[i-2]
         sys_tag = "MRS"
-        
+
     # Calc Return
     if target != "CASH" and target != "WARMUP":
         try:

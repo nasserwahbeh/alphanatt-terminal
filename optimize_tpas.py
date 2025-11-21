@@ -221,7 +221,7 @@ optimizer = BayesianOptimization(
 )
 
 print("--- Optimizing TPAS ---")
-optimizer.maximize(init_points=15, n_iter=50)
+optimizer.maximize(init_points=25, n_iter=100)
 
 print("\n✅ DONE")
 print(f"Best Sharpe: {optimizer.max['target']:.4f}")
