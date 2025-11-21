@@ -30,6 +30,11 @@ jobs:
       run: |
         python daily_update.py
 
+    - name: Run Daily Update
+      run: |
+        python daily_update.py
+        python daily_update_tpas.py  <-- MAKE SURE THIS IS HERE
+
     - name: Commit and Push changes
       run: |
         git config --global user.name "GitHub Action"
