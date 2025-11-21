@@ -3,7 +3,6 @@ import pandas as pd
 import yfinance as yf
 import pandas_ta as ta
 import warnings
-import os
 
 warnings.filterwarnings("ignore")
 
@@ -14,16 +13,16 @@ CSV_FILENAME = "tpas_results.csv"
 START_DATE = "2019-06-01" 
 
 # --- PASTE YOUR OPTIMIZED PARAMS HERE ---
-MRS_RSI_LEN = 89#30#66
-MRS_RSI_EMA = 19#20#5
+MRS_RSI_LEN = 89
+MRS_RSI_EMA = 19
 
-MDS_DEMA_LEN = 76#13#7
-MDS_MEDIAN_LEN = 68#89#50
-MDS_ATR_MULT = 1.1#2.0#1.0
-MDS_STD_LEN = 41#42#37
+MDS_DEMA_LEN = 76
+MDS_MEDIAN_LEN = 68
+MDS_ATR_MULT = 1.1
+MDS_STD_LEN = 41
 
-SWITCH_S = 5#8#8
-SWITCH_L = 75#33#16
+SWITCH_S = 5
+SWITCH_L = 75
 
 ASSETS = {
     "BTC": "BTC-USD", 
@@ -35,109 +34,159 @@ ASSETS = {
 # 2. ROBUST DATA ENGINE
 # ==========================================
 print("--- 1. Downloading ---")
-data = {}
-for name, ticker in ASSETS.items():
-    try:
-        df = yf.download(ticker, start=START_DATE, progress=False)
-        if isinstance(df.columns, pd.MultiIndex): df = df.xs(ticker, axis=1, level=1)
-        data[name] = df['Close']
-    except: pass
+tickers = list(ASSETS.values())
+try:
+    # Bulk download
+    df_all = yf.download(tickers, start=START_DATE, progress=False)
+    
+    # Handle MultiIndex if present
+    if isinstance(df_all.columns, pd.MultiIndex):
+        # Try to get 'Close'
+        try:
+            df_close = df_all['Close']
+        except KeyError:
+            # Fallback to 'Adj Close' if Close is missing
+            try:
+                df_close = df_all['Adj Close']
+            except KeyError:
+                print("Could not find 'Close' or 'Adj Close' in downloaded data.")
+                df_close = pd.DataFrame()
+    else:
+        # Single level columns
+        if 'Close' in df_all.columns:
+            df_close = df_all['Close']
+        elif 'Adj Close' in df_all.columns:
+            df_close = df_all['Adj Close']
+        else:
+            # Assume it's already the close price series if it's a Series, or check content
+            # But if we requested multiple tickers, we expect a DataFrame.
+            # If yf returns a DataFrame with just tickers as columns (unlikely for default download), use it.
+            df_close = df_all
+
+    if df_close.empty:
+        raise ValueError("No data downloaded or failed to extract Close prices.")
+
+    # Rename columns to map Ticker -> Name (e.g. BTC-USD -> BTC)
+    # Invert ASSETS dict for mapping
+    ticker_to_name = {v: k for k, v in ASSETS.items()}
+    df_close = df_close.rename(columns=ticker_to_name)
+    
+    # Ensure we have all expected columns
+    for name in ASSETS.keys():
+        if name not in df_close.columns:
+            print(f"Warning: {name} not found in downloaded data.")
+            df_close[name] = np.nan
+
+except Exception as e:
+    print(f"Download failed: {e}")
+    df_close = pd.DataFrame()
 
 # NO DROPNA: Keeps 2019 data intact.
-aligned = pd.DataFrame(data).ffill()
+aligned = df_close.ffill()
 market_index = aligned.mean(axis=1, skipna=True)
 
 # ==========================================
-# 3. SYSTEM LOGIC (Bias-Free & Dynamic)
+# 3. SYSTEM LOGIC (Vectorized)
 # ==========================================
 
-def run_mrs():
+def get_strategy_returns(signals, price_df):
+    """
+    Calculates strategy returns based on signals.
+    Signal at index i determines position for i+1.
+    """
+    # Calculate daily returns of assets
+    asset_rets = price_df.pct_change()
+    asset_rets['CASH'] = 0.0
+    
+    # Shift signals to align with returns:
+    # Signal[i] decides position for Return[i+1]
+    # So Position[i] = Signal[i-1]
+    positions = signals.shift(1).fillna("CASH")
+    
+    # Lookup returns
+    # We need to map column names to integer indices for fast lookup
+    col_map = {name: i for i, name in enumerate(asset_rets.columns)}
+    
+    # Map positions to column indices
+    # Use map and fillna for safety (though positions should be valid)
+    pos_indices = positions.map(col_map).fillna(col_map['CASH']).astype(int)
+    
+    # Extract returns using numpy advanced indexing
+    # ret_values[i] = asset_rets.values[i, pos_indices[i]]
+    strat_rets = asset_rets.values[np.arange(len(asset_rets)), pos_indices]
+    
+    return pd.Series(strat_rets, index=asset_rets.index), positions
+
+def run_mrs_vectorized():
+    # 1. Indicators
     btc_trend = ta.sma(aligned['BTC'], length=200)
     is_bullish = aligned['BTC'] > btc_trend
     
-    rsi_btc = ta.ema(ta.rsi(aligned['BTC'], length=MRS_RSI_LEN), length=MRS_RSI_EMA)
-    rsi_eth = ta.ema(ta.rsi(aligned['ETH'], length=MRS_RSI_LEN), length=MRS_RSI_EMA)
-    rsi_sol = ta.ema(ta.rsi(aligned['SOL'], length=MRS_RSI_LEN), length=MRS_RSI_EMA)
-    
-    equity = [1.0]
-    winners = ["CASH"]
-    
-    for i in range(1, len(aligned)):
-        # 1. Signal Generation
-        if pd.isna(is_bullish.iloc[i]) or not is_bullish.iloc[i]:
-            target = "CASH"
-        else:
-            cands = {}
-            # Dynamic Check: Only use assets that exist
-            if not pd.isna(rsi_btc.iloc[i]): cands['BTC'] = rsi_btc.iloc[i]
-            if not pd.isna(rsi_eth.iloc[i]): cands['ETH'] = rsi_eth.iloc[i]
-            if not pd.isna(rsi_sol.iloc[i]): cands['SOL'] = rsi_sol.iloc[i]
-            
-            target = min(cands, key=cands.get) if cands else "CASH"
-
-        winners.append(target)
+    # RSI
+    rsi_df = pd.DataFrame(index=aligned.index)
+    for col in ['BTC', 'ETH', 'SOL']:
+        rsi = ta.rsi(aligned[col], length=MRS_RSI_LEN)
+        rsi_ema = ta.ema(rsi, length=MRS_RSI_EMA)
+        rsi_df[col] = rsi_ema
         
-        # 2. Return Calculation (Yesterday's signal applied to today)
-        prev = winners[i-1]
-        ret = 0.0
-        if prev != "CASH" and prev != "WARMUP":
-            try:
-                curr = aligned[prev].iloc[i]
-                prev_p = aligned[prev].iloc[i-1]
-                if not pd.isna(curr) and not pd.isna(prev_p):
-                    ret = (curr - prev_p) / prev_p
-            except: pass
-        equity.append(equity[-1] * (1 + ret))
-            
-    return pd.Series(equity, index=aligned.index), winners
+    # 2. Signal Generation
+    # Find asset with min RSI
+    # idxmin returns the column name with the minimum value
+    best_asset = rsi_df.idxmin(axis=1)
+    
+    # Apply Logic:
+    # If not bullish -> CASH
+    # Else -> best_asset (if not NaN)
+    
+    # We need to handle where rsi is all NaN (early data) -> CASH
+    # idxmin returns NaN if all NaNs? No, it might error or return something. 
+    # Actually idxmin on all-NaN row returns NaN.
+    
+    signals = best_asset.where(is_bullish, "CASH")
+    signals = signals.fillna("CASH") # Fill NaNs (e.g. early data or all RSIs nan)
+    
+    # 3. Returns
+    returns, positions = get_strategy_returns(signals, aligned)
+    equity = (1 + returns).cumprod()
+    
+    return equity, signals
 
-def run_mds():
+def run_mds_vectorized():
+    # 1. Indicators
     dema = ta.dema(market_index, length=MDS_DEMA_LEN)
     median = dema.rolling(MDS_MEDIAN_LEN).median()
+    # ATR on BTC? Original code: ta.atr(aligned['BTC'], aligned['BTC'], aligned['BTC'], length=12)
+    # Using Close for High/Low/Close is an approximation but matches original code
     atr = ta.atr(aligned['BTC'], aligned['BTC'], aligned['BTC'], length=12) * MDS_ATR_MULT
     upper = median + atr
     
-    equity = [1.0]
-    winners = ["CASH"]
+    # 2. Signal Generation
+    # Condition: market_index > upper
+    is_active = market_index > upper
     
-    for i in range(1, len(aligned)):
-        curr = market_index.iloc[i]
-        thresh = upper.iloc[i]
-        
-        # 1. Signal Generation
-        if pd.isna(curr) or pd.isna(thresh) or curr <= thresh:
-            target = "CASH"
-        else:
-            cands = {}
-            for a in ['BTC', 'ETH', 'SOL']:
-                # Check if asset has price today AND 10 days ago
-                if not pd.isna(aligned[a].iloc[i]) and not pd.isna(aligned[a].iloc[i-10]):
-                    cands[a] = (aligned[a].iloc[i] - aligned[a].iloc[i-10]) / aligned[a].iloc[i-10]
-            
-            target = max(cands, key=cands.get) if cands else "CASH"
-            
-        winners.append(target)
-        
-        # 2. Return Calculation
-        prev = winners[i-1]
-        ret = 0.0
-        if prev != "CASH" and prev != "WARMUP":
-            try:
-                curr = aligned[prev].iloc[i]
-                prev_p = aligned[prev].iloc[i-1]
-                if not pd.isna(curr) and not pd.isna(prev_p):
-                    ret = (curr - prev_p) / prev_p
-            except: pass
-        equity.append(equity[-1] * (1 + ret))
-            
-    return pd.Series(equity, index=aligned.index), winners
+    # Candidates: (Price - Price_10d) / Price_10d
+    # Shift 10 for 10 days ago
+    roc_df = (aligned[['BTC', 'ETH', 'SOL']] - aligned[['BTC', 'ETH', 'SOL']].shift(10)) / aligned[['BTC', 'ETH', 'SOL']].shift(10)
+    
+    # Find max ROC
+    best_asset = roc_df.idxmax(axis=1)
+    
+    # Apply Logic
+    signals = best_asset.where(is_active, "CASH")
+    signals = signals.fillna("CASH")
+    
+    # 3. Returns
+    returns, positions = get_strategy_returns(signals, aligned)
+    equity = (1 + returns).cumprod()
+    
+    return equity, signals
 
 # ==========================================
 # 4. COMBINATION & SAVE
 # ==========================================
 print("--- 2. Running Systems ---")
-mrs_eq, mrs_sigs = run_mrs()
-mds_eq, mds_sigs = run_mds()
+mrs_eq, mrs_sigs = run_mrs_vectorized()
+mds_eq, mds_sigs = run_mds_vectorized()
 
 # Handle division by zero/nan
 ratio = mds_eq.replace(0, 1) / mrs_eq.replace(0, 1)
@@ -146,51 +195,105 @@ ratio = ratio.fillna(1.0)
 ema_s = ta.hma(ratio, length=SWITCH_S)
 ema_l = ta.hma(ratio, length=SWITCH_L)
 
-eq = [1.0]
-st_log = ["CASH"]
-btc_eq = [1.0]
+# Regime Signal
+# "Bias Fix: Use YESTERDAY'S HMA values to decide regime"
+# So Regime[i] depends on ema_s[i-1] > ema_l[i-1]
+use_mds = (ema_s.shift(1) > ema_l.shift(1)).fillna(False)
 
-for i in range(1, len(aligned)):
-    use_mds = False
-    prev_idx = i-1
-    
-    # Bias Fix: Use YESTERDAY'S HMA values to decide regime
-    if prev_idx >= 0 and not pd.isna(ema_s.iloc[prev_idx]) and not pd.isna(ema_l.iloc[prev_idx]):
-        use_mds = ema_s.iloc[prev_idx] > ema_l.iloc[prev_idx]
-    
-    target = mds_sigs[prev_idx] if use_mds else mrs_sigs[prev_idx]
-    sys_tag = "MDS" if use_mds else "MRS"
-    
-    ret = 0.0
-    if target != "CASH" and target != "WARMUP":
-        try:
-            curr = aligned[target].iloc[i]
-            prev_p = aligned[target].iloc[i-1]
-            if not pd.isna(curr) and not pd.isna(prev_p):
-                ret = (curr - prev_p) / prev_p
-        except: pass
-        
-    eq.append(eq[-1] * (1 + ret))
-    st_log.append(f"{target} ({sys_tag})")
-    
-    # BTC Benchmark
-    b_ret = 0.0
-    try:
-        curr = aligned['BTC'].iloc[i]
-        prev_p = aligned['BTC'].iloc[i-1]
-        if not pd.isna(curr) and not pd.isna(prev_p):
-             b_ret = (curr - prev_p) / prev_p
-    except: pass
-    btc_eq.append(btc_eq[-1] * (1 + b_ret))
+# Select Signal
+# If use_mds[i] is True, use mds_sigs[i-1] (Wait, the signal logic in original loop:
+# target = mds_sigs[prev_idx] if use_mds else mrs_sigs[prev_idx]
+# where prev_idx = i-1.
+# And 'target' is the position held for day 'i'.
+# So Position[i] = Signal[i-1] selected based on Regime[i].
+# And Regime[i] is based on HMA[i-1].
+# Let's re-verify original loop:
+# for i in range(1, len):
+#    prev_idx = i-1
+#    use_mds = ema_s[prev_idx] > ema_l[prev_idx]
+#    target = mds_sigs[prev_idx] if use_mds else mrs_sigs[prev_idx]
+#    ret = (curr - prev) ...
+#    st_log.append(target)
+#
+# So at index i:
+#   Regime determined by i-1 HMAs.
+#   Target determined by i-1 Signals (from the sub-systems).
+#   Wait, mds_sigs in original code: winners.append(target).
+#   winners[k] is the target calculated at step k.
+#   So winners[i-1] is the target calculated at step i-1.
+#   So yes, we take the signal from i-1.
+#   
+#   In my vectorized sub-systems, 'signals' series aligns with 'aligned'.
+#   signals[k] is the target calculated using data up to k.
+#   So we want Position[i] = signals[i-1].
+#   
+#   Let's construct the Combined Position Series.
+#   Position[i] = MDS_Signal[i-1] if (EMA_S[i-1] > EMA_L[i-1]) else MRS_Signal[i-1]
+#   
+#   So:
+#   Combined_Signal[k] = MDS_Signal[k] if (EMA_S[k] > EMA_L[k]) else MRS_Signal[k]
+#   Then Position = Combined_Signal.shift(1).
+#   
+#   Let's check the "Bias Fix" comment again:
+#   "Use YESTERDAY'S HMA values to decide regime"
+#   Loop i: prev_idx = i-1.
+#   use_mds = ema_s[prev_idx] > ema_l[prev_idx]
+#   target = mds_sigs[prev_idx] ...
+#   
+#   So the decision to use MDS or MRS for the position at `i` (holding from `i-1` to `i`? No, loop calculates return for `i`).
+#   Original:
+#   prev = winners[i-1].
+#   ret = (price[i] - price[i-1]) / price[i-1].
+#   So `winners[i-1]` is the asset held from `i-1` to `i`.
+#   And `winners[i-1]` was determined at step `i-1`.
+#   At step `i-1`:
+#      use_mds = ema_s[i-2] > ema_l[i-2]  (If we follow the loop logic strictly? No)
+#      Wait, the loop for combination is:
+#      for i in range(1, len):
+#          prev_idx = i-1
+#          use_mds = ema_s[prev_idx] > ema_l[prev_idx]
+#          target = mds_sigs[prev_idx] ...
+#          st_log.append(target)
+#          ret calculated for target.
+#   
+#   So `target` (the asset held at `i`) is chosen based on HMA at `i-1`.
+#   And it uses the signal from `i-1`.
+#   
+#   So: Position[i] = (MDS_Signal[i-1] if HMA_S[i-1] > HMA_L[i-1] else MRS_Signal[i-1])
+#   
+#   This is equivalent to:
+#   Choice[k] = MDS_Signal[k] if HMA_S[k] > HMA_L[k] else MRS_Signal[k]
+#   Position = Choice.shift(1).
+#   
+#   Yes.
+
+regime_condition = ema_s > ema_l
+combined_signals = np.where(regime_condition, mds_sigs, mrs_sigs)
+combined_signals = pd.Series(combined_signals, index=aligned.index)
+
+# Calculate Returns
+final_returns, final_positions = get_strategy_returns(combined_signals, aligned)
+final_equity = (1 + final_returns).cumprod()
+
+# State Log
+# We want to log the target and the system tag.
+# Position[i] is the target.
+# System Tag depends on the regime at i-1.
+sys_tags = np.where(regime_condition.shift(1).fillna(False), "MDS", "MRS")
+# Align with positions
+state_log = final_positions + " (" + sys_tags + ")"
+
+# BTC Benchmark
+btc_ret = aligned['BTC'].pct_change().fillna(0)
+btc_equity = (1 + btc_ret).cumprod()
 
 # Save
 print("--- 3. Saving ---")
 df_out = pd.DataFrame({
-    "Date": aligned.index,
-    "System_Equity": eq,
-    "State": st_log,
-    "BTC_Equity": btc_eq
+    "System_Equity": final_equity,
+    "State": state_log,
+    "BTC_Equity": btc_equity
 })
-df_out.set_index("Date", inplace=True)
+df_out.index.name = "Date"
 df_out.to_csv(CSV_FILENAME)
 print("Done.")
