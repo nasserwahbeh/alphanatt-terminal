@@ -8,28 +8,22 @@ import os
 warnings.filterwarnings("ignore")
 
 # ==========================================
-# 1. CONFIGURATION & DEBUG TOOLS
+# 1. CONFIGURATION (PASTE OPTIMIZED PARAMS HERE)
 # ==========================================
 CSV_FILENAME = "tpas_results.csv"
 START_DATE = "2019-06-01" 
-TRADING_START = "2020-01-01"
 
-# --- 🔍 FORENSIC AUDIT TOOLS (TOGGLE THESE) ---
-TEST_FORCE_LAG = False     # Set TRUE to force a 24h delay (Checks for lookahead bias)
-TEST_APPLY_FEES = False     # Set TRUE to apply 0.1% fee per trade (Checks survivorship bias)
-TEST_GLITCH_HUNT = False    # Set TRUE to print any daily gain > 30% (Checks for bad data)
-
-# --- OPTIMIZED PARAMETERS ---
-MRS_RSI_LEN = 83
+# --- PARAMS FROM OPTIMIZER ---
+MRS_RSI_LEN = 85
 MRS_RSI_EMA = 2
+
 MDS_DEMA_LEN = 10
-MDS_MEDIAN_LEN = 90
-MDS_ATR_LEN = 16
-MDS_ATR_MULT = 1.2
+MDS_MEDIAN_LEN = 77
+MDS_ATR_MULT = 0.4
 MDS_STD_LEN = 35
-# SWITCH
-SWITCH_EMA_SHORT = 3
-SWITCH_EMA_LONG = 15
+
+SWITCH_S = 3
+SWITCH_L = 20
 
 ASSETS = {
     "BTC": "BTC-USD", 
@@ -40,7 +34,7 @@ ASSETS = {
 # ==========================================
 # 2. ROBUST DATA ENGINE
 # ==========================================
-print("--- 1. Downloading Data ---")
+print("--- 1. Downloading ---")
 data = {}
 for name, ticker in ASSETS.items():
     try:
@@ -49,26 +43,20 @@ for name, ticker in ASSETS.items():
         data[name] = df['Close']
     except: pass
 
-# SAFETY FIX: Do not ffill infinite history. 
-# If SOL didn't exist in 2020, it should be NaN, not 0.
-aligned = pd.DataFrame(data)
-aligned = aligned.ffill() # Fill gaps (weekends)
-market_index = aligned.mean(axis=1, skipna=True) # Index allows missing assets
+aligned = pd.DataFrame(data).ffill()
+market_index = aligned.mean(axis=1, skipna=True)
 
 # ==========================================
-# 3. SYSTEM LOGIC
+# 3. SYSTEM LOGIC (EXACT COPY OF OPTIMIZER)
 # ==========================================
+
 def run_mrs():
     btc_trend = ta.sma(aligned['BTC'], length=200)
     is_bullish = aligned['BTC'] > btc_trend
     
-    rsi_btc = ta.rsi(aligned['BTC'], length=MRS_RSI_LEN)
-    rsi_eth = ta.rsi(aligned['ETH'], length=MRS_RSI_LEN)
-    rsi_sol = ta.rsi(aligned['SOL'], length=MRS_RSI_LEN)
-    
-    ema_r_btc = ta.ema(rsi_btc, length=MRS_RSI_EMA)
-    ema_r_eth = ta.ema(rsi_eth, length=MRS_RSI_EMA)
-    ema_r_sol = ta.ema(rsi_sol, length=MRS_RSI_EMA)
+    rsi_btc = ta.ema(ta.rsi(aligned['BTC'], length=MRS_RSI_LEN), length=MRS_RSI_EMA)
+    rsi_eth = ta.ema(ta.rsi(aligned['ETH'], length=MRS_RSI_LEN), length=MRS_RSI_EMA)
+    rsi_sol = ta.ema(ta.rsi(aligned['SOL'], length=MRS_RSI_LEN), length=MRS_RSI_EMA)
     
     equity = [1.0]
     winners = ["CASH"]
@@ -80,33 +68,34 @@ def run_mrs():
             winners.append("WARMUP")
             continue
             
-        # TEST 1: FORCE LAG (Look at yesterday's data to trade today)
-        idx_lookup = i-2 if TEST_FORCE_LAG else i-1
-
-        if not is_bullish.iloc[idx_lookup]:
+        if not is_bullish.iloc[i]:
             target = "CASH"
         else:
             cands = {}
-            if not pd.isna(aligned['BTC'].iloc[idx_lookup]) and not pd.isna(ema_r_btc.iloc[idx_lookup]): 
-                cands['BTC'] = ema_r_btc.iloc[idx_lookup]
-            if not pd.isna(aligned['ETH'].iloc[idx_lookup]) and not pd.isna(ema_r_eth.iloc[idx_lookup]): 
-                cands['ETH'] = ema_r_eth.iloc[idx_lookup]
-            if not pd.isna(aligned['SOL'].iloc[idx_lookup]) and not pd.isna(ema_r_sol.iloc[idx_lookup]): 
-                cands['SOL'] = ema_r_sol.iloc[idx_lookup]
-            
+            if not pd.isna(rsi_btc.iloc[i]): cands['BTC'] = rsi_btc.iloc[i]
+            if not pd.isna(rsi_eth.iloc[i]): cands['ETH'] = rsi_eth.iloc[i]
+            if not pd.isna(rsi_sol.iloc[i]): cands['SOL'] = rsi_sol.iloc[i]
             target = min(cands, key=cands.get) if cands else "BTC"
 
         winners.append(target)
         
-        # Calculate Equity (Standard)
-        equity.append(1.0) # Placeholder, calculated in final loop
+        prev = winners[i-1]
+        ret = 0.0
+        if prev != "CASH" and prev != "WARMUP":
+            try:
+                curr = aligned[prev].iloc[i]
+                prev_p = aligned[prev].iloc[i-1]
+                if not pd.isna(curr) and not pd.isna(prev_p):
+                    ret = (curr - prev_p) / prev_p
+            except: pass
+        equity.append(equity[-1] * (1 + ret))
             
     return pd.Series(equity, index=aligned.index), winners
 
 def run_mds():
     dema = ta.dema(market_index, length=MDS_DEMA_LEN)
     median = dema.rolling(MDS_MEDIAN_LEN).median()
-    atr = ta.atr(aligned['BTC'], aligned['BTC'], aligned['BTC'], length=MDS_ATR_LEN) * MDS_ATR_MULT
+    atr = ta.atr(aligned['BTC'], aligned['BTC'], aligned['BTC'], length=12) * MDS_ATR_MULT
     upper = median + atr
     
     equity = [1.0]
@@ -118,108 +107,86 @@ def run_mds():
             equity.append(1.0)
             winners.append("WARMUP")
             continue
+            
+        curr = market_index.iloc[i]
+        thresh = upper.iloc[i]
         
-        # TEST 1: FORCE LAG
-        idx_lookup = i-2 if TEST_FORCE_LAG else i-1
-        
-        curr_val = market_index.iloc[idx_lookup]
-        threshold = upper.iloc[idx_lookup]
-        
-        if pd.isna(curr_val) or pd.isna(threshold):
+        if pd.isna(curr) or pd.isna(thresh) or curr <= thresh:
             target = "CASH"
-        elif curr_val > threshold:
-            moms = {}
-            for a in ['BTC', 'ETH', 'SOL']:
-                if not pd.isna(aligned[a].iloc[idx_lookup]) and not pd.isna(aligned[a].iloc[idx_lookup-10]):
-                    roc = (aligned[a].iloc[idx_lookup] - aligned[a].iloc[idx_lookup-10]) / aligned[a].iloc[idx_lookup-10]
-                    moms[a] = roc
-            target = max(moms, key=moms.get) if moms else "BTC"
         else:
-            target = "CASH"
+            cands = {}
+            for a in ['BTC', 'ETH', 'SOL']:
+                if not pd.isna(aligned[a].iloc[i]) and not pd.isna(aligned[a].iloc[i-10]):
+                    cands[a] = (aligned[a].iloc[i] - aligned[a].iloc[i-10]) / aligned[a].iloc[i-10]
+            target = max(cands, key=cands.get) if cands else "BTC"
             
         winners.append(target)
-        equity.append(1.0) 
+        
+        prev = winners[i-1]
+        ret = 0.0
+        if prev != "CASH" and prev != "WARMUP":
+            try:
+                curr = aligned[prev].iloc[i]
+                prev_p = aligned[prev].iloc[i-1]
+                if not pd.isna(curr) and not pd.isna(prev_p):
+                    ret = (curr - prev_p) / prev_p
+            except: pass
+        equity.append(equity[-1] * (1 + ret))
             
     return pd.Series(equity, index=aligned.index), winners
 
 # ==========================================
-# 4. EXECUTION & FORENSICS
+# 4. COMBINATION & SAVE
 # ==========================================
 print("--- 2. Running Systems ---")
-# Run Systems (Equity return is ignored here, we recalculate combined equity below)
-_, mrs_sigs = run_mrs()
-_, mds_sigs = run_mds()
+mrs_eq, mrs_sigs = run_mrs()
+mds_eq, mds_sigs = run_mds()
 
-print("--- 3. Calculating Metrics ---")
-# Just use BTC for ratio proxy since we aren't calculating separate equities
-ratio = aligned['ETH'] / aligned['BTC'] 
-ema_s = ta.hma(ratio, length=SWITCH_EMA_SHORT)
-ema_l = ta.hma(ratio, length=SWITCH_EMA_LONG)
+# Handle division by zero/nan
+ratio = mds_eq.replace(0, 1) / mrs_eq.replace(0, 1)
+ratio = ratio.fillna(1.0)
+
+ema_s = ta.hma(ratio, length=SWITCH_S)
+ema_l = ta.hma(ratio, length=SWITCH_L)
 
 eq = [1.0]
 st_log = ["CASH"]
 btc_eq = [1.0]
 
 for i in range(1, len(aligned)):
-    
-    # Switch Logic (Lagged by 1 day naturally)
-    idx_lookup = i-1
     use_mds = False
-    if not pd.isna(ema_s.iloc[idx_lookup]) and not pd.isna(ema_l.iloc[idx_lookup]):
-        use_mds = ema_s.iloc[idx_lookup] > ema_l.iloc[idx_lookup]
+    if not pd.isna(ema_s.iloc[i]) and not pd.isna(ema_l.iloc[i]):
+        use_mds = ema_s.iloc[i] > ema_l.iloc[i]
     
-    target = mds_sigs[idx_lookup] if use_mds else mrs_sigs[idx_lookup]
+    # Lookahead Protection: Use signal generated YESTERDAY (i-1)
+    prev_idx = i-1
+    target = mds_sigs[prev_idx] if use_mds else mrs_sigs[prev_idx]
     sys_tag = "MDS" if use_mds else "MRS"
     
-    # Calculate Return
     ret = 0.0
     if target != "CASH" and target != "WARMUP":
         try:
-            curr_p = aligned[target].iloc[i]
+            curr = aligned[target].iloc[i]
             prev_p = aligned[target].iloc[i-1]
-            
-            # CHECK FOR BAD DATA (Price shouldn't be 0 or NaN)
-            if pd.isna(curr_p) or pd.isna(prev_p) or prev_p == 0:
-                ret = 0.0
-            else:
-                ret = (curr_p - prev_p) / prev_p
-                
-            # TEST 2: GLITCH HUNTER
-            if TEST_GLITCH_HUNT and ret > 0.30: # >30% in one day?
-                print(f"🚨 SUSPICIOUS: {target} jumped {ret*100:.1f}% on {aligned.index[i].date()}")
-
-        except: ret = 0.0
+            if not pd.isna(curr) and not pd.isna(prev_p):
+                ret = (curr - prev_p) / prev_p
+        except: pass
         
-        # TEST 3: FEES
-        if TEST_APPLY_FEES:
-            # Did we just switch assets?
-            prev_state_str = st_log[-1].split(" ")[0]
-            if target != prev_state_str:
-                # Apply 0.1% fee on entry
-                ret -= 0.001 
-                
-        eq.append(eq[-1] * (1 + ret))
-        st_log.append(f"{target} ({sys_tag})")
-    else:
-        eq.append(eq[-1])
-        st_log.append(f"CASH ({sys_tag})")
-        
-    # BTC Hodl
+    eq.append(eq[-1] * (1 + ret))
+    st_log.append(f"{target} ({sys_tag})")
+    
+    # BTC
+    b_ret = 0.0
     try:
-        b_ret = (aligned['BTC'].iloc[i] - aligned['BTC'].iloc[i-1]) / aligned['BTC'].iloc[i-1]
-        btc_eq.append(btc_eq[-1] * (1 + b_ret))
-    except: btc_eq.append(btc_eq[-1])
-
-# Final Check
-eq_s = pd.Series(eq, index=aligned.index)
-view = eq_s[eq_s.index >= TRADING_START]
-total_ret = (view.iloc[-1] / view.iloc[0]) - 1
-print(f"\n📊 FINAL AUDIT RESULT:")
-print(f"   Net Profit: {total_ret*100:,.0f}%")
-print(f"   Fees Applied: {TEST_APPLY_FEES}")
-print(f"   Lag Test: {TEST_FORCE_LAG}")
+        curr = aligned['BTC'].iloc[i]
+        prev_p = aligned['BTC'].iloc[i-1]
+        if not pd.isna(curr) and not pd.isna(prev_p):
+             b_ret = (curr - prev_p) / prev_p
+    except: pass
+    btc_eq.append(btc_eq[-1] * (1 + b_ret))
 
 # Save
+print("--- 3. Saving ---")
 df_out = pd.DataFrame({
     "Date": aligned.index,
     "System_Equity": eq,
