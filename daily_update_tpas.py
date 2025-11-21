@@ -56,42 +56,32 @@ market_low = lows.mean(axis=1)
 def run_mrs():
     print("   > Running MRS Logic...")
     # 1. Regime Filter (Supertrend Proxy for ADAPT_2)
-    # Using standard Supertrend (105, 5) as defined in inputs
     super_t = ta.supertrend(market_high, market_low, market_index, length=105, multiplier=5)
-    # If Close > Supertrend, Trend = 1
-    direction = super_t.iloc[:, 1] # 1 = Up, -1 = Down
+    direction = super_t.iloc[:, 1] 
     
     # 2. RSI Asset Scoring
-    # ETH/BTC
     eth_btc = aligned['ETH'] / aligned['BTC']
     rsi_eb = ta.rsi(eth_btc, length=RSI_LEN)
     ema_eb = ta.ema(rsi_eb, length=RSI_EMA)
     
-    # SOL/BTC
     sol_btc = aligned['SOL'] / aligned['BTC']
     rsi_sb = ta.rsi(sol_btc, length=RSI_LEN)
     ema_sb = ta.ema(rsi_sb, length=RSI_EMA)
     
-    # SOL/ETH
     sol_eth = aligned['SOL'] / aligned['ETH']
     rsi_se = ta.rsi(sol_eth, length=RSI_LEN)
     ema_se = ta.ema(rsi_se, length=RSI_EMA)
     
-    # Scoring Accumulator
     score_btc = np.zeros(len(aligned))
     score_eth = np.zeros(len(aligned))
     score_sol = np.zeros(len(aligned))
     
-    # Logic Translation
-    # BTC gets points if pairs are weak
     score_btc += np.where(ema_eb < 50, 1, 0)
     score_btc += np.where(ema_sb < 50, 1, 0)
     
-    # ETH gets points if strong vs BTC, weak vs SOL
     score_eth += np.where(ema_eb > 50, 1, 0)
     score_eth += np.where(ema_se < 50, 1, 0)
     
-    # SOL gets points if strong vs both
     score_sol += np.where(ema_sb > 50, 1, 0)
     score_sol += np.where(ema_se > 50, 1, 0)
     
@@ -103,7 +93,8 @@ def run_mrs():
         is_bullish = direction.iloc[i] > 0
         
         # Determine Winner based on Rank
-        s_b, s_e, s_s = score_btc[i], score_eth[i], score_sol[i]
+        # --- FIXED TYPO HERE ---
+        s_b, s_e, s_sol = score_btc[i], score_eth[i], score_sol[i]
         
         if is_bullish:
             if s_sol >= s_e and s_sol >= s_b: choice = "SOL"
@@ -123,6 +114,8 @@ def run_mrs():
             equity.append(equity[-1])
             
     return pd.Series(equity, index=aligned.index), winners
+
+
 
 # ==========================================
 # MDS ENGINE (Median Deviation System)
