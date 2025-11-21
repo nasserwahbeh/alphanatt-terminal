@@ -8,27 +8,28 @@ import os
 warnings.filterwarnings("ignore")
 
 # ==========================================
-# 1. GLOBAL CONFIGURATION (PASTE RESULTS HERE)
+# CONFIGURATION (STRICT MODE)
 # ==========================================
 CSV_FILENAME = "tpas_results.csv"
-START_DATE = "2019-06-01"
+START_DATE = "2019-06-01" 
 TRADING_START = "2020-01-01"
 
-# --- PASTE OPTIMIZED PARAMS HERE ---
-MRS_RSI_LEN = 86
-MRS_RSI_EMA = 5
+# --- OPTIMIZED PARAMETERS ---
+MRS_RSI_LEN = 85
+MRS_RSI_EMA = 2
 
-MDS_DEMA_LEN = 3
-MDS_MEDIAN_LEN = 84
+MDS_DEMA_LEN = 10
+MDS_MEDIAN_LEN = 77
 MDS_ATR_LEN = 8
-MDS_ATR_MULT = 0.3
+MDS_ATR_MULT = 0.4
 MDS_STD_LEN = 35
 
 SWITCH_EMA_S = 3
-SWITCH_EMA_L = 15
+SWITCH_EMA_L = 20
 
-# -----------------------------------
-
+# --- RESTRICTED ASSET UNIVERSE ---
+# This dictionary forces the script to ONLY look at these 3 assets.
+# It cannot physically trade ADA or Gold because they aren't here.
 ASSETS = {
     "BTC": "BTC-USD", 
     "ETH": "ETH-USD", 
@@ -36,48 +37,39 @@ ASSETS = {
 }
 
 # ==========================================
-# 2. DATA ENGINE
+# 1. DATA ENGINE
 # ==========================================
-print("--- 1. Downloading Data ---")
+print("--- 1. Downloading TPAS Data (BTC/ETH/SOL Only) ---")
 data = {}
 for name, ticker in ASSETS.items():
     try:
         df = yf.download(ticker, start=START_DATE, progress=False)
         if isinstance(df.columns, pd.MultiIndex): df = df.xs(ticker, axis=1, level=1)
-        data[name] = df
+        data[name] = df['Close']
     except: pass
 
 # Align
-aligned = pd.DataFrame({k: v['Close'] for k, v in data.items()}).ffill().dropna()
-highs = pd.DataFrame({k: v['High'] for k, v in data.items()}).ffill().dropna()
-lows = pd.DataFrame({k: v['Low'] for k, v in data.items()}).ffill().dropna()
-
-market_index = aligned.mean(axis=1)
-market_high = highs.mean(axis=1)
-market_low = lows.mean(axis=1)
+aligned = pd.DataFrame(data).ffill()
+# Create Market Index from ONLY these 3 assets
+market_index = aligned.mean(axis=1, skipna=True)
 
 # ==========================================
-# 3. EXACT LOGIC (MATCHING OPTIMIZER)
+# 2. SYSTEM LOGIC
 # ==========================================
 
 def run_mrs():
-    # Regime: Supertrend (105, 5) - Matches Pine & Optimizer
-    super_t = ta.supertrend(market_high, market_low, market_index, length=105, multiplier=5)
-    direction = super_t.iloc[:, 1] # 1 = Up
+    # Regime: BTC > 200 SMA
+    btc_trend = ta.sma(aligned['BTC'], length=200)
+    is_bullish = aligned['BTC'] > btc_trend
     
-    # RSI Scores
-    eth_btc = aligned['ETH'] / aligned['BTC']
-    rsi_eb = ta.ema(ta.rsi(eth_btc, length=MRS_RSI_LEN), length=MRS_RSI_EMA)
+    # RSI Scores (Only for the 3 assets)
+    rsi_btc = ta.rsi(aligned['BTC'], length=MRS_RSI_LEN)
+    rsi_eth = ta.rsi(aligned['ETH'], length=MRS_RSI_LEN)
+    rsi_sol = ta.rsi(aligned['SOL'], length=MRS_RSI_LEN)
     
-    sol_btc = aligned['SOL'] / aligned['BTC']
-    rsi_sb = ta.ema(ta.rsi(sol_btc, length=MRS_RSI_LEN), length=MRS_RSI_EMA)
-    
-    sol_eth = aligned['SOL'] / aligned['ETH']
-    rsi_se = ta.ema(ta.rsi(sol_eth, length=MRS_RSI_LEN), length=MRS_RSI_EMA)
-    
-    s_btc = np.where(rsi_eb < 50, 1, 0) + np.where(rsi_sb < 50, 1, 0)
-    s_eth = np.where(rsi_eb > 50, 1, 0) + np.where(rsi_se < 50, 1, 0)
-    s_sol = np.where(rsi_sb > 50, 1, 0) + np.where(rsi_se > 50, 1, 0)
+    ema_r_btc = ta.ema(rsi_btc, length=MRS_RSI_EMA)
+    ema_r_eth = ta.ema(rsi_eth, length=MRS_RSI_EMA)
+    ema_r_sol = ta.ema(rsi_sol, length=MRS_RSI_EMA)
     
     equity = [1.0]
     winners = ["CASH"]
@@ -89,14 +81,22 @@ def run_mrs():
             winners.append("WARMUP")
             continue
             
-        if direction.iloc[i] > 0:
-            if s_sol[i] >= s_eth[i] and s_sol[i] >= s_btc[i]: w = "SOL"
-            elif s_eth[i] >= s_btc[i]: w = "ETH"
-            else: w = "BTC"
+        if not is_bullish.iloc[i]:
+            target = "CASH"
         else:
-            w = "CASH"
+            # Pick Lowest RSI among BTC/ETH/SOL
+            cands = {}
+            if not pd.isna(aligned['BTC'].iloc[i]) and not pd.isna(ema_r_btc.iloc[i]): 
+                cands['BTC'] = ema_r_btc.iloc[i]
+            if not pd.isna(aligned['ETH'].iloc[i]) and not pd.isna(ema_r_eth.iloc[i]): 
+                cands['ETH'] = ema_r_eth.iloc[i]
+            if not pd.isna(aligned['SOL'].iloc[i]) and not pd.isna(ema_r_sol.iloc[i]): 
+                cands['SOL'] = ema_r_sol.iloc[i]
             
-        winners.append(w)
+            # If list is empty (e.g. data error), fallback to BTC
+            target = min(cands, key=cands.get) if cands else "BTC"
+
+        winners.append(target)
         
         # Eq
         prev = winners[i-1]
@@ -111,37 +111,17 @@ def run_mrs():
     return pd.Series(equity, index=aligned.index), winners
 
 def run_mds():
-    # Median Logic
+    # Median Breakout
     dema = ta.dema(market_index, length=MDS_DEMA_LEN)
     median = dema.rolling(MDS_MEDIAN_LEN).median()
     
-    atr = ta.atr(market_high, market_low, market_index, length=MDS_ATR_LEN) * MDS_ATR_MULT
+    # Using BTC Volatility as proxy for band width to keep it stable
+    atr = ta.atr(aligned['BTC'], aligned['BTC'], aligned['BTC'], length=MDS_ATR_LEN) * MDS_ATR_MULT
     upper = median + atr
-    lower = median - atr
-    
-    std = median.rolling(MDS_STD_LEN).std()
-    sd_upper = median + std
-    
-    # Signal: (L) & (~S)
-    L = (market_index > lower) & (market_index < sd_upper)
-    S = (market_index < upper)
-    signal = L & (~S)
     
     equity = [1.0]
     winners = ["CASH"]
     start_idx = MDS_MEDIAN_LEN + 50
-    
-    # Re-calc RSI scores for momentum sort (Consistency)
-    eth_btc = aligned['ETH'] / aligned['BTC']
-    rsi_eb = ta.ema(ta.rsi(eth_btc, length=MRS_RSI_LEN), length=MRS_RSI_EMA)
-    sol_btc = aligned['SOL'] / aligned['BTC']
-    rsi_sb = ta.ema(ta.rsi(sol_btc, length=MRS_RSI_LEN), length=MRS_RSI_EMA)
-    sol_eth = aligned['SOL'] / aligned['ETH']
-    rsi_se = ta.ema(ta.rsi(sol_eth, length=MRS_RSI_LEN), length=MRS_RSI_EMA)
-    
-    s_btc = np.where(rsi_eb < 50, 1, 0) + np.where(rsi_sb < 50, 1, 0)
-    s_eth = np.where(rsi_eb > 50, 1, 0) + np.where(rsi_se < 50, 1, 0)
-    s_sol = np.where(rsi_sb > 50, 1, 0) + np.where(rsi_se > 50, 1, 0)
     
     for i in range(1, len(aligned)):
         if i < start_idx:
@@ -149,15 +129,26 @@ def run_mds():
             winners.append("WARMUP")
             continue
             
-        if signal.iloc[i]:
-            if s_sol[i] >= s_eth[i] and s_sol[i] >= s_btc[i]: w = "SOL"
-            elif s_eth[i] >= s_btc[i]: w = "ETH"
-            else: w = "BTC"
-        else:
-            w = "CASH"
-            
-        winners.append(w)
+        curr_val = market_index.iloc[i]
+        threshold = upper.iloc[i]
         
+        if pd.isna(curr_val) or pd.isna(threshold):
+            target = "CASH"
+        elif curr_val > threshold:
+            # Breakout! Pick Highest Momentum among BTC/ETH/SOL
+            moms = {}
+            for a in ['BTC', 'ETH', 'SOL']:
+                if not pd.isna(aligned[a].iloc[i]) and not pd.isna(aligned[a].iloc[i-10]):
+                    roc = (aligned[a].iloc[i] - aligned[a].iloc[i-10]) / aligned[a].iloc[i-10]
+                    moms[a] = roc
+            
+            target = max(moms, key=moms.get) if moms else "BTC"
+        else:
+            target = "CASH"
+            
+        winners.append(target)
+        
+        # Eq
         prev = winners[i-1]
         if prev != "CASH" and prev != "WARMUP":
             try:
@@ -170,7 +161,7 @@ def run_mds():
     return pd.Series(equity, index=aligned.index), winners
 
 # ==========================================
-# 4. EXECUTION & SAVE
+# 3. EXECUTION & SAVE
 # ==========================================
 print("--- 2. Running Systems ---")
 mrs_eq, mrs_sigs = run_mrs()

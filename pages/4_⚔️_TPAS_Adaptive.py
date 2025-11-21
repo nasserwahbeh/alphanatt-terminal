@@ -16,18 +16,20 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
 inject_custom_css()
 
-# --- CSS ---
+# --- CSS FOR TPAS SPECIFIC COLORS ---
 st.markdown("""
 <style>
-    .sig-mds { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.3); }
-    .sig-mrs { color: #BD00FF; text-shadow: 0 0 20px rgba(189, 0, 255, 0.3); }
-    .sig-cash { color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.3); }
+    /* TPAS Specific Signal Colors */
+    .sig-mds { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.4); } /* Cyan */
+    .sig-mrs { color: #BD00FF; text-shadow: 0 0 20px rgba(189, 0, 255, 0.4); } /* Purple */
+    .sig-cash { color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.4); } /* Gold */
 </style>
 """, unsafe_allow_html=True)
 
-# --- DATA ---
+# --- DATA LOADING ---
 CSV_FILE = "tpas_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
@@ -38,6 +40,7 @@ def load_data():
         df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', CSV_FILE), index_col="Date", parse_dates=True)
         df = df[df.index >= TRADING_START_DATE]
         if not df.empty:
+            # Normalize Equity Curves to start at 1.0
             df['System_Equity'] = df['System_Equity'] / df['System_Equity'].iloc[0]
             df['BTC_Equity'] = df['BTC_Equity'] / df['BTC_Equity'].iloc[0]
         return df
@@ -62,14 +65,15 @@ df = load_data()
 if not df.empty:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
-    curr_state = df['State'].iloc[-1]
     
-    # Parse State String
-    if "MDS" in curr_state: 
-        sys_desc = "MOMENTUM"
+    # Parse State String (e.g., "SOL (MDS)" or "BTC (MRS)")
+    raw_state = df['State'].iloc[-1]
+    
+    if "MDS" in raw_state: 
+        sys_desc = "MOMENTUM LOGIC"
         sig_style = "sig-mds"
-    elif "MRS" in curr_state: 
-        sys_desc = "TACTICAL"
+    elif "MRS" in raw_state: 
+        sys_desc = "TACTICAL LOGIC"
         sig_style = "sig-mrs"
     else: 
         sys_desc = "NEUTRAL"
@@ -91,17 +95,37 @@ if not df.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # METRICS
+    # METRICS GRID
     st.markdown(f"""
     <div class="metric-container">
-        <div class="metric-card"><div class="metric-label">Net Profit</div><div class="metric-value grad-cyan-text">{sys_ret:,.0f}%</div><div class="metric-sub">vs BTC {btc_ret:,.0f}%</div></div>
-        <div class="metric-card"><div class="metric-label">Sharpe</div><div class="metric-value text-silver">{sys_shrp:.2f}</div><div class="metric-sub">Risk Adjusted</div></div>
-        <div class="metric-card"><div class="metric-label">Sortino</div><div class="metric-value text-silver">{sys_sort:.2f}</div><div class="metric-sub">Downside Prot.</div></div>
-        <div class="metric-card"><div class="metric-label">Omega</div><div class="metric-value text-silver">{sys_omega:.2f}</div><div class="metric-sub">Win/Loss Mag</div></div>
-        <div class="metric-card"><div class="metric-label">Max Drawdown</div><div class="metric-value grad-pink-text">{sys_dd:.1f}%</div><div class="metric-sub">Peak to Valley</div></div>
+        <div class="metric-card">
+            <div class="metric-label">Net Profit</div>
+            <div class="metric-value grad-cyan-text">{sys_ret:,.0f}%</div>
+            <div class="metric-sub">vs BTC {btc_ret:,.0f}%</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Sharpe</div>
+            <div class="metric-value text-silver">{sys_shrp:.2f}</div>
+            <div class="metric-sub">Risk Adjusted</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Sortino</div>
+            <div class="metric-value text-silver">{sys_sort:.2f}</div>
+            <div class="metric-sub">Downside Prot.</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Omega</div>
+            <div class="metric-value text-silver">{sys_omega:.2f}</div>
+            <div class="metric-sub">Win/Loss Mag</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Max Drawdown</div>
+            <div class="metric-value grad-pink-text">{sys_dd:.1f}%</div>
+            <div class="metric-sub">Peak to Valley</div>
+        </div>
         <div class="metric-card">
             <div class="metric-label">Active Logic</div>
-            <div class="metric-value {sig_style}" style="font-size: 24px;">{curr_state}</div>
+            <div class="metric-value {sig_style}" style="font-size: 24px;">{raw_state}</div>
             <div class="metric-sub">{sys_desc}</div>
         </div>
     </div>
@@ -112,7 +136,7 @@ if not df.empty:
     dates = df.index
     vals = df['System_Equity']
 
-    # Glow
+    # A. Glow Effect (Purple/Blue for TPAS distinction)
     for i in range(1, 15):
         width = 2 + (i * 0.5)
         opacity = 0.08 - (i * 0.005)
@@ -123,7 +147,7 @@ if not df.empty:
             opacity=opacity, hoverinfo='skip'
         ))
 
-    # Core
+    # B. Core System Line
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='TPAS',
         line=dict(color='#00F0FF', width=2.5),
@@ -131,25 +155,50 @@ if not df.empty:
         hovertemplate='<b>TPAS: %{y:.2f}x</b><br><span style="color:#888">State:</span> %{text}<extra></extra>'
     ))
 
-    # BTC
+    # C. BTC Line
     fig.add_trace(go.Scatter(
         x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
         line=dict(color='#333', width=1.5, dash='dot'),
         hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span><extra></extra>'
     ))
 
-    # Layout
+    # D. Layout
     fig.update_layout(
         height=700, template="plotly_dark",
         paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
         margin=dict(l=0, r=60, t=20, b=40),
         hovermode="x unified", showlegend=False,
-        xaxis=dict(title=dict(text="TIME (YEARS)", font=dict(family='Space Grotesk', size=10, color='#333')), showgrid=False, zeroline=False, color='#555', tickfont=dict(family='Space Grotesk', size=12)),
-        yaxis=dict(title=dict(text="LOG EQUITY", font=dict(family='Space Grotesk', size=10, color='#333')), type='log', showgrid=True, gridcolor='#111', gridwidth=1, zeroline=False, color='#555', tickfont=dict(family='Space Grotesk', size=12), tickvals=[1, 2, 5, 10, 20, 50, 100, 200, 500], ticktext=["1x", "2x", "5x", "10x", "20x", "50x", "100x", "200x", "500x"])
+        
+        xaxis=dict(
+            title=dict(text="TIME (YEARS)", font=dict(family='Space Grotesk', size=10, color='#333')),
+            showgrid=False, zeroline=False, color='#555',
+            tickfont=dict(family='Space Grotesk', size=12)
+        ),
+        yaxis=dict(
+            title=dict(text="LOG EQUITY", font=dict(family='Space Grotesk', size=10, color='#333')),
+            type='log', showgrid=True, gridcolor='#111', gridwidth=1,
+            zeroline=False, color='#555',
+            tickfont=dict(family='Space Grotesk', size=12),
+            tickvals=[1, 2, 5, 10, 20, 50, 100, 200, 500],
+            ticktext=["1x", "2x", "5x", "10x", "20x", "50x", "100x", "200x", "500x"]
+        )
     )
     
-    fig.add_annotation(x=dates[-1], y=np.log10(vals.iloc[-1]), xref="x", yref="y", text=" TPAS", showarrow=False, xanchor="left", xshift=10, font=dict(family="Space Grotesk", size=14, color="#00F0FF"))
-    fig.add_annotation(x=dates[-1], y=np.log10(df['BTC_Equity'].iloc[-1]), xref="x", yref="y", text=" BTC", showarrow=False, xanchor="left", xshift=10, font=dict(family="Space Grotesk", size=12, color="#444"))
+    # E. Annotations
+    last_x = dates[-1]
+    last_sys = vals.iloc[-1]
+    last_btc = df['BTC_Equity'].iloc[-1]
+    
+    fig.add_annotation(
+        x=last_x, y=np.log10(last_sys), xref="x", yref="y",
+        text=" TPAS", showarrow=False, xanchor="left", xshift=10,
+        font=dict(family="Space Grotesk", size=14, color="#00F0FF")
+    )
+    fig.add_annotation(
+        x=last_x, y=np.log10(last_btc), xref="x", yref="y",
+        text=" BTC", showarrow=False, xanchor="left", xshift=10,
+        font=dict(family="Space Grotesk", size=12, color="#444")
+    )
     
     fig.update_layout(hoverlabel=dict(bgcolor="#000", bordercolor="#222", font_family="Space Grotesk"))
     st.plotly_chart(fig, use_container_width=True)
