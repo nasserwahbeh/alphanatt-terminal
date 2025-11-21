@@ -8,27 +8,29 @@ import os
 warnings.filterwarnings("ignore")
 
 # ==========================================
-# CONFIGURATION & OPTIMIZED PARAMS
+# 1. GLOBAL CONFIGURATION (EDIT HERE)
 # ==========================================
 CSV_FILENAME = "tpas_results.csv"
-START_DATE = "2019-06-01" # Warmup buffer
+START_DATE = "2019-06-01" # Fetch early for warmup
 
-# --- OPTIMIZED SETTINGS (Best Sharpe) ---
-# MRS
-RSI_LEN = 85
-RSI_EMA = 2
+# --- MRS (Mean Reversion) SETTINGS ---
+MRS_RSI_LEN = 65        # Lookback for RSI calculation
+MRS_RSI_EMA = 2         # Smoothing for RSI
+MRS_REGIME_LEN = 173    # Trend filter length (SMA)
 
-# MDS
-DEMA_LEN = 10
-MEDIAN_LEN = 77
-ATR_LEN = 8
-ATR_MULT = 0.4
-SD_LEN = 35
+# --- MDS (Momentum Breakout) SETTINGS ---
+MDS_DEMA_LEN = 10        # Double EMA length for smoothing price
+MDS_MEDIAN_LEN = 40     # Lookback for Rolling Median
+MDS_ATR_LEN = 8        # Volatility measurement length
+MDS_ATR_MULT = 0.3      # Width of the bands (Multiplier)
+MDS_STD_LEN = 35        # Standard Deviation lookback
 
-# SWITCH
-EMA_SHORT = 3
-EMA_LONG = 20
+# --- SWITCHING LOGIC ---
+# Compares the Equity Curve Ratio of MDS vs MRS
+SWITCH_EMA_SHORT = 3    # Fast reaction MA
+SWITCH_EMA_LONG = 15    # Slow trend MA
 
+# --- ASSETS ---
 ASSETS = {
     "BTC": "BTC-USD", 
     "ETH": "ETH-USD", 
@@ -36,7 +38,7 @@ ASSETS = {
 }
 
 # ==========================================
-# 1. DATA ENGINE (Dynamic Start)
+# 2. ROBUST DATA ENGINE
 # ==========================================
 print("--- 1. Downloading TPAS Data ---")
 data = {}
@@ -47,33 +49,32 @@ for name, ticker in ASSETS.items():
         data[name] = df['Close']
     except: pass
 
-# Forward fill to handle weekends/holidays, but keep NaNs for assets not yet launched
+# Dynamic DataFrame: Forward fill to handle weekends, keep NaNs for unlaunched coins
 aligned = pd.DataFrame(data).ffill()
 market_index = aligned.mean(axis=1, skipna=True)
 
 # ==========================================
-# 2. SYSTEM LOGIC
+# 3. SYSTEM LOGIC
 # ==========================================
 
 def run_mrs():
-    # Regime: BTC > 200 SMA
-    # Note: aligned['BTC'] is safe because BTC existed in 2019
-    btc_trend = ta.sma(aligned['BTC'], length=200)
+    # Regime: BTC > SMA(MRS_REGIME_LEN)
+    btc_trend = ta.sma(aligned['BTC'], length=MRS_REGIME_LEN)
     is_bullish = aligned['BTC'] > btc_trend
     
-    # RSI (Safe calculation even with NaNs)
-    rsi_btc = ta.rsi(aligned['BTC'], length=RSI_LEN)
-    rsi_eth = ta.rsi(aligned['ETH'], length=RSI_LEN)
-    rsi_sol = ta.rsi(aligned['SOL'], length=RSI_LEN)
+    # RSI Calculations
+    rsi_btc = ta.rsi(aligned['BTC'], length=MRS_RSI_LEN)
+    rsi_eth = ta.rsi(aligned['ETH'], length=MRS_RSI_LEN)
+    rsi_sol = ta.rsi(aligned['SOL'], length=MRS_RSI_LEN)
     
-    # Smooth RSI
-    ema_r_btc = ta.ema(rsi_btc, length=RSI_EMA)
-    ema_r_eth = ta.ema(rsi_eth, length=RSI_EMA)
-    ema_r_sol = ta.ema(rsi_sol, length=RSI_EMA)
+    # EMA Smoothing
+    ema_r_btc = ta.ema(rsi_btc, length=MRS_RSI_EMA)
+    ema_r_eth = ta.ema(rsi_eth, length=MRS_RSI_EMA)
+    ema_r_sol = ta.ema(rsi_sol, length=MRS_RSI_EMA)
     
     equity = [1.0]
     winners = ["CASH"]
-    start_idx = 200 # Allow for 200 SMA warmup
+    start_idx = MRS_REGIME_LEN + 50 # Buffer
     
     for i in range(1, len(aligned)):
         if i < start_idx:
@@ -81,65 +82,49 @@ def run_mrs():
             winners.append("WARMUP")
             continue
             
+        # 1. Regime Check
         if not is_bullish.iloc[i]:
             target = "CASH"
         else:
-            # Pick lowest RSI (Mean Reversion) among valid assets
+            # 2. Pick Lowest RSI (Mean Reversion)
             cands = {}
-            
-            # Only consider assets that have valid data TODAY
             if not pd.isna(aligned['BTC'].iloc[i]) and not pd.isna(ema_r_btc.iloc[i]): 
                 cands['BTC'] = ema_r_btc.iloc[i]
-                
             if not pd.isna(aligned['ETH'].iloc[i]) and not pd.isna(ema_r_eth.iloc[i]): 
                 cands['ETH'] = ema_r_eth.iloc[i]
-                
             if not pd.isna(aligned['SOL'].iloc[i]) and not pd.isna(ema_r_sol.iloc[i]): 
                 cands['SOL'] = ema_r_sol.iloc[i]
             
-            if cands:
-                # Lowest RSI wins
-                target = min(cands, key=cands.get) 
-            else:
-                target = "BTC" # Fallback
+            target = min(cands, key=cands.get) if cands else "BTC"
 
         winners.append(target)
         
-        # Calc Equity
+        # 3. Equity
         prev = winners[i-1]
         if prev != "CASH" and prev != "WARMUP":
             try:
-                # Calculate return, handle if asset just launched (prev price might be NaN)
-                curr_p = aligned[prev].iloc[i]
-                prev_p = aligned[prev].iloc[i-1]
-                
-                if pd.isna(prev_p) or pd.isna(curr_p):
-                    ret = 0.0
-                else:
-                    ret = (curr_p - prev_p) / prev_p
-                    
-                equity.append(equity[-1] * (1 + ret))
-            except: 
-                equity.append(equity[-1])
+                ret = (aligned[prev].iloc[i] - aligned[prev].iloc[i-1]) / aligned[prev].iloc[i-1]
+                if pd.isna(ret): ret = 0.0
+            except: ret = 0.0
+            equity.append(equity[-1] * (1 + ret))
         else:
             equity.append(equity[-1])
             
     return pd.Series(equity, index=aligned.index), winners
 
 def run_mds():
-    # Median Breakout Logic
-    dema = ta.dema(market_index, length=DEMA_LEN)
-    median = dema.rolling(MEDIAN_LEN).median()
+    # Median Breakout
+    dema = ta.dema(market_index, length=MDS_DEMA_LEN)
+    median = dema.rolling(MDS_MEDIAN_LEN).median()
+    std = median.rolling(MDS_STD_LEN).std()
     
-    # Volatility Bands
-    # Use High/Low proxies if available, else close
-    atr = ta.atr(aligned['BTC'], aligned['BTC'], aligned['BTC'], length=ATR_LEN) * ATR_MULT
-    
+    # Bands: Use BTC vol proxy as fallback if market index fails
+    atr = ta.atr(aligned['BTC'], aligned['BTC'], aligned['BTC'], length=MDS_ATR_LEN) * MDS_ATR_MULT
     upper = median + atr
     
     equity = [1.0]
     winners = ["CASH"]
-    start_idx = MEDIAN_LEN + 50
+    start_idx = MDS_MEDIAN_LEN + 50
     
     for i in range(1, len(aligned)):
         if i < start_idx:
@@ -147,24 +132,20 @@ def run_mds():
             winners.append("WARMUP")
             continue
             
-        # Signal: Breakout (Price > Upper Band)
+        # Signal: Breakout above Upper Band
         curr_val = market_index.iloc[i]
-        threshold = upper.iloc[i]
+        thresh = upper.iloc[i]
         
-        if pd.isna(curr_val) or pd.isna(threshold):
+        if pd.isna(curr_val) or pd.isna(thresh):
             target = "CASH"
-        elif curr_val > threshold:
-            # Breakout! Pick Highest Momentum (ROC)
+        elif curr_val > thresh:
+            # Pick Highest Momentum (ROC 10)
             moms = {}
             for a in ['BTC', 'ETH', 'SOL']:
                 if not pd.isna(aligned[a].iloc[i]) and not pd.isna(aligned[a].iloc[i-10]):
                     roc = (aligned[a].iloc[i] - aligned[a].iloc[i-10]) / aligned[a].iloc[i-10]
                     moms[a] = roc
-            
-            if moms:
-                target = max(moms, key=moms.get)
-            else:
-                target = "BTC"
+            target = max(moms, key=moms.get) if moms else "BTC"
         else:
             target = "CASH"
             
@@ -174,10 +155,8 @@ def run_mds():
         prev = winners[i-1]
         if prev != "CASH" and prev != "WARMUP":
             try:
-                curr_p = aligned[prev].iloc[i]
-                prev_p = aligned[prev].iloc[i-1]
-                if pd.isna(prev_p) or pd.isna(curr_p): ret = 0.0
-                else: ret = (curr_p - prev_p) / prev_p
+                ret = (aligned[prev].iloc[i] - aligned[prev].iloc[i-1]) / aligned[prev].iloc[i-1]
+                if pd.isna(ret): ret = 0.0
             except: ret = 0.0
             equity.append(equity[-1] * (1 + ret))
         else:
@@ -186,22 +165,22 @@ def run_mds():
     return pd.Series(equity, index=aligned.index), winners
 
 # ==========================================
-# FINAL EXECUTION
+# FINAL COMBINATION (Ratio Switch)
 # ==========================================
 print("--- 2. Running Systems ---")
 mrs_eq, mrs_sigs = run_mrs()
 mds_eq, mds_sigs = run_mds()
 
 # Switch Ratio
-print("--- 3. Combining ---")
 ratio = mds_eq / mrs_eq
-ema_s = ta.hma(ratio, length=EMA_SHORT)
-ema_l = ta.hma(ratio, length=EMA_LONG)
+ema_s = ta.hma(ratio, length=SWITCH_EMA_SHORT)
+ema_l = ta.hma(ratio, length=SWITCH_EMA_LONG)
 
 eq = [1.0]
 st_log = ["CASH"]
 btc_eq = [1.0]
 
+print("--- 3. Combining ---")
 for i in range(1, len(aligned)):
     # 1. Switch Logic
     use_mds = False
@@ -221,11 +200,8 @@ for i in range(1, len(aligned)):
         try:
             curr_p = aligned[target].iloc[i]
             prev_p = aligned[target].iloc[i-1]
-            
-            if pd.isna(curr_p) or pd.isna(prev_p):
-                ret = 0.0
-            else:
-                ret = (curr_p - prev_p) / prev_p
+            if pd.isna(curr_p) or pd.isna(prev_p): ret = 0.0
+            else: ret = (curr_p - prev_p) / prev_p
         except: ret = 0.0
         
         eq.append(eq[-1] * (1 + ret))
@@ -234,14 +210,14 @@ for i in range(1, len(aligned)):
         eq.append(eq[-1])
         st_log.append(f"CASH ({sys_tag})")
         
-    # BTC Hodl Benchmark
+    # BTC Hodl
     try:
         b_ret = (aligned['BTC'].iloc[i] - aligned['BTC'].iloc[i-1]) / aligned['BTC'].iloc[i-1]
         if pd.isna(b_ret): b_ret = 0.0
     except: b_ret = 0.0
     btc_eq.append(btc_eq[-1] * (1 + b_ret))
 
-# Save simple CSV
+# Save
 print("--- 4. Saving ---")
 df_out = pd.DataFrame({
     "Date": aligned.index,
@@ -251,4 +227,4 @@ df_out = pd.DataFrame({
 })
 df_out.set_index("Date", inplace=True)
 df_out.to_csv(CSV_FILENAME)
-print(f"Saved to {CSV_FILENAME}")
+print("Done.")

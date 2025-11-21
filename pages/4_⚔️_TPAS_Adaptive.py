@@ -34,10 +34,10 @@ TRADING_START_DATE = "2020-01-01"
 @st.cache_data(ttl=3600)
 def load_data():
     try:
+        # Load from parent directory
         df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', CSV_FILE), index_col="Date", parse_dates=True)
         df = df[df.index >= TRADING_START_DATE]
         if not df.empty:
-            # Normalize
             df['System_Equity'] = df['System_Equity'] / df['System_Equity'].iloc[0]
             df['BTC_Equity'] = df['BTC_Equity'] / df['BTC_Equity'].iloc[0]
         return df
@@ -62,16 +62,17 @@ df = load_data()
 if not df.empty:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
+    curr_state = df['State'].iloc[-1]
     
-    raw_state = df['State'].iloc[-1]
-    if "MDS" in raw_state: 
-        curr_sys = "MOMENTUM"
+    # Parse State String
+    if "MDS" in curr_state: 
+        sys_desc = "MOMENTUM"
         sig_style = "sig-mds"
-    elif "MRS" in raw_state: 
-        curr_sys = "TACTICAL"
+    elif "MRS" in curr_state: 
+        sys_desc = "TACTICAL"
         sig_style = "sig-mrs"
     else: 
-        curr_sys = "NEUTRAL"
+        sys_desc = "NEUTRAL"
         sig_style = "sig-cash"
         
     last_update = df.index[-1].strftime('%Y-%m-%d')
@@ -80,7 +81,7 @@ if not df.empty:
     st.markdown(f"""
     <div class="header-container">
         <div>
-            <div class="sub-title">ADAPTIVE SYSTEM // AGGRESSIVE</div>
+            <div class="sub-title">ADAPTIVE SYSTEM</div>
             <div class="main-title grad-palette-text">TPAS ENGINE</div>
         </div>
         <div style="text-align:right;">
@@ -100,8 +101,8 @@ if not df.empty:
         <div class="metric-card"><div class="metric-label">Max Drawdown</div><div class="metric-value grad-pink-text">{sys_dd:.1f}%</div><div class="metric-sub">Peak to Valley</div></div>
         <div class="metric-card">
             <div class="metric-label">Active Logic</div>
-            <div class="metric-value {sig_style}" style="font-size: 24px;">{raw_state}</div>
-            <div class="metric-sub">{curr_sys}</div>
+            <div class="metric-value {sig_style}" style="font-size: 24px;">{curr_state}</div>
+            <div class="metric-sub">{sys_desc}</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -116,22 +117,33 @@ if not df.empty:
         width = 2 + (i * 0.5)
         opacity = 0.08 - (i * 0.005)
         if opacity <= 0: break
-        fig.add_trace(go.Scatter(x=dates, y=vals, mode='lines', line=dict(color='#BD00FF', width=width), opacity=opacity, hoverinfo='skip'))
+        fig.add_trace(go.Scatter(
+            x=dates, y=vals, mode='lines',
+            line=dict(color='#BD00FF', width=width), 
+            opacity=opacity, hoverinfo='skip'
+        ))
 
     # Core
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='TPAS',
         line=dict(color='#00F0FF', width=2.5),
         text=df['State'],
-        hovertemplate='<b>TPAS: %{y:.2f}x</b><br><span style="color:#888">Mode:</span> %{text}<extra></extra>'
+        hovertemplate='<b>TPAS: %{y:.2f}x</b><br><span style="color:#888">State:</span> %{text}<extra></extra>'
     ))
 
     # BTC
-    fig.add_trace(go.Scatter(x=dates, y=df['BTC_Equity'], mode='lines', name='BTC', line=dict(color='#333', width=1.5, dash='dot'), hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span><extra></extra>'))
+    fig.add_trace(go.Scatter(
+        x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
+        line=dict(color='#333', width=1.5, dash='dot'),
+        hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span><extra></extra>'
+    ))
 
+    # Layout
     fig.update_layout(
-        height=700, template="plotly_dark", paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
-        margin=dict(l=0, r=60, t=20, b=40), hovermode="x unified", showlegend=False,
+        height=700, template="plotly_dark",
+        paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
+        margin=dict(l=0, r=60, t=20, b=40),
+        hovermode="x unified", showlegend=False,
         xaxis=dict(title=dict(text="TIME (YEARS)", font=dict(family='Space Grotesk', size=10, color='#333')), showgrid=False, zeroline=False, color='#555', tickfont=dict(family='Space Grotesk', size=12)),
         yaxis=dict(title=dict(text="LOG EQUITY", font=dict(family='Space Grotesk', size=10, color='#333')), type='log', showgrid=True, gridcolor='#111', gridwidth=1, zeroline=False, color='#555', tickfont=dict(family='Space Grotesk', size=12), tickvals=[1, 2, 5, 10, 20, 50, 100, 200, 500], ticktext=["1x", "2x", "5x", "10x", "20x", "50x", "100x", "200x", "500x"])
     )
