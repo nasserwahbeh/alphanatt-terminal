@@ -164,7 +164,7 @@ def generate_growth_heatmap(df, mode_key, y_res=700):
 
 # --- UI HEADER (FIXED) ---
 # Use plot_df (the visible data) to get the date, not 'df'
-last_update = plot_df.index[-1].strftime('%Y-%m-%d %H:%M')
+#last_update = plot_df.index[-1].strftime('%Y-%m-%d %H:%M')
 
 st.markdown(f"""
 <div class="header-container">
