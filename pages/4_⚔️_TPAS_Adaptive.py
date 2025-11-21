@@ -117,31 +117,6 @@ if not df.empty:
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
     
     raw_state = df['State'].iloc[-1]
-    if "MDS" in raw_state: sys_desc, sig_style = "MOMENTUM", "sig-mds"
-    elif "MRS" in raw_state: sys_desc, sig_style = "TACTICAL", "sig-mrs"
-    else: sys_desc, sig_style = "NEUTRAL", "sig-cash"
-        
-    last_update = df.index[-1].strftime('%Y-%m-%d')
-
-    st.markdown(f"""
-    <div class="header-container">
-        <div><div class="sub-title">ADAPTIVE QUANTITATIVE ENGINE</div><div class="main-title grad-palette-text">TWO-PHASE ADAPTIVE SYSTEM</div></div>
-        <div style="text-align:right;"> <div class="live-pill"><div class="live-dot"></div> LIVE EXECUTION</div> <div style="font-family: 'Space Grotesk'; font-size:10px; color:#444; margin-top:5px;">UPDATED: {last_update}</div>
-    </div></div>
-    <div class="metric-container">
-        <div class="metric-card"><div class="metric-label">Net Profit</div><div class="metric-value grad-cyan-text">{sys_ret:,.0f}%</div><div class="metric-sub">vs BTC {btc_ret:,.0f}%</div></div>
-        <div class="metric-card"><div class="metric-label">Sharpe</div><div class="metric-value text-silver">{sys_shrp:.2f}</div><div class="metric-sub">Risk Adj.</div></div>
-        <div class="metric-card"><div class="metric-label">Sortino</div><div class="metric-value text-silver">{sys_sort:.2f}</div><div class="metric-sub">Downside</div></div>
-        <div class="metric-card"><div class="metric-label">Omega</div><div class="metric-value text-silver">{sys_omega:.2f}</div><div class="metric-sub">Win/Loss</div></div>
-        <div class="metric-card"><div class="metric-label">Drawdown</div><div class="metric-value grad-pink-text">{sys_dd:.1f}%</div><div class="metric-sub">Max DD</div></div>
-        <div class="metric-card"><div class="metric-label">Active</div><div class="metric-value {sig_style}" style="font-size: 24px;">{raw_state}</div><div class="metric-sub">{sys_desc}</div></div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    fig = go.Figure()
-    dates = df.index
-    vals = df['System_Equity']
-
     # YOUR ORIGINAL LOOP GLOW AESTHETIC
     for i in range(1, 15):
         width = 2 + (i * 0.5)
