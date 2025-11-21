@@ -19,6 +19,48 @@ st.set_page_config(
 
 inject_custom_css()
 
+# --- CSS FOR ALIGNMENT ---
+st.markdown("""
+<style>
+    /* FORCE CARDS TO BE IDENTICAL */
+    .metric-card {
+        background: transparent;
+        padding: 15px 0;
+        border-bottom: 1px solid #222;
+        position: relative;
+        height: 100px; /* Fixed height for perfect alignment */
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between; /* Push label top, sub bottom */
+    }
+    .metric-card::after {
+        content: ''; position: absolute; bottom: -1px; left: 0; width: 0%; height: 1px;
+        background: linear-gradient(90deg, #FF0080, #00F0FF);
+        transition: width 0.5s ease;
+    }
+    .metric-card:hover::after { width: 100%; }
+    
+    .metric-label {
+        font-family: 'Space Grotesk', sans-serif; font-size: 11px; color: #555; 
+        text-transform: uppercase; letter-spacing: 2px; margin: 0;
+    }
+    .metric-value { 
+        font-family: 'Space Grotesk', sans-serif; 
+        font-size: 38px; font-weight: 500; /* Slightly smaller to fit */
+        letter-spacing: -1px; line-height: 1.1;
+        margin: 5px 0;
+    }
+    .metric-sub { 
+        font-family: 'Inter', sans-serif; font-size: 12px; color: #444; 
+        margin: 0;
+    }
+    
+    /* SIGNAL COLORS */
+    .sig-active { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.3); }
+    .sig-cash { color: #FF0080; text-shadow: 0 0 20px rgba(255, 0, 128, 0.3); }
+</style>
+""", unsafe_allow_html=True)
+
 # --- DATA ---
 CSV_FILE = "backtest_results.csv"
 TRADING_START_DATE = "2020-01-01"
@@ -56,9 +98,7 @@ if not df.empty:
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
     curr_state = df['State'].iloc[-1]
     
-    # Get last updated date for header
     last_update = df.index[-1].strftime('%Y-%m-%d')
-    
     sig_class = "sig-cash" if curr_state in ["CASH", "WAIT"] else "sig-active"
 
     # HEADER
@@ -75,17 +115,37 @@ if not df.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # METRICS (Updated the last card)
+    # METRICS (NOW PERFECTLY ALIGNED)
     st.markdown(f"""
     <div class="metric-container">
-        <div class="metric-card"><div class="metric-label">Net Profit</div><div class="metric-value grad-cyan-text">{sys_ret:,.0f}%</div><div class="metric-sub">vs BTC {btc_ret:,.0f}%</div></div>
-        <div class="metric-card"><div class="metric-label">Sharpe</div><div class="metric-value text-silver">{sys_shrp:.2f}</div><div class="metric-sub">Risk Adjusted</div></div>
-        <div class="metric-card"><div class="metric-label">Sortino</div><div class="metric-value text-silver">{sys_sort:.2f}</div><div class="metric-sub">Downside Prot.</div></div>
-        <div class="metric-card"><div class="metric-label">Omega</div><div class="metric-value text-silver">{sys_omega:.2f}</div><div class="metric-sub">Win/Loss Mag</div></div>
-        <div class="metric-card"><div class="metric-label">Max Drawdown</div><div class="metric-value grad-pink-text">{sys_dd:.1f}%</div><div class="metric-sub">Peak to Valley</div></div>
+        <div class="metric-card">
+            <div class="metric-label">Net Profit</div>
+            <div class="metric-value grad-cyan-text">{sys_ret:,.0f}%</div>
+            <div class="metric-sub">vs BTC {btc_ret:,.0f}%</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Sharpe</div>
+            <div class="metric-value text-silver">{sys_shrp:.2f}</div>
+            <div class="metric-sub">Risk Adjusted</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Sortino</div>
+            <div class="metric-value text-silver">{sys_sort:.2f}</div>
+            <div class="metric-sub">Downside Prot.</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Omega</div>
+            <div class="metric-value text-silver">{sys_omega:.2f}</div>
+            <div class="metric-sub">Win/Loss Mag</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Max Drawdown</div>
+            <div class="metric-value grad-pink-text">{sys_dd:.1f}%</div>
+            <div class="metric-sub">Peak to Valley</div>
+        </div>
         <div class="metric-card">
             <div class="metric-label">Signal</div>
-            <div class="metric-value {sig_class}" style="font-size: 36px;">{curr_state}</div>
+            <div class="metric-value {sig_class}" style="font-size: 32px;">{curr_state}</div>
             <div class="metric-sub">Current Allocation</div>
         </div>
     </div>
