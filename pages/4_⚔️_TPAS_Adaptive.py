@@ -6,10 +6,11 @@ import sys
 import os
 
 # --- PATH SETUP ---
+# Allows us to import utils.py from the parent directory
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
 
-# --- CONFIG ---
+# --- PAGE CONFIG ---
 st.set_page_config(
     page_title="TPAS | AlphaNatt",
     page_icon="⚔️",
@@ -17,15 +18,16 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+# Inject the Global Theme
 inject_custom_css()
 
-# --- CSS FOR TPAS SPECIFIC COLORS ---
+# --- TPAS SPECIFIC CSS ---
 st.markdown("""
 <style>
-    /* TPAS Specific Signal Colors */
-    .sig-mds { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.4); } /* Cyan */
-    .sig-mrs { color: #BD00FF; text-shadow: 0 0 20px rgba(189, 0, 255, 0.4); } /* Purple */
-    .sig-cash { color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.4); } /* Gold */
+    /* Signal Specific Colors */
+    .sig-mds { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.4); } /* Cyan for Momentum */
+    .sig-mrs { color: #BD00FF; text-shadow: 0 0 20px rgba(189, 0, 255, 0.4); } /* Purple for Mean Rev */
+    .sig-cash { color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.4); } /* Gold for Cash */
 </style>
 """, unsafe_allow_html=True)
 
@@ -36,37 +38,61 @@ TRADING_START_DATE = "2020-01-01"
 @st.cache_data(ttl=3600)
 def load_data():
     try:
-        # Load from parent directory
-        df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', CSV_FILE), index_col="Date", parse_dates=True)
+        # Construct path to CSV in root folder
+        csv_path = os.path.join(os.path.dirname(__file__), '..', CSV_FILE)
+        
+        df = pd.read_csv(csv_path, index_col="Date", parse_dates=True)
+        
+        # Filter Data to Start Date
         df = df[df.index >= TRADING_START_DATE]
+        
         if not df.empty:
-            # Normalize Equity Curves to start at 1.0
+            # Normalize Equity Curves to start at 1.0 (100%)
+            # This ensures the chart looks correct regardless of raw CSV values
             df['System_Equity'] = df['System_Equity'] / df['System_Equity'].iloc[0]
             df['BTC_Equity'] = df['BTC_Equity'] / df['BTC_Equity'].iloc[0]
+            
         return df
-    except: return pd.DataFrame()
+    except Exception as e:
+        return pd.DataFrame()
 
 def calc_metrics(s):
     if s.empty: return 0,0,0,0,0
+    # Net Profit
     net = (s.iloc[-1] - 1) * 100
+    
+    # Returns stats
     daily = s.pct_change().dropna()
-    sharpe = (daily.mean() / daily.std()) * np.sqrt(365) if daily.std() != 0 else 0
+    if daily.std() == 0: return 0,0,0,0,0
+    
+    # Sharpe
+    sharpe = (daily.mean() / daily.std()) * np.sqrt(365)
+    
+    # Sortino
     neg = daily[daily<0]
     sortino = (daily.mean() / neg.std()) * np.sqrt(365) if neg.std() != 0 else 0
+    
+    # Drawdown
     dd = (s - s.cummax()) / s.cummax()
     mdd = dd.min() * 100
-    pos, neg_sum = daily[daily>0].sum(), abs(daily[daily<0].sum())
-    omega = pos/neg_sum if neg_sum!=0 else 0
+    
+    # Omega
+    pos_sum = daily[daily>0].sum()
+    neg_sum = abs(daily[daily<0].sum())
+    omega = pos_sum/neg_sum if neg_sum!=0 else 0
+    
     return net, sharpe, sortino, omega, mdd
 
-# --- APP ---
+# --- MAIN APP RENDER ---
 df = load_data()
 
 if not df.empty:
+    # Calculate Metrics
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
     
-    # Parse State String (e.g., "SOL (MDS)" or "BTC (MRS)")
+    # Parse "State" Column
+    # Expected format: "SOL (MDS)" or "CASH (MRS)"
     raw_state = df['State'].iloc[-1]
     
     if "MDS" in raw_state: 
@@ -81,7 +107,7 @@ if not df.empty:
         
     last_update = df.index[-1].strftime('%Y-%m-%d')
 
-    # HEADER
+    # 1. HEADER
     st.markdown(f"""
     <div class="header-container">
         <div>
@@ -95,7 +121,7 @@ if not df.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # METRICS GRID
+    # 2. METRICS GRID
     st.markdown(f"""
     <div class="metric-container">
         <div class="metric-card">
@@ -124,33 +150,33 @@ if not df.empty:
             <div class="metric-sub">Peak to Valley</div>
         </div>
         <div class="metric-card">
-            <div class="metric-label">Active Logic</div>
+            <div class="metric-label">Active Signal</div>
             <div class="metric-value {sig_style}" style="font-size: 24px;">{raw_state}</div>
             <div class="metric-sub">{sys_desc}</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # CHART
+    # 3. CHART
     fig = go.Figure()
     dates = df.index
     vals = df['System_Equity']
 
-    # A. Glow Effect (Purple/Blue for TPAS distinction)
+    # A. Glow Layers (Purple/Blue for TPAS vibe)
     for i in range(1, 15):
         width = 2 + (i * 0.5)
         opacity = 0.08 - (i * 0.005)
         if opacity <= 0: break
         fig.add_trace(go.Scatter(
             x=dates, y=vals, mode='lines',
-            line=dict(color='#BD00FF', width=width), 
+            line=dict(color='#BD00FF', width=width), # Purple Glow
             opacity=opacity, hoverinfo='skip'
         ))
 
     # B. Core System Line
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='TPAS',
-        line=dict(color='#00F0FF', width=2.5),
+        line=dict(color='#00F0FF', width=2.5), # Cyan Core
         text=df['State'],
         hovertemplate='<b>TPAS: %{y:.2f}x</b><br><span style="color:#888">State:</span> %{text}<extra></extra>'
     ))
@@ -202,3 +228,6 @@ if not df.empty:
     
     fig.update_layout(hoverlabel=dict(bgcolor="#000", bordercolor="#222", font_family="Space Grotesk"))
     st.plotly_chart(fig, use_container_width=True)
+
+else:
+    st.error("Data not found. Please run the daily update script.")
