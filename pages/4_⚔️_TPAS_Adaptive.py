@@ -17,6 +17,40 @@ inject_custom_css()
 
 st.markdown("""
 <style>
+    /* FORCE CARDS TO BE IDENTICAL TO EMRS */
+    .metric-card {
+        background: transparent;
+        padding: 15px 0;
+        border-bottom: 1px solid #222;
+        position: relative;
+        height: 100px; /* Fixed height for perfect alignment */
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between; /* Push label top, sub bottom */
+    }
+    .metric-card::after {
+        content: ''; position: absolute; bottom: -1px; left: 0; width: 0%; height: 1px;
+        background: linear-gradient(90deg, #FF0080, #00F0FF);
+        transition: width 0.5s ease;
+    }
+    .metric-card:hover::after { width: 100%; }
+    
+    .metric-label {
+        font-family: 'Space Grotesk', sans-serif; font-size: 11px; color: #555; 
+        text-transform: uppercase; letter-spacing: 2px; margin: 0;
+    }
+    .metric-value { 
+        font-family: 'Space Grotesk', sans-serif; 
+        font-size: 38px; font-weight: 500; /* Slightly smaller to fit */
+        letter-spacing: -1px; line-height: 1.1;
+        margin: 5px 0;
+    }
+    .metric-sub { 
+        font-family: 'Inter', sans-serif; font-size: 12px; color: #444; 
+        margin: 0;
+    }
+
+    /* TPAS SPECIFIC SIGNAL COLORS */
     .sig-mds { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.4); }
     .sig-mrs { color: #BD00FF; text-shadow: 0 0 20px rgba(189, 0, 255, 0.4); }
     .sig-cash { color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.4); }
@@ -89,8 +123,6 @@ if not df.empty:
         
     last_update = df.index[-1].strftime('%Y-%m-%d')
 
-
-
     st.markdown(f"""
     <div class="header-container">
         <div><div class="sub-title">ADAPTIVE QUANTITATIVE ENGINE</div><div class="main-title grad-palette-text">TWO-PHASE ADAPTIVE SYSTEM</div></div>
@@ -112,17 +144,29 @@ if not df.empty:
 
     # YOUR ORIGINAL LOOP GLOW AESTHETIC
     for i in range(1, 15):
-        fig.add_trace(go.Scatter(x=dates, y=vals, mode='lines', line=dict(color='#BD00FF', width=2+(i*0.5)), opacity=0.08-(i*0.005), hoverinfo='skip'))
+        width = 2 + (i * 0.5)
+        opacity = 0.08 - (i * 0.005)
+        if opacity <= 0: break
+        fig.add_trace(go.Scatter(x=dates, y=vals, mode='lines', line=dict(color='#BD00FF', width=width), opacity=opacity, hoverinfo='skip'))
 
     fig.add_trace(go.Scatter(x=dates, y=vals, mode='lines', name='TPAS', line=dict(color='#00F0FF', width=2.5), text=df['State'], hovertemplate='<b>TPAS: %{y:.2f}x</b><br>State: %{text}<extra></extra>'))
     fig.add_trace(go.Scatter(x=dates, y=df['BTC_Equity'], mode='lines', name='BTC', line=dict(color='#333', width=1.5, dash='dot'), hovertemplate='BTC: %{y:.2f}x<extra></extra>'))
 
-    fig.update_layout(height=700, template="plotly_dark", paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', margin=dict(l=0, r=60, t=20, b=40), hovermode="x unified", showlegend=False,
-        xaxis=dict(showgrid=False, color='#555'), yaxis=dict(type='log', gridcolor='#111', side='right', color='#555'))
+    # STANDARDIZED LAYOUT (MATCHING EMRS)
+    fig.update_layout(
+        height=700, template="plotly_dark",
+        paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
+        margin=dict(l=0, r=60, t=20, b=40),
+        hovermode="x unified", showlegend=False,
+        
+        xaxis=dict(title=dict(text="TIME (YEARS)", font=dict(family='Space Grotesk', size=10, color='#333')), showgrid=False, zeroline=False, color='#555', tickfont=dict(family='Space Grotesk', size=12)),
+        yaxis=dict(title=dict(text="LOG EQUITY", font=dict(family='Space Grotesk', size=10, color='#333')), type='log', showgrid=True, gridcolor='#111', gridwidth=1, zeroline=False, color='#555', tickfont=dict(family='Space Grotesk', size=12), tickvals=[1, 2, 5, 10, 20, 50, 100, 200, 500], ticktext=["1x", "2x", "5x", "10x", "20x", "50x", "100x", "200x", "500x"])
+    )
     
     fig.add_annotation(x=dates[-1], y=np.log10(vals.iloc[-1]), text=" TPAS", xshift=10, font=dict(color="#00F0FF", family="Space Grotesk"), showarrow=False, xanchor="left")
     fig.add_annotation(x=dates[-1], y=np.log10(df['BTC_Equity'].iloc[-1]), text=" BTC", xshift=10, font=dict(color="#444", family="Space Grotesk"), showarrow=False, xanchor="left")
     
+    fig.update_layout(hoverlabel=dict(bgcolor="#000", bordercolor="#222", font_family="Space Grotesk"))
     st.plotly_chart(fig, use_container_width=True)
 else:
     st.error("Data Missing.")
