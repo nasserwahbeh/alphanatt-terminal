@@ -10,15 +10,22 @@ import os
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
+# ... imports ...
 
-# --- CONFIG ---
-st.set_page_config(page_title="Liq Heatmap | AlphaNatt", page_icon="🔥", layout="wide", initial_sidebar_state="collapsed")
+# --- CONFIG: Change to EXPANDED ---
+st.set_page_config(
+    page_title="Liq Heatmap | AlphaNatt", 
+    page_icon="🔥", 
+    layout="wide", 
+    initial_sidebar_state="expanded" # <--- CHANGED FROM COLLAPSED
+)
 inject_custom_css()
 
-# --- CSS ---
+# --- CSS OVERRIDES ---
 st.markdown("""
 <style>
-    [data-testid="stSidebar"] { display: none; }
+    /* REMOVED THE LINE THAT HID THE SIDEBAR */
+    
     .control-deck {
         background: rgba(5, 5, 5, 0.9); border-bottom: 1px solid #222;
         padding: 15px; margin-bottom: 0px;
@@ -28,6 +35,8 @@ st.markdown("""
     }
 </style>
 """, unsafe_allow_html=True)
+
+# ... rest of the script ...
 
 # --- SETTINGS (Pivot Lookback Windows) ---
 TIME_MODES = {

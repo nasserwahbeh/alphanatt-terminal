@@ -11,22 +11,36 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
 
-# --- CONFIG ---
-st.set_page_config(page_title="Fair Value | AlphaNatt", page_icon="💎", layout="wide", initial_sidebar_state="collapsed")
+# --- CONFIG (SIDEBAR FIXED) ---
+st.set_page_config(
+    page_title="Fair Value | AlphaNatt", 
+    page_icon="💎", 
+    layout="wide", 
+    initial_sidebar_state="expanded" # <--- FIXED
+)
 inject_custom_css()
 
 # --- CSS OVERRIDES ---
 st.markdown("""
 <style>
-    [data-testid="stSidebar"] { display: none; }
     .control-deck {
         background: rgba(5, 5, 5, 0.9); border-bottom: 1px solid #222;
         padding: 15px; margin-bottom: 20px;
     }
+    /* Adjust subtitle for longer text */
+    .long-desc {
+        font-family: 'Space Grotesk', sans-serif; 
+        font-size: 14px; 
+        color: #666; 
+        letter-spacing: 1px; 
+        text-transform: uppercase; 
+        margin-bottom: 5px;
+        line-height: 1.4;
+    }
 </style>
 """, unsafe_allow_html=True)
 
-# --- DATA ENGINE (M2 Model) ---
+# --- DATA ENGINE ---
 @st.cache_data(ttl=3600)
 def get_m2_data():
     sheet_url = "https://docs.google.com/spreadsheets/d/1QkEUXSVxPqBgEhNxtoKY7sra5yc1515WqydeFSg7ibQ/export?format=csv"
@@ -35,21 +49,16 @@ def get_m2_data():
         df.columns = df.columns.str.strip().str.lower()
         df["time"] = pd.to_datetime(df["time"], unit="s")
         df = df.sort_values("time").set_index("time").dropna()
-        
-        # Rename & Clean
         df_daily = df.rename(columns={"lag 0": "m2"})
         df_daily = df_daily[["close", "m2"]].dropna()
-        
         return df_daily
     except: return pd.DataFrame()
 
 @st.cache_data(ttl=3600)
 def run_regression_model(df):
-    # Log Transforms
     df["log_BTC"] = np.log(df["close"])
     df["log_M2"] = np.log(df["m2"])
     
-    # Params
     min_training_samples = 365
     update_frequency = 7
     poly = PolynomialFeatures(degree=2)
@@ -57,8 +66,6 @@ def run_regression_model(df):
     df["fair_value"] = np.nan
     df["residual_std"] = np.nan
     
-    # Rolling Regression Loop
-    # We simulate 'Fair Value' as it would have appeared in the past
     for i in range(min_training_samples, len(df), update_frequency):
         train = df.iloc[:i][["log_BTC", "log_M2"]].dropna()
         if len(train) < min_training_samples: continue
@@ -71,15 +78,12 @@ def run_regression_model(df):
         residual_std = (y_train - preds).std()
         
         end = min(i + update_frequency, len(df))
-        # Predict forward window
         for j in range(i, end):
             val = df.iloc[j]["log_M2"]
-            # Predict Fair Value based on M2
             pred_log = model.predict(poly.transform([[val]]))[0]
             df.iloc[j, df.columns.get_loc("fair_value")] = np.exp(pred_log)
             df.iloc[j, df.columns.get_loc("residual_std")] = residual_std
             
-    # Calculate Bands
     df["fair_log"] = np.log(df["fair_value"])
     df["upper_1"] = np.exp(df["fair_log"] + df["residual_std"])
     df["lower_1"] = np.exp(df["fair_log"] - df["residual_std"])
@@ -89,11 +93,14 @@ def run_regression_model(df):
     
     return df[df["fair_value"].notna()]
 
-# --- UI HEADER ---
+# --- UI HEADER (UPDATED) ---
 st.markdown(f"""
 <div class="header-container">
-    <div><div class="sub-title">VALUATION MODELS</div><div class="main-title grad-palette-text">M2 MONEY SUPPLY</div></div>
-    <div class="live-pill"><div class="live-dot"></div> LIVE FEED</div>
+    <div style="max-width: 80%;">
+        <div class="long-desc">Machine Learning Fair Value Analysis Via M2 Money Supply Polynomial Regression</div>
+        <div class="main-title grad-palette-text" style="font-size: 64px;">ML Bitcoin Fair Value Model</div>
+    </div>
+    <div class="live-pill"><div class="live-dot"></div> LIVE MODEL</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -109,20 +116,18 @@ if not raw_df.empty:
         with c1:
             years = st.slider("ZOOM (YEARS)", 1, 8, 5)
         with c2:
-            pass # Spacer
+            pass
             
-    # Slice Data
     df_zoom = df.last(f"{years}Y")
     latest = df.iloc[-1]
     
-    # Signal Logic
     z = latest['z_score']
     if z > 2.0:
         sig_text = "OVERVALUED"
-        sig_class = "sig-cash" # Pink
+        sig_class = "sig-cash"
     elif z < -1.0:
         sig_text = "UNDERVALUED"
-        sig_class = "sig-active" # Cyan
+        sig_class = "sig-active"
     else:
         sig_text = "FAIR VALUE"
         sig_class = "text-silver"
@@ -131,48 +136,25 @@ if not raw_df.empty:
     st.markdown(f"""
     <div class="metric-container">
         <div class="metric-card"><div class="metric-label">Bitcoin Price</div><div class="metric-value grad-cyan-text">${latest['close']:,.0f}</div><div class="metric-sub">Current Market</div></div>
-        <div class="metric-card"><div class="metric-label">Fair Value (M2)</div><div class="metric-value text-silver">${latest['fair_value']:,.0f}</div><div class="metric-sub">Global Liquidity Implied</div></div>
-        <div class="metric-card"><div class="metric-label">Z-Score</div><div class="metric-value text-silver">{z:.2f}σ</div><div class="metric-sub">Std. Deviations</div></div>
-        <div class="metric-card"><div class="metric-label">+2 Sigma Top</div><div class="metric-value grad-pink-text">${latest['upper_2']:,.0f}</div><div class="metric-sub">Cycle Peak Est.</div></div>
+        <div class="metric-card"><div class="metric-label">Fair Value (M2)</div><div class="metric-value text-silver">${latest['fair_value']:,.0f}</div><div class="metric-sub">Implied Value</div></div>
+        <div class="metric-card"><div class="metric-label">Z-Score</div><div class="metric-value text-silver">{z:.2f}σ</div><div class="metric-sub">Deviation</div></div>
+        <div class="metric-card"><div class="metric-label">+2 Sigma Top</div><div class="metric-value grad-pink-text">${latest['upper_2']:,.0f}</div><div class="metric-sub">Cycle Peak</div></div>
         <div class="metric-card"><div class="metric-label">Valuation</div><div class="metric-value {sig_class}" style="font-size:32px;">{sig_text}</div></div>
     </div>
     """, unsafe_allow_html=True)
 
-    # --- CHART 1: FAIR VALUE ---
+    # --- CHART 1 ---
     fig = go.Figure()
 
-    # Bands (Filled Areas)
-    fig.add_trace(go.Scatter(
-        x=df_zoom.index, y=df_zoom['upper_2'],
-        line=dict(width=0), showlegend=False, hoverinfo='skip'
-    ))
-    fig.add_trace(go.Scatter(
-        x=df_zoom.index, y=df_zoom['lower_2'],
-        fill='tonexty', fillcolor='rgba(30, 0, 50, 0.3)', # Deep Purple
-        line=dict(width=0), showlegend=False, hoverinfo='skip'
-    ))
+    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['upper_2'], line=dict(width=0), showlegend=False, hoverinfo='skip'))
+    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['lower_2'], fill='tonexty', fillcolor='rgba(30, 0, 50, 0.3)', line=dict(width=0), showlegend=False, hoverinfo='skip'))
     
-    fig.add_trace(go.Scatter(
-        x=df_zoom.index, y=df_zoom['upper_1'],
-        line=dict(width=0), showlegend=False, hoverinfo='skip'
-    ))
-    fig.add_trace(go.Scatter(
-        x=df_zoom.index, y=df_zoom['lower_1'],
-        fill='tonexty', fillcolor='rgba(0, 100, 255, 0.1)', # Faint Blue
-        line=dict(width=0), showlegend=False, hoverinfo='skip'
-    ))
+    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['upper_1'], line=dict(width=0), showlegend=False, hoverinfo='skip'))
+    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['lower_1'], fill='tonexty', fillcolor='rgba(0, 100, 255, 0.1)', line=dict(width=0), showlegend=False, hoverinfo='skip'))
 
-    # Lines
-    fig.add_trace(go.Scatter(
-        x=df_zoom.index, y=df_zoom['fair_value'],
-        name='Fair Value', line=dict(color='#FFFFFF', width=2, dash='dash')
-    ))
-    fig.add_trace(go.Scatter(
-        x=df_zoom.index, y=df_zoom['close'],
-        name='BTC Price', line=dict(color='#00F0FF', width=2.5)
-    ))
+    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['fair_value'], name='Fair Value', line=dict(color='#FFFFFF', width=2, dash='dash')))
+    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['close'], name='BTC Price', line=dict(color='#00F0FF', width=2.5)))
 
-    # Layout
     fig.update_layout(
         height=600, template="plotly_dark",
         paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
@@ -182,24 +164,14 @@ if not raw_df.empty:
     )
     st.plotly_chart(fig, use_container_width=True)
 
-    # --- CHART 2: Z-SCORE OSCILLATOR ---
+    # --- CHART 2 ---
     st.markdown('<div style="margin-top:40px; border-top:1px solid #222; padding-top:20px;"></div>', unsafe_allow_html=True)
     
     z_vals = df_zoom['z_score'].values
     colors = np.where(z_vals > 2, '#FF0080', np.where(z_vals < -1, '#00F0FF', '#444'))
     
     osc = go.Figure()
-    
-    # Colored Segments
-    # We use a Bar chart for clean look or Gradient Line
-    # Let's use a Gradient Line simulation using markers for color
-    osc.add_trace(go.Bar(
-        x=df_zoom.index, y=df_zoom['z_score'],
-        marker_color=colors,
-        name='Deviation'
-    ))
-    
-    # Levels
+    osc.add_trace(go.Bar(x=df_zoom.index, y=df_zoom['z_score'], marker_color=colors, name='Deviation'))
     osc.add_hline(y=2, line=dict(color='#FF0080', dash='dot'), annotation_text="SELL ZONE")
     osc.add_hline(y=-1, line=dict(color='#00F0FF', dash='dot'), annotation_text="BUY ZONE")
     
