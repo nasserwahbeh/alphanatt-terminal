@@ -149,6 +149,12 @@ def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, sw_s, sw_l):
         
         # --- SCORING ---
         view = final_eq[final_eq.index >= OPTIMIZE_FROM]
+        
+        # Rebase to 1.0 at the start of the optimization period
+        # This matches the Dashboard's logic
+        if not view.empty and view.iloc[0] > 0:
+            view = view / view.iloc[0]
+            
         final_equity = view.iloc[-1]
         
         if final_equity < 0.01: return 0.0

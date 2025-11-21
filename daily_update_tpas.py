@@ -13,16 +13,16 @@ CSV_FILENAME = "tpas_results.csv"
 START_DATE = "2019-06-01" 
 
 # --- PASTE YOUR OPTIMIZED PARAMS HERE ---
-MRS_RSI_LEN = 74
-MRS_RSI_EMA = 30
+MRS_RSI_LEN = 82
+MRS_RSI_EMA = 25 # Optimizer: int(25.85) = 25
 
-MDS_DEMA_LEN = 50
-MDS_MEDIAN_LEN = 47
-MDS_ATR_MULT = 0.1
+MDS_DEMA_LEN = 10
+MDS_MEDIAN_LEN = 55
+MDS_ATR_MULT = 0.3464 # Optimizer: 0.3464
 MDS_STD_LEN = 41
 
 SWITCH_S = 5
-SWITCH_L = 51
+SWITCH_L = 52
 
 ASSETS = {
     "BTC": "BTC-USD", 
@@ -257,18 +257,8 @@ use_mds = (ema_s.shift(1) > ema_l.shift(1)).fillna(False)
 #          ret calculated for target.
 #   
 #   So `target` (the asset held at `i`) is chosen based on HMA at `i-1`.
-#   And it uses the signal from `i-1`.
-#   
-#   So: Position[i] = (MDS_Signal[i-1] if HMA_S[i-1] > HMA_L[i-1] else MRS_Signal[i-1])
-#   
-#   This is equivalent to:
-#   Choice[k] = MDS_Signal[k] if HMA_S[k] > HMA_L[k] else MRS_Signal[k]
-#   Position = Choice.shift(1).
-#   
-#   Yes.
-
-regime_condition = ema_s > ema_l
-combined_signals = np.where(regime_condition, mds_sigs, mrs_sigs)
+# Use the shifted regime signal we calculated above
+combined_signals = np.where(use_mds, mds_sigs, mrs_sigs)
 combined_signals = pd.Series(combined_signals, index=aligned.index)
 
 # Calculate Returns
@@ -276,10 +266,9 @@ final_returns, final_positions = get_strategy_returns(combined_signals, aligned)
 final_equity = (1 + final_returns).cumprod()
 
 # State Log
-# We want to log the target and the system tag.
 # Position[i] is the target.
-# System Tag depends on the regime at i-1.
-sys_tags = np.where(regime_condition.shift(1).fillna(False), "MDS", "MRS")
+# System Tag depends on the regime at i-1 (which is use_mds[i]).
+sys_tags = np.where(use_mds, "MDS", "MRS")
 # Align with positions
 state_log = final_positions + " (" + sys_tags + ")"
 
@@ -296,4 +285,12 @@ df_out = pd.DataFrame({
 })
 df_out.index.name = "Date"
 df_out.to_csv(CSV_FILENAME)
+print(f"Final System Equity (Total 2019+): {final_equity.iloc[-1]:.4f}")
+
+# Calculate Rebased Equity for comparison with Optimizer/Dashboard
+view = final_equity[final_equity.index >= "2020-01-01"]
+if not view.empty and view.iloc[0] > 0:
+    rebased_val = view.iloc[-1] / view.iloc[0]
+    print(f"Final System Equity (Rebased 2020+): {rebased_val:.4f}")
+
 print("Done.")
