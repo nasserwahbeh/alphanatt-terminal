@@ -8,21 +8,21 @@ import os
 warnings.filterwarnings("ignore")
 
 # ==========================================
-# 1. CONFIGURATION (PASTE OPTIMIZED PARAMS HERE)
+# 1. CONFIGURATION
 # ==========================================
 CSV_FILENAME = "tpas_results.csv"
 START_DATE = "2019-06-01" 
 
-# --- PARAMS FROM OPTIMIZER ---
-MRS_RSI_LEN = 50
+# --- PASTE YOUR OPTIMIZED PARAMS HERE ---
+MRS_RSI_LEN = 60
 MRS_RSI_EMA = 5
 
-MDS_DEMA_LEN = 10
-MDS_MEDIAN_LEN = 50
-MDS_ATR_MULT = 0.3
-MDS_STD_LEN = 40
+MDS_DEMA_LEN = 8
+MDS_MEDIAN_LEN = 54
+MDS_ATR_MULT = 1.0
+MDS_STD_LEN = 20
 
-SWITCH_S = 3
+SWITCH_S = 8
 SWITCH_L = 15
 
 ASSETS = {
@@ -43,13 +43,12 @@ for name, ticker in ASSETS.items():
         data[name] = df['Close']
     except: pass
 
-# --- CRITICAL: NO DROPNA ---
+# NO DROPNA: Keeps 2019 data intact.
 aligned = pd.DataFrame(data).ffill()
-# Market Index averages whatever is available (skipna=True)
 market_index = aligned.mean(axis=1, skipna=True)
 
 # ==========================================
-# 3. SYSTEM LOGIC (DYNAMIC ASSETS)
+# 3. SYSTEM LOGIC (Bias-Free & Dynamic)
 # ==========================================
 
 def run_mrs():
@@ -64,13 +63,12 @@ def run_mrs():
     winners = ["CASH"]
     
     for i in range(1, len(aligned)):
-        # Warmup period logic is less strict now, just checks if signals exist
-        
+        # 1. Signal Generation
         if pd.isna(is_bullish.iloc[i]) or not is_bullish.iloc[i]:
             target = "CASH"
         else:
             cands = {}
-            # Only consider assets that exist at this timestamp
+            # Dynamic Check: Only use assets that exist
             if not pd.isna(rsi_btc.iloc[i]): cands['BTC'] = rsi_btc.iloc[i]
             if not pd.isna(rsi_eth.iloc[i]): cands['ETH'] = rsi_eth.iloc[i]
             if not pd.isna(rsi_sol.iloc[i]): cands['SOL'] = rsi_sol.iloc[i]
@@ -79,6 +77,7 @@ def run_mrs():
 
         winners.append(target)
         
+        # 2. Return Calculation (Yesterday's signal applied to today)
         prev = winners[i-1]
         ret = 0.0
         if prev != "CASH" and prev != "WARMUP":
@@ -102,16 +101,16 @@ def run_mds():
     winners = ["CASH"]
     
     for i in range(1, len(aligned)):
-            
         curr = market_index.iloc[i]
         thresh = upper.iloc[i]
         
+        # 1. Signal Generation
         if pd.isna(curr) or pd.isna(thresh) or curr <= thresh:
             target = "CASH"
         else:
             cands = {}
             for a in ['BTC', 'ETH', 'SOL']:
-                # Only add candidate if we have price NOW and price 10 DAYS AGO
+                # Check if asset has price today AND 10 days ago
                 if not pd.isna(aligned[a].iloc[i]) and not pd.isna(aligned[a].iloc[i-10]):
                     cands[a] = (aligned[a].iloc[i] - aligned[a].iloc[i-10]) / aligned[a].iloc[i-10]
             
@@ -119,6 +118,7 @@ def run_mds():
             
         winners.append(target)
         
+        # 2. Return Calculation
         prev = winners[i-1]
         ret = 0.0
         if prev != "CASH" and prev != "WARMUP":
@@ -152,11 +152,12 @@ btc_eq = [1.0]
 
 for i in range(1, len(aligned)):
     use_mds = False
-    if not pd.isna(ema_s.iloc[i]) and not pd.isna(ema_l.iloc[i]):
-        use_mds = ema_s.iloc[i] > ema_l.iloc[i]
-    
-    # Lookahead Protection: Use signal generated YESTERDAY (i-1)
     prev_idx = i-1
+    
+    # Bias Fix: Use YESTERDAY'S HMA values to decide regime
+    if prev_idx >= 0 and not pd.isna(ema_s.iloc[prev_idx]) and not pd.isna(ema_l.iloc[prev_idx]):
+        use_mds = ema_s.iloc[prev_idx] > ema_l.iloc[prev_idx]
+    
     target = mds_sigs[prev_idx] if use_mds else mrs_sigs[prev_idx]
     sys_tag = "MDS" if use_mds else "MRS"
     
@@ -172,7 +173,7 @@ for i in range(1, len(aligned)):
     eq.append(eq[-1] * (1 + ret))
     st_log.append(f"{target} ({sys_tag})")
     
-    # BTC
+    # BTC Benchmark
     b_ret = 0.0
     try:
         curr = aligned['BTC'].iloc[i]
