@@ -7,7 +7,25 @@ def inject_custom_css():
         @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&family=Inter:wght@300;400&display=swap');
         
         .stApp { background-color: #000000; font-family: 'Inter', sans-serif; }
-        #MainMenu, footer, header { visibility: hidden; }
+        
+        /* HIDE STREAMLIT BLOAT BUT KEEP NAV VISIBLE */
+        #MainMenu { visibility: hidden; }
+        footer { visibility: hidden; }
+        
+        /* Make the top header transparent but keep buttons clickable */
+        header[data-testid="stHeader"] {
+            background-color: rgba(0,0,0,0); /* Transparent */
+            z-index: 1;
+        }
+        
+        /* Style the Sidebar Toggle Button (The Arrow) */
+        button[kind="header"] {
+            color: #444; /* Make the arrow grey */
+            background-color: transparent;
+        }
+        button[kind="header"]:hover {
+            color: #00F0FF; /* Neon Cyan on hover */
+        }
         
         /* GRADIENTS */
         .grad-palette-text { background: linear-gradient(90deg, #FF0080 0%, #7928CA 33%, #0070F3 66%, #00F0FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
