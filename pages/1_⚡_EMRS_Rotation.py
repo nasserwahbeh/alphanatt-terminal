@@ -51,14 +51,19 @@ if not df.empty:
     curr_state = df['State'].iloc[-1]
     sig_class = "sig-cash" if curr_state in ["CASH", "WAIT"] else "sig-active"
 
-    # HEADER
+    # Get date from loaded df
+    last_update = df.index[-1].strftime('%Y-%m-%d')
+
     st.markdown(f"""
     <div class="header-container">
         <div>
             <div class="sub-title">QUANTITATIVE STRATEGY</div>
             <div class="main-title grad-palette-text">EXTENDED MAJORS ROTATION</div>
         </div>
-        <div class="live-pill"><div class="live-dot"></div> LIVE EXECUTION</div>
+        <div style="text-align:right;">
+            <div class="live-pill"><div class="live-dot"></div> LIVE EXECUTION</div>
+            <div style="font-family:'Space Grotesk'; font-size:10px; color:#444; margin-top:5px;">UPDATED: {last_update}</div>
+        </div>
     </div>
     """, unsafe_allow_html=True)
 

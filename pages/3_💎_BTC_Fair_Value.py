@@ -32,10 +32,15 @@ st.markdown("""
         font-size: 14px; color: #666; letter-spacing: 1px; 
         text-transform: uppercase; margin-bottom: 5px; line-height: 1.4;
     }
-    /* Force centering for the Valuation box */
-    .metric-center {
-        display: flex; justify-content: center; align-items: center; height: 100%;
-        font-family: 'Space Grotesk', sans-serif;
+    /* SPECIAL CENTERED CARD FOR SIGNAL */
+    .centered-card {
+        display: flex; 
+        flex-direction: column; 
+        align-items: center; 
+        justify-content: center; 
+        text-align: center;
+        height: 100%;
+        width: 100%;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -93,22 +98,28 @@ def run_regression_model(df):
     
     return df[df["fair_value"].notna()]
 
-# --- UI HEADER ---
-st.markdown(f"""
-<div class="header-container">
-    <div style="max-width: 80%;">
-        <div class="long-desc">Machine Learning Fair Value Analysis Via M2 Money Supply Polynomial Regression</div>
-        <div class="main-title grad-palette-text" style="font-size: 64px;">ML Bitcoin Fair Value Model</div>
-    </div>
-    <div class="live-pill"><div class="live-dot"></div> LIVE MODEL</div>
-</div>
-""", unsafe_allow_html=True)
-
-# --- EXECUTION ---
+# --- LOAD & CALC ---
 raw_df = get_m2_data()
 
 if not raw_df.empty:
     df = run_regression_model(raw_df)
+    
+    # LAST UPDATED LOGIC
+    last_date = df.index[-1].strftime('%Y-%m-%d')
+
+    # --- UI HEADER ---
+    st.markdown(f"""
+    <div class="header-container">
+        <div style="max-width: 80%;">
+            <div class="long-desc">Machine Learning Fair Value Analysis Via M2 Money Supply Polynomial Regression</div>
+            <div class="main-title grad-palette-text" style="font-size: 64px;">ML Bitcoin Fair Value Model</div>
+        </div>
+        <div style="text-align:right;">
+            <div class="live-pill"><div class="live-dot"></div> LIVE MODEL</div>
+            <div style="font-family:'Space Grotesk'; font-size:10px; color:#444; margin-top:5px;">UPDATED: {last_date}</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
     
     # Controls
     with st.container():
@@ -122,7 +133,7 @@ if not raw_df.empty:
     
     z = latest['z_score']
     
-    # 1.5 Sigma Logic
+    # Signal Logic
     if z > 1.5:
         sig_text = "OVERVALUED"
         sig_class = "sig-cash"
@@ -140,9 +151,11 @@ if not raw_df.empty:
         <div class="metric-card"><div class="metric-label">Fair Value (M2)</div><div class="metric-value text-silver">${latest['fair_value']:,.0f}</div><div class="metric-sub">Implied Value</div></div>
         <div class="metric-card"><div class="metric-label">Z-Score</div><div class="metric-value text-silver">{z:.2f}σ</div><div class="metric-sub">Deviation</div></div>
         <div class="metric-card"><div class="metric-label">+2 Sigma Top</div><div class="metric-value grad-pink-text">${latest['upper_2']:,.0f}</div><div class="metric-sub">Cycle Peak</div></div>
-        <div class="metric-card">
-             <div class="metric-label">Valuation</div>
-             <div class="metric-center {sig_class}" style="font-size:32px; padding-top: 10px;">{sig_text}</div>
+        <div class="metric-card" style="position:relative;">
+             <div class="centered-card">
+                 <div class="metric-label">Valuation</div>
+                 <div class="{sig_class}" style="font-size:32px;">{sig_text}</div>
+             </div>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -153,19 +166,19 @@ if not raw_df.empty:
     # Bands (Higher Opacity)
     fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['upper_2'], line=dict(width=0), showlegend=False, hoverinfo='skip'))
     fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['lower_2'], 
-                             fill='tonexty', fillcolor='rgba(50, 0, 80, 0.5)', # Increased Opacity (Dark Purple)
+                             fill='tonexty', fillcolor='rgba(50, 0, 80, 0.5)', # Dark Purple
                              line=dict(width=0), showlegend=False, hoverinfo='skip'))
     
     fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['upper_1'], line=dict(width=0), showlegend=False, hoverinfo='skip'))
     fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['lower_1'], 
-                             fill='tonexty', fillcolor='rgba(0, 100, 255, 0.2)', # Increased Opacity (Blue)
+                             fill='tonexty', fillcolor='rgba(0, 100, 255, 0.2)', # Blue
                              line=dict(width=0), showlegend=False, hoverinfo='skip'))
 
     # Lines
     fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['fair_value'], name='Fair Value', line=dict(color='#FFFFFF', width=2, dash='dash')))
     fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['close'], name='BTC Price', line=dict(color='#00F0FF', width=2.5)))
 
-    # Layout (Strict Y Axis)
+    # Layout
     fig.update_layout(
         height=600, template="plotly_dark",
         paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
@@ -176,7 +189,6 @@ if not raw_df.empty:
             gridcolor='#1a1a1a', 
             side='right', 
             tickfont=dict(family='Space Grotesk'),
-            # FORCE KEY LEVELS ONLY
             tickvals=[10000, 100000, 1000000], 
             ticktext=["10k", "100k", "1M"]
         )
@@ -187,15 +199,13 @@ if not raw_df.empty:
     st.markdown('<div style="margin-top:40px; border-top:1px solid #222; padding-top:20px;"></div>', unsafe_allow_html=True)
     
     z_vals = df_zoom['z_score'].values
-    # Color logic based on 1.5 Sigma
     colors = np.where(z_vals > 1.5, '#FF0080', np.where(z_vals < -1.5, '#00F0FF', '#444'))
     
     osc = go.Figure()
     osc.add_trace(go.Bar(x=df_zoom.index, y=df_zoom['z_score'], marker_color=colors, name='Deviation'))
     
-    # Revised Levels (1.5)
-    osc.add_hline(y=1.5, line=dict(color='#FF0080', dash='dot'), annotation_text="SELL ZONE (+1.5σ)")
-    osc.add_hline(y=-1.5, line=dict(color='#00F0FF', dash='dot'), annotation_text="BUY ZONE (-1.5σ)")
+    osc.add_hline(y=1.5, line=dict(color='#FF0080', dash='dot'), annotation_text="SELL ZONE")
+    osc.add_hline(y=-1.5, line=dict(color='#00F0FF', dash='dot'), annotation_text="BUY ZONE")
     
     osc.update_layout(
         height=300, template="plotly_dark",
