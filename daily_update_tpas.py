@@ -20,16 +20,16 @@ TEST_APPLY_FEES = False     # Set TRUE to apply 0.1% fee per trade (Checks survi
 TEST_GLITCH_HUNT = False    # Set TRUE to print any daily gain > 30% (Checks for bad data)
 
 # --- OPTIMIZED PARAMETERS ---
-MRS_RSI_LEN = 85
+MRS_RSI_LEN = 83
 MRS_RSI_EMA = 2
 MDS_DEMA_LEN = 10
-MDS_MEDIAN_LEN = 77
-MDS_ATR_LEN = 8
-MDS_ATR_MULT = 0.4
+MDS_MEDIAN_LEN = 90
+MDS_ATR_LEN = 16
+MDS_ATR_MULT = 1.2
 MDS_STD_LEN = 35
 # SWITCH
 SWITCH_EMA_SHORT = 3
-SWITCH_EMA_LONG = 20
+SWITCH_EMA_LONG = 15
 
 ASSETS = {
     "BTC": "BTC-USD", 
