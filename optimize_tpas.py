@@ -156,7 +156,7 @@ def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, std_len, sw_s
         rets = view.pct_change().dropna()
         if rets.std() == 0: return 0.0
         return (rets.mean() / rets.std()) * np.sqrt(365)
-
+        
     except: return -99.0
 
 # ==========================================
@@ -181,6 +181,6 @@ optimizer = BayesianOptimization(
 )
 
 print("--- Optimizing TPAS (Bias-Free & Dynamic) ---")
-optimizer.maximize(init_points=25, n_iter=100)
+optimizer.maximize(init_points=100, n_iter=400)
 print("\nBest Parameters:")
 print(optimizer.max['params'])
