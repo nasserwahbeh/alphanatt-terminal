@@ -342,14 +342,14 @@ def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, std_len, sw_s
 # 3. RUN
 # ==========================================
 pbounds = {
-    'rsi_len': (50, 90),
-    'rsi_ema': (2, 5),
-    'dema_len': (3, 10),
-    'median_len': (50, 90),
-    'atr_mult': (0.3, 1.0),
-    'std_len': (20, 40),
-    'sw_s': (3, 8),
-    'sw_l': (15, 30)
+    'rsi_len': (1, 100),
+    'rsi_ema': (1, 20),
+    'dema_len': (1, 50),
+    'median_len': (1, 100),
+    'atr_mult': (0.1, 2.0),
+    'std_len': (1, 100),
+    'sw_s': (1, 10),
+    'sw_l': (11, 50)
 }
 
 optimizer = BayesianOptimization(
