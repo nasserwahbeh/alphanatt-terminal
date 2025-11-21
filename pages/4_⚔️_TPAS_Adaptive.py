@@ -117,6 +117,11 @@ if not df.empty:
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
     
     raw_state = df['State'].iloc[-1]
+    # CHART
+    fig = go.Figure()
+    dates = df.index
+    vals = df['System_Equity']
+
     # YOUR ORIGINAL LOOP GLOW AESTHETIC
     for i in range(1, 15):
         width = 2 + (i * 0.5)
