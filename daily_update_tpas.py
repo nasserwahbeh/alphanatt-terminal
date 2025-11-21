@@ -11,6 +11,8 @@ warnings.filterwarnings("ignore")
 # 1. CONFIGURATION (PASTE OPTIMIZED PARAMS HERE)
 # ==========================================
 CSV_FILENAME = "tpas_results.csv"
+# Note: Even though we download from 2019, the dropna() 
+# below will align the start date exactly with the optimizer's effective start
 START_DATE = "2019-06-01" 
 
 # --- PARAMS FROM OPTIMIZER ---
@@ -32,7 +34,7 @@ ASSETS = {
 }
 
 # ==========================================
-# 2. ROBUST DATA ENGINE
+# 2. ROBUST DATA ENGINE (MATCHING OPTIMIZER)
 # ==========================================
 print("--- 1. Downloading ---")
 data = {}
@@ -43,11 +45,20 @@ for name, ticker in ASSETS.items():
         data[name] = df['Close']
     except: pass
 
+# --- CRITICAL FIX START ---
 aligned = pd.DataFrame(data).ffill()
 market_index = aligned.mean(axis=1, skipna=True)
 
+# This line forces the daily script to use the EXACT same dataset logic as the optimizer
+# It removes rows where any asset is missing (e.g. early history before SOL existed)
+aligned = aligned.dropna() 
+
+# Re-align market index to the dropped data
+market_index = market_index.loc[aligned.index]
+# --- CRITICAL FIX END ---
+
 # ==========================================
-# 3. SYSTEM LOGIC (EXACT COPY OF OPTIMIZER)
+# 3. SYSTEM LOGIC
 # ==========================================
 
 def run_mrs():
@@ -60,33 +71,31 @@ def run_mrs():
     
     equity = [1.0]
     winners = ["CASH"]
-    start_idx = 200
     
+    # Match optimizer loop range exactly
     for i in range(1, len(aligned)):
-        if i < start_idx:
-            equity.append(1.0)
-            winners.append("WARMUP")
-            continue
-            
+        
+        # Fallback for logic continuity
         if not is_bullish.iloc[i]:
             target = "CASH"
         else:
             cands = {}
+            # Since we did dropna(), we don't strictly need isna checks, but keeping for safety
             if not pd.isna(rsi_btc.iloc[i]): cands['BTC'] = rsi_btc.iloc[i]
             if not pd.isna(rsi_eth.iloc[i]): cands['ETH'] = rsi_eth.iloc[i]
             if not pd.isna(rsi_sol.iloc[i]): cands['SOL'] = rsi_sol.iloc[i]
-            target = min(cands, key=cands.get) if cands else "BTC"
+            
+            target = min(cands, key=cands.get) if cands else "CASH"
 
         winners.append(target)
         
         prev = winners[i-1]
         ret = 0.0
-        if prev != "CASH" and prev != "WARMUP":
+        if prev != "CASH":
             try:
                 curr = aligned[prev].iloc[i]
                 prev_p = aligned[prev].iloc[i-1]
-                if not pd.isna(curr) and not pd.isna(prev_p):
-                    ret = (curr - prev_p) / prev_p
+                ret = (curr - prev_p) / prev_p
             except: pass
         equity.append(equity[-1] * (1 + ret))
             
@@ -100,13 +109,8 @@ def run_mds():
     
     equity = [1.0]
     winners = ["CASH"]
-    start_idx = MDS_MEDIAN_LEN + 50
     
     for i in range(1, len(aligned)):
-        if i < start_idx:
-            equity.append(1.0)
-            winners.append("WARMUP")
-            continue
             
         curr = market_index.iloc[i]
         thresh = upper.iloc[i]
@@ -116,20 +120,24 @@ def run_mds():
         else:
             cands = {}
             for a in ['BTC', 'ETH', 'SOL']:
-                if not pd.isna(aligned[a].iloc[i]) and not pd.isna(aligned[a].iloc[i-10]):
-                    cands[a] = (aligned[a].iloc[i] - aligned[a].iloc[i-10]) / aligned[a].iloc[i-10]
-            target = max(cands, key=cands.get) if cands else "BTC"
+                # Optimizer Logic for MDS:
+                # cands[a] = (aligned[a].iloc[i] - aligned[a].iloc[i-10]) / aligned[a].iloc[i-10]
+                try:
+                    roc = (aligned[a].iloc[i] - aligned[a].iloc[i-10]) / aligned[a].iloc[i-10]
+                    cands[a] = roc
+                except: pass
+            
+            target = max(cands, key=cands.get) if cands else "CASH"
             
         winners.append(target)
         
         prev = winners[i-1]
         ret = 0.0
-        if prev != "CASH" and prev != "WARMUP":
+        if prev != "CASH":
             try:
                 curr = aligned[prev].iloc[i]
                 prev_p = aligned[prev].iloc[i-1]
-                if not pd.isna(curr) and not pd.isna(prev_p):
-                    ret = (curr - prev_p) / prev_p
+                ret = (curr - prev_p) / prev_p
             except: pass
         equity.append(equity[-1] * (1 + ret))
             
@@ -164,24 +172,22 @@ for i in range(1, len(aligned)):
     sys_tag = "MDS" if use_mds else "MRS"
     
     ret = 0.0
-    if target != "CASH" and target != "WARMUP":
+    if target != "CASH":
         try:
             curr = aligned[target].iloc[i]
             prev_p = aligned[target].iloc[i-1]
-            if not pd.isna(curr) and not pd.isna(prev_p):
-                ret = (curr - prev_p) / prev_p
+            ret = (curr - prev_p) / prev_p
         except: pass
         
     eq.append(eq[-1] * (1 + ret))
     st_log.append(f"{target} ({sys_tag})")
     
-    # BTC
+    # BTC Benchmark
     b_ret = 0.0
     try:
         curr = aligned['BTC'].iloc[i]
         prev_p = aligned['BTC'].iloc[i-1]
-        if not pd.isna(curr) and not pd.isna(prev_p):
-             b_ret = (curr - prev_p) / prev_p
+        b_ret = (curr - prev_p) / prev_p
     except: pass
     btc_eq.append(btc_eq[-1] * (1 + b_ret))
 
