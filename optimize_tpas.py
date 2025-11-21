@@ -571,6 +571,6 @@ optimizer = BayesianOptimization(
 )
 
 print("--- Optimizing TPAS for MAXIMUM PROFIT ---")
-optimizer.maximize(init_points=50, n_iter=200)
+optimizer.maximize(init_points=100, n_iter=400)
 print("\nBest Parameters (Highest Return):")
 print(optimizer.max['params'])
