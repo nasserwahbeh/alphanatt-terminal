@@ -5,19 +5,24 @@ import plotly.graph_objects as go
 import sys
 import os
 
+# --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-# Assuming you have this file, otherwise comment it out
-try:
-    from utils import inject_custom_css
-except ImportError:
-    def inject_custom_css(): pass
+from utils import inject_custom_css
 
-st.set_page_config(page_title="TPAS | AlphaNatt", page_icon="⚔️", layout="wide", initial_sidebar_state="expanded")
+# --- PAGE CONFIG ---
+st.set_page_config(
+    page_title="TPAS | AlphaNatt",
+    page_icon="⚔️",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
 inject_custom_css()
 
+# --- CSS FOR ALIGNMENT ---
 st.markdown("""
 <style>
-    /* FORCE CARDS TO BE IDENTICAL TO EMRS */
+    /* FORCE CARDS TO BE IDENTICAL */
     .metric-card {
         background: transparent;
         padding: 15px 0;
@@ -49,31 +54,26 @@ st.markdown("""
         font-family: 'Inter', sans-serif; font-size: 12px; color: #444; 
         margin: 0;
     }
-
-    /* TPAS SPECIFIC SIGNAL COLORS */
-    .sig-mds { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.4); }
-    .sig-mrs { color: #BD00FF; text-shadow: 0 0 20px rgba(189, 0, 255, 0.4); }
-    .sig-cash { color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.4); }
+    
+    /* SIGNAL COLORS */
+    .sig-mds { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.3); }
+    .sig-mrs { color: #BD00FF; text-shadow: 0 0 20px rgba(189, 0, 255, 0.3); }
+    .sig-cash { color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.3); }
 </style>
 """, unsafe_allow_html=True)
 
+# --- DATA ---
 CSV_FILE = "tpas_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
-# ==========================================
-# NEW LOGIC: Cache Busting & Robust Math
-# ==========================================
-@st.cache_data(ttl=0)
-def load_data(file_path, last_mod_time):
+@st.cache_data(ttl=3600)
+def load_data():
     try:
-        if not os.path.exists(file_path): return pd.DataFrame()
-        
-        df = pd.read_csv(file_path, index_col="Date", parse_dates=True)
-        df = df.sort_index() # Safety sort
+        # Load from parent directory
+        df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', CSV_FILE), index_col="Date", parse_dates=True)
         df = df[df.index >= TRADING_START_DATE]
-        
         if not df.empty:
-            # Robust Rebase (Prevents crazy numbers/division by zero)
+            # Robust Rebase
             start_sys = df['System_Equity'].iloc[0]
             start_btc = df['BTC_Equity'].iloc[0]
             
@@ -82,7 +82,6 @@ def load_data(file_path, last_mod_time):
             
             if start_btc > 0.000001:
                 df['BTC_Equity'] = df['BTC_Equity'] / start_btc
-                
         return df
     except: return pd.DataFrame()
 
@@ -99,40 +98,103 @@ def calc_metrics(s):
     omega = pos/neg_sum if neg_sum!=0 else 0
     return net, sharpe, sortino, omega, mdd
 
-# ==========================================
-# EXECUTION (Logic Injection)
-# ==========================================
-csv_path = os.path.join(os.path.dirname(__file__), '..', CSV_FILE)
-if not os.path.exists(csv_path): csv_path = CSV_FILE 
+# --- APP ---
+df = load_data()
 
-# Trigger reload if file changed
-mod_time = os.path.getmtime(csv_path) if os.path.exists(csv_path) else 0
-df = load_data(csv_path, mod_time)
-
-# ==========================================
-# YOUR ORIGINAL AESTHETIC (Untouched)
-# ==========================================
 if not df.empty:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
     
+    # TPAS SPECIFIC SIGNAL LOGIC
     raw_state = df['State'].iloc[-1]
+    if "MDS" in raw_state: sys_desc, sig_class = "MOMENTUM", "sig-mds"
+    elif "MRS" in raw_state: sys_desc, sig_class = "TACTICAL", "sig-mrs"
+    else: sys_desc, sig_class = "NEUTRAL", "sig-cash"
+    
+    last_update = df.index[-1].strftime('%Y-%m-%d')
+
+    # HEADER
+    st.markdown(f"""
+    <div class="header-container">
+        <div>
+            <div class="sub-title">ADAPTIVE QUANTITATIVE ENGINE</div>
+            <div class="main-title grad-palette-text">TWO-PHASE ADAPTIVE SYSTEM</div>
+        </div>
+        <div style="text-align:right;">
+            <div class="live-pill"><div class="live-dot"></div> LIVE EXECUTION</div>
+            <div style="font-family:'Space Grotesk'; font-size:10px; color:#444; margin-top:5px;">UPDATED: {last_update}</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # METRICS (NOW PERFECTLY ALIGNED)
+    st.markdown(f"""
+    <div class="metric-container">
+        <div class="metric-card">
+            <div class="metric-label">Net Profit</div>
+            <div class="metric-value grad-cyan-text">{sys_ret:,.0f}%</div>
+            <div class="metric-sub">vs BTC {btc_ret:,.0f}%</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Sharpe</div>
+            <div class="metric-value text-silver">{sys_shrp:.2f}</div>
+            <div class="metric-sub">Risk Adjusted</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Sortino</div>
+            <div class="metric-value text-silver">{sys_sort:.2f}</div>
+            <div class="metric-sub">Downside Prot.</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Omega</div>
+            <div class="metric-value text-silver">{sys_omega:.2f}</div>
+            <div class="metric-sub">Win/Loss Mag</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Max Drawdown</div>
+            <div class="metric-value grad-pink-text">{sys_dd:.1f}%</div>
+            <div class="metric-sub">Peak to Valley</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Signal</div>
+            <div class="metric-value {sig_class}" style="font-size: 32px;">{raw_state}</div>
+            <div class="metric-sub">{sys_desc}</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
     # CHART
     fig = go.Figure()
     dates = df.index
     vals = df['System_Equity']
 
-    # YOUR ORIGINAL LOOP GLOW AESTHETIC
+    # GLOW LAYERS
     for i in range(1, 15):
         width = 2 + (i * 0.5)
         opacity = 0.08 - (i * 0.005)
         if opacity <= 0: break
-        fig.add_trace(go.Scatter(x=dates, y=vals, mode='lines', line=dict(color='#BD00FF', width=width), opacity=opacity, hoverinfo='skip'))
+        fig.add_trace(go.Scatter(
+            x=dates, y=vals, mode='lines',
+            line=dict(color='#BD00FF', width=width), 
+            opacity=opacity, hoverinfo='skip'
+        ))
 
-    fig.add_trace(go.Scatter(x=dates, y=vals, mode='lines', name='TPAS', line=dict(color='#00F0FF', width=2.5), text=df['State'], hovertemplate='<b>TPAS: %{y:.2f}x</b><br>State: %{text}<extra></extra>'))
-    fig.add_trace(go.Scatter(x=dates, y=df['BTC_Equity'], mode='lines', name='BTC', line=dict(color='#333', width=1.5, dash='dot'), hovertemplate='BTC: %{y:.2f}x<extra></extra>'))
+    # CORE SYSTEM LINE
+    fig.add_trace(go.Scatter(
+        x=dates, y=vals, mode='lines', name='TPAS',
+        line=dict(color='#00F0FF', width=2.5),
+        text=df['State'],
+        hovertemplate='<b>TPAS: %{y:.2f}x</b><br><span style="color:#888">Signal:</span> <span style="color:#fff; font-family: monospace">%{text}</span><extra></extra>'
+    ))
 
-    # STANDARDIZED LAYOUT (MATCHING EMRS)
+    # BTC LINE
+    fig.add_trace(go.Scatter(
+        x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
+        line=dict(color='#333', width=1.5, dash='dot'),
+        hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span><extra></extra>'
+    ))
+
+    # LAYOUT
     fig.update_layout(
         height=700, template="plotly_dark",
         paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
@@ -143,8 +205,13 @@ if not df.empty:
         yaxis=dict(title=dict(text="LOG EQUITY", font=dict(family='Space Grotesk', size=10, color='#333')), type='log', showgrid=True, gridcolor='#111', gridwidth=1, zeroline=False, color='#555', tickfont=dict(family='Space Grotesk', size=12), tickvals=[1, 2, 5, 10, 20, 50, 100, 200, 500], ticktext=["1x", "2x", "5x", "10x", "20x", "50x", "100x", "200x", "500x"])
     )
     
-    fig.add_annotation(x=dates[-1], y=np.log10(vals.iloc[-1]), text=" TPAS", xshift=10, font=dict(color="#00F0FF", family="Space Grotesk"), showarrow=False, xanchor="left")
-    fig.add_annotation(x=dates[-1], y=np.log10(df['BTC_Equity'].iloc[-1]), text=" BTC", xshift=10, font=dict(color="#444", family="Space Grotesk"), showarrow=False, xanchor="left")
+    # LABELS
+    last_x = dates[-1]
+    last_sys = vals.iloc[-1]
+    last_btc = df['BTC_Equity'].iloc[-1]
+    
+    fig.add_annotation(x=last_x, y=np.log10(last_sys), xref="x", yref="y", text=" TPAS", showarrow=False, xanchor="left", xshift=10, font=dict(family="Space Grotesk", size=14, color="#00F0FF"))
+    fig.add_annotation(x=last_x, y=np.log10(last_btc), xref="x", yref="y", text=" BTC", showarrow=False, xanchor="left", xshift=10, font=dict(family="Space Grotesk", size=12, color="#444"))
     
     fig.update_layout(hoverlabel=dict(bgcolor="#000", bordercolor="#222", font_family="Space Grotesk"))
     st.plotly_chart(fig, use_container_width=True)
