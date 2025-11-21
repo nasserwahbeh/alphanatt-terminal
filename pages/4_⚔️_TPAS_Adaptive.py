@@ -89,25 +89,13 @@ if not df.empty:
         
     last_update = df.index[-1].strftime('%Y-%m-%d')
 
-    # HEADER
-    st.markdown(f"""
-    <div class="header-container">
-        <div>
-            <div class="sub-title">QUANTITATIVE STRATEGY</div>
-            <div class="main-title grad-palette-text">EXTENDED MAJORS ROTATION</div>
-        </div>
-        <div style="text-align:right;">
-            <div class="live-pill"><div class="live-dot"></div> LIVE EXECUTION</div>
-            <div style="font-family:'Space Grotesk'; font-size:10px; color:#444; margin-top:5px;">UPDATED: {last_update}</div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+
 
     st.markdown(f"""
     <div class="header-container">
         <div><div class="sub-title">ADAPTIVE QUANTITATIVE ENGINE</div><div class="main-title grad-palette-text">TWO-PHASE ADAPTIVE SYSTEM</div></div>
         <div style="text-align:right;"> <div class="live-pill"><div class="live-dot"></div> LIVE EXECUTION</div> <div style="font-family: 'Space Grotesk'; font-size:10px; color:#444; margin-top:5px;">UPDATED: {last_update}</div>
-    </div>
+    </div></div>
     <div class="metric-container">
         <div class="metric-card"><div class="metric-label">Net Profit</div><div class="metric-value grad-cyan-text">{sys_ret:,.0f}%</div><div class="metric-sub">vs BTC {btc_ret:,.0f}%</div></div>
         <div class="metric-card"><div class="metric-label">Sharpe</div><div class="metric-value text-silver">{sys_shrp:.2f}</div><div class="metric-sub">Risk Adj.</div></div>
