@@ -2,6 +2,11 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
+import sys
+import os
+
+# --- PATH SETUP ---
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
 
 # --- PAGE CONFIG ---
@@ -9,7 +14,7 @@ st.set_page_config(
     page_title="EMRS | AlphaNatt",
     page_icon="⚡",
     layout="wide",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="expanded"
 )
 
 inject_custom_css()
@@ -21,7 +26,8 @@ TRADING_START_DATE = "2020-01-01"
 @st.cache_data(ttl=3600)
 def load_data():
     try:
-        df = pd.read_csv(CSV_FILE, index_col="Date", parse_dates=True)
+        # Load from parent directory
+        df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', CSV_FILE), index_col="Date", parse_dates=True)
         df = df[df.index >= TRADING_START_DATE]
         if not df.empty:
             df['System_Equity'] = df['System_Equity'] / df['System_Equity'].iloc[0]
@@ -49,11 +55,13 @@ if not df.empty:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
     curr_state = df['State'].iloc[-1]
+    
+    # Get last updated date for header
+    last_update = df.index[-1].strftime('%Y-%m-%d')
+    
     sig_class = "sig-cash" if curr_state in ["CASH", "WAIT"] else "sig-active"
 
-    # Get date from loaded df
-    last_update = df.index[-1].strftime('%Y-%m-%d')
-
+    # HEADER
     st.markdown(f"""
     <div class="header-container">
         <div>
@@ -67,7 +75,7 @@ if not df.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # METRICS
+    # METRICS (Updated the last card)
     st.markdown(f"""
     <div class="metric-container">
         <div class="metric-card"><div class="metric-label">Net Profit</div><div class="metric-value grad-cyan-text">{sys_ret:,.0f}%</div><div class="metric-sub">vs BTC {btc_ret:,.0f}%</div></div>
@@ -75,7 +83,11 @@ if not df.empty:
         <div class="metric-card"><div class="metric-label">Sortino</div><div class="metric-value text-silver">{sys_sort:.2f}</div><div class="metric-sub">Downside Prot.</div></div>
         <div class="metric-card"><div class="metric-label">Omega</div><div class="metric-value text-silver">{sys_omega:.2f}</div><div class="metric-sub">Win/Loss Mag</div></div>
         <div class="metric-card"><div class="metric-label">Max Drawdown</div><div class="metric-value grad-pink-text">{sys_dd:.1f}%</div><div class="metric-sub">Peak to Valley</div></div>
-        <div class="metric-card"><div class="metric-label">Signal</div><div class="metric-value {sig_class}" style="font-size: 36px;">{curr_state}</div></div>
+        <div class="metric-card">
+            <div class="metric-label">Signal</div>
+            <div class="metric-value {sig_class}" style="font-size: 36px;">{curr_state}</div>
+            <div class="metric-sub">Current Allocation</div>
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -95,15 +107,12 @@ if not df.empty:
             opacity=opacity, hoverinfo='skip'
         ))
 
-    # CORE SYSTEM LINE (WITH HOVER DATA)
-    # Added 'text' and 'hovertemplate' to show Signal
+    # CORE SYSTEM LINE
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='System',
         line=dict(color='#00F0FF', width=2.5),
-        text=df['State'], # PASS STATE DATA TO TRACE
-        hovertemplate='<b>System: %{y:.2f}x</b><br>' +
-                      '<span style="color:#888">Signal:</span> <span style="color:#fff; font-family: monospace">%{text}</span>' +
-                      '<extra></extra>' # Hides the secondary trace name box
+        text=df['State'],
+        hovertemplate='<b>System: %{y:.2f}x</b><br><span style="color:#888">Signal:</span> <span style="color:#fff; font-family: monospace">%{text}</span><extra></extra>'
     ))
 
     # BTC LINE
@@ -112,8 +121,6 @@ if not df.empty:
         line=dict(color='#333', width=1.5, dash='dot'),
         hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span><extra></extra>'
     ))
-
-    # REMOVED THE MARKER TRACE/ANNOTATION HERE (Clean ending)
 
     # LAYOUT
     fig.update_layout(
@@ -126,23 +133,13 @@ if not df.empty:
         yaxis=dict(title=dict(text="LOG EQUITY", font=dict(family='Space Grotesk', size=10, color='#333')), type='log', showgrid=True, gridcolor='#111', gridwidth=1, zeroline=False, color='#555', tickfont=dict(family='Space Grotesk', size=12), tickvals=[1, 2, 5, 10, 20, 50, 100, 200, 500], ticktext=["1x", "2x", "5x", "10x", "20x", "50x", "100x", "200x", "500x"])
     )
     
-    # LABELS (UPDATED XSHIFT = 10)
+    # LABELS
     last_x = dates[-1]
     last_sys = vals.iloc[-1]
     last_btc = df['BTC_Equity'].iloc[-1]
     
-    fig.add_annotation(
-        x=last_x, y=np.log10(last_sys), xref="x", yref="y",
-        text=" SYSTEM", showarrow=False, xanchor="left",
-        xshift=10, # CLOSER
-        font=dict(family="Space Grotesk", size=14, color="#00F0FF")
-    )
-    fig.add_annotation(
-        x=last_x, y=np.log10(last_btc), xref="x", yref="y",
-        text=" BTC", showarrow=False, xanchor="left",
-        xshift=10, # CLOSER
-        font=dict(family="Space Grotesk", size=12, color="#444")
-    )
+    fig.add_annotation(x=last_x, y=np.log10(last_sys), xref="x", yref="y", text=" SYSTEM", showarrow=False, xanchor="left", xshift=10, font=dict(family="Space Grotesk", size=14, color="#00F0FF"))
+    fig.add_annotation(x=last_x, y=np.log10(last_btc), xref="x", yref="y", text=" BTC", showarrow=False, xanchor="left", xshift=10, font=dict(family="Space Grotesk", size=12, color="#444"))
     
     fig.update_layout(hoverlabel=dict(bgcolor="#000", bordercolor="#222", font_family="Space Grotesk"))
     st.plotly_chart(fig, use_container_width=True)
