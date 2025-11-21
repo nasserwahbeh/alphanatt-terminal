@@ -45,7 +45,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- DATA ENGINE ---
+# --- DATA ENGINE (FIXED) ---
 @st.cache_data(ttl=3600)
 def get_m2_data():
     sheet_url = "https://docs.google.com/spreadsheets/d/1QkEUXSVxPqBgEhNxtoKY7sra5yc1515WqydeFSg7ibQ/export?format=csv"
@@ -54,8 +54,15 @@ def get_m2_data():
         df.columns = df.columns.str.strip().str.lower()
         df["time"] = pd.to_datetime(df["time"], unit="s")
         df = df.sort_values("time").set_index("time").dropna()
+        
         df_daily = df.rename(columns={"lag 0": "m2"})
-        df_daily = df_daily[["close", "m2"]].dropna()
+        df_daily = df_daily[["close", "m2"]]
+        
+        # FIX: Forward fill M2 data so we don't lose the latest BTC candle
+        # if M2 hasn't updated for the day yet.
+        df_daily["m2"] = df_daily["m2"].ffill()
+        
+        df_daily = df_daily.dropna()
         return df_daily
     except: return pd.DataFrame()
 
