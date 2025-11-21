@@ -13,15 +13,6 @@ warnings.filterwarnings("ignore")
 CSV_FILENAME = "tpas_results.csv"
 START_DATE = "2020-01-01"
 
-# --- INPUTS FROM PINE SCRIPT ---
-DEFENSIVE_MODE = False # Toggle this to True for defensive inputs
-
-# Logic Settings
-EMA_SHORT = 8 if DEFENSIVE_MODE else 5
-EMA_LONG = 50 if DEFENSIVE_MODE else 25
-RSI_LEN = 75
-RSI_EMA = 2
-
 ASSETS = {
     "BTC": "BTC-USD", 
     "ETH": "ETH-USD", 
@@ -40,37 +31,34 @@ for name, ticker in ASSETS.items():
         data[name] = df
     except: pass
 
-# Align Data
 aligned = pd.DataFrame({k: v['Close'] for k, v in data.items()}).ffill().dropna()
 highs = pd.DataFrame({k: v['High'] for k, v in data.items()}).ffill().dropna()
 lows = pd.DataFrame({k: v['Low'] for k, v in data.items()}).ffill().dropna()
 
-# Market Proxy (Total Cap Estimate)
 market_index = aligned.mean(axis=1)
 market_high = highs.mean(axis=1)
 market_low = lows.mean(axis=1)
 
 # ==========================================
-# MRS ENGINE (Mean Reversion System)
+# SYSTEM LOGIC (MRS & MDS)
 # ==========================================
 def run_mrs():
-    print("   > Running MRS Logic...")
-    # 1. Regime Filter (Supertrend Proxy for ADAPT_2)
+    # 1. Regime
     super_t = ta.supertrend(market_high, market_low, market_index, length=105, multiplier=5)
-    direction = super_t.iloc[:, 1] 
+    direction = super_t.iloc[:, 1]
     
-    # 2. RSI Asset Scoring
+    # 2. Scoring
     eth_btc = aligned['ETH'] / aligned['BTC']
-    rsi_eb = ta.rsi(eth_btc, length=RSI_LEN)
-    ema_eb = ta.ema(rsi_eb, length=RSI_EMA)
+    rsi_eb = ta.rsi(eth_btc, length=75)
+    ema_eb = ta.ema(rsi_eb, length=2)
     
     sol_btc = aligned['SOL'] / aligned['BTC']
-    rsi_sb = ta.rsi(sol_btc, length=RSI_LEN)
-    ema_sb = ta.ema(rsi_sb, length=RSI_EMA)
+    rsi_sb = ta.rsi(sol_btc, length=75)
+    ema_sb = ta.ema(rsi_sb, length=2)
     
     sol_eth = aligned['SOL'] / aligned['ETH']
-    rsi_se = ta.rsi(sol_eth, length=RSI_LEN)
-    ema_se = ta.ema(rsi_se, length=RSI_EMA)
+    rsi_se = ta.rsi(sol_eth, length=75)
+    ema_se = ta.ema(rsi_se, length=2)
     
     score_btc = np.zeros(len(aligned))
     score_eth = np.zeros(len(aligned))
@@ -85,19 +73,15 @@ def run_mrs():
     score_sol += np.where(ema_sb > 50, 1, 0)
     score_sol += np.where(ema_se > 50, 1, 0)
     
-    # 3. Simulation Loop
     equity = [1.0]
     winners = ["CASH"]
     
     for i in range(1, len(aligned)):
         is_bullish = direction.iloc[i] > 0
-        
-        # Determine Winner based on Rank
-        # --- FIXED TYPO HERE ---
-        s_b, s_e, s_sol = score_btc[i], score_eth[i], score_sol[i]
+        s_b, s_e, s_s = score_btc[i], score_eth[i], score_sol[i]
         
         if is_bullish:
-            if s_sol >= s_e and s_sol >= s_b: choice = "SOL"
+            if s_s >= s_e and s_s >= s_b: choice = "SOL"
             elif s_e >= s_b: choice = "ETH"
             else: choice = "BTC"
         else:
@@ -105,43 +89,28 @@ def run_mrs():
             
         winners.append(choice)
         
-        # Equity Calculation
-        prev_choice = winners[i-1]
-        if prev_choice != "CASH":
-            ret = (aligned[prev_choice].iloc[i] - aligned[prev_choice].iloc[i-1]) / aligned[prev_choice].iloc[i-1]
+        # Calc Equity
+        prev = winners[i-1]
+        if prev != "CASH":
+            ret = (aligned[prev].iloc[i] - aligned[prev].iloc[i-1]) / aligned[prev].iloc[i-1]
             equity.append(equity[-1] * (1 + ret))
         else:
             equity.append(equity[-1])
             
     return pd.Series(equity, index=aligned.index), winners
 
-
-
-# ==========================================
-# MDS ENGINE (Median Deviation System)
-# ==========================================
 def run_mds():
-    print("   > Running MDS Logic...")
-    # 1. Indicators
     dema = ta.dema(market_index, length=5)
     median = dema.rolling(65).median()
     atr = ta.atr(market_high, market_low, market_index, length=12) * 0.6
-    
-    upper = median + atr
-    lower = median - atr
-    
+    upper, lower = median + atr, median - atr
     std = median.rolling(23).std()
     sd_upper = median + std
     
-    # 2. Signal Logic (Breakout from Median)
-    # Long = Price > Lower ATR AND Price < Upper StdDev
-    # Short = Price < Upper ATR
     long_cond = (market_index > lower) & (market_index < sd_upper)
     short_cond = (market_index < upper)
-    
     is_long = long_cond & (~short_cond)
     
-    # 3. Asset Selection (Relative Momentum)
     eth_btc = aligned['ETH'] / aligned['BTC']
     sol_btc = aligned['SOL'] / aligned['BTC']
     
@@ -150,8 +119,6 @@ def run_mds():
     
     for i in range(1, len(aligned)):
         if is_long.iloc[i]:
-            # Pick strongest momentum
-            s_btc = 0
             s_eth = 1 if eth_btc.iloc[i] > eth_btc.iloc[i-1] else 0
             s_sol = 2 if sol_btc.iloc[i] > sol_btc.iloc[i-1] else 0
             
@@ -160,13 +127,12 @@ def run_mds():
             else: choice = "BTC"
         else:
             choice = "CASH"
-            
+        
         winners.append(choice)
         
-        # Equity
-        prev_choice = winners[i-1]
-        if prev_choice != "CASH":
-            ret = (aligned[prev_choice].iloc[i] - aligned[prev_choice].iloc[i-1]) / aligned[prev_choice].iloc[i-1]
+        prev = winners[i-1]
+        if prev != "CASH":
+            ret = (aligned[prev].iloc[i] - aligned[prev].iloc[i-1]) / aligned[prev].iloc[i-1]
             equity.append(equity[-1] * (1 + ret))
         else:
             equity.append(equity[-1])
@@ -174,59 +140,91 @@ def run_mds():
     return pd.Series(equity, index=aligned.index), winners
 
 # ==========================================
-# MAIN EXECUTION (The Ratio Switch)
+# DUAL SIMULATION (Aggressive vs Defensive)
 # ==========================================
+print("--- 2. Running Systems ---")
 mrs_eq, mrs_sigs = run_mrs()
 mds_eq, mds_sigs = run_mds()
 
-print("--- 2. Calculating Adaptive Ratio ---")
-# Ratio Logic
+# Calculate Ratio for Switching
 ratio = mds_eq / mrs_eq
-# Use Hull MA as per code (ta.hma)
-ema_s = ta.hma(ratio, length=EMA_SHORT)
-ema_l = ta.hma(ratio, length=EMA_LONG)
 
-# Combined Simulation
-final_equity = [1.0]
-final_state = ["CASH"]
-btc_hodl = [1.0]
-
-for i in range(1, len(aligned)):
-    # Check Switch
-    if pd.isna(ema_s.iloc[i]) or pd.isna(ema_l.iloc[i]):
-        use_mds = False # Default to MRS early on
-    else:
-        use_mds = ema_s.iloc[i] > ema_l.iloc[i]
+def run_final_sim(defensive_mode):
+    ema_s_len = 8 if defensive_mode else 5
+    ema_l_len = 50 if defensive_mode else 25
     
-    # Select Winner
-    if use_mds:
-        target = mds_sigs[i-1] # Use yesterday's signal for today's return
-        sys_tag = "MDS"
-    else:
-        target = mrs_sigs[i-1]
-        sys_tag = "MRS"
+    ema_s = ta.hma(ratio, length=ema_s_len)
+    ema_l = ta.hma(ratio, length=ema_l_len)
+    
+    equity = [1.0]
+    state = ["CASH"]
+    
+    for i in range(1, len(aligned)):
+        # 1. Switch Logic
+        use_mds = False
+        if not pd.isna(ema_s.iloc[i]) and not pd.isna(ema_l.iloc[i]):
+            use_mds = ema_s.iloc[i] > ema_l.iloc[i]
+            
+        # 2. Get Potential Winners
+        mds_choice = mds_sigs[i-1]
+        mrs_choice = mrs_sigs[i-1]
         
-    # Calculate Return
-    if target != "CASH":
-        ret = (aligned[target].iloc[i] - aligned[target].iloc[i-1]) / aligned[target].iloc[i-1]
-        final_equity.append(final_equity[-1] * (1 + ret))
-        final_state.append(f"{target} ({sys_tag})")
-    else:
-        final_equity.append(final_equity[-1])
-        final_state.append(f"CASH ({sys_tag})")
+        target = "CASH"
+        sys_tag = "NEUTRAL"
         
-    # BTC Benchmark
+        # 3. Filter Logic (Defensive vs Aggressive)
+        if defensive_mode:
+            # Defensive: Needs CONFLUENCE. 
+            # Switch says MDS? MDS must be valid AND MRS must be valid (not cash).
+            # This mimics the "inPosition" logic from Pine: (final > 0) AND (mds > 0) AND (mrs > 0)
+            if use_mds:
+                if mds_choice != "CASH" and mrs_choice != "CASH":
+                    target = mds_choice
+                    sys_tag = "MDS (Def)"
+            else:
+                if mds_choice != "CASH" and mrs_choice != "CASH":
+                    target = mrs_choice
+                    sys_tag = "MRS (Def)"
+        else:
+            # Aggressive: Just follow the switch
+            if use_mds:
+                target = mds_choice
+                sys_tag = "MDS"
+            else:
+                target = mrs_choice
+                sys_tag = "MRS"
+        
+        # 4. Return
+        if target != "CASH":
+            ret = (aligned[target].iloc[i] - aligned[target].iloc[i-1]) / aligned[target].iloc[i-1]
+            equity.append(equity[-1] * (1 + ret))
+            state.append(f"{target} ({sys_tag})")
+        else:
+            equity.append(equity[-1])
+            state.append(f"CASH ({sys_tag})")
+            
+    return equity, state
+
+print("--- 3. Simulating Modes ---")
+eq_agg, state_agg = run_final_sim(defensive_mode=False)
+eq_def, state_def = run_final_sim(defensive_mode=True)
+
+# BTC Benchmark
+btc_hodl = [1.0]
+for i in range(1, len(aligned)):
     b_ret = (aligned['BTC'].iloc[i] - aligned['BTC'].iloc[i-1]) / aligned['BTC'].iloc[i-1]
     btc_hodl.append(btc_hodl[-1] * (1 + b_ret))
 
-# Save
-print("--- 3. Saving Results ---")
+# --- SAVE ---
+print("--- 4. Saving Combined Results ---")
 df_out = pd.DataFrame({
     "Date": aligned.index,
-    "System_Equity": final_equity,
-    "BTC_Equity": btc_hodl,
-    "State": final_state
+    "System_Equity_Agg": eq_agg,
+    "State_Agg": state_agg,
+    "System_Equity_Def": eq_def,
+    "State_Def": state_def,
+    "BTC_Equity": btc_hodl
 })
 df_out.set_index("Date", inplace=True)
 df_out.to_csv(CSV_FILENAME)
-print(f"Saved {CSV_FILENAME} successfully.")
+print("Done.")
