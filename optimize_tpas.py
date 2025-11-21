@@ -28,13 +28,14 @@ for name, ticker in ASSETS.items():
         data[name] = df['Close']
     except: pass
 
+# --- CRITICAL CHANGE: NO DROPNA ---
 aligned = pd.DataFrame(data).ffill()
+# Market Index now ignores NaNs (calculates average of available assets)
 market_index = aligned.mean(axis=1, skipna=True)
-aligned = aligned.dropna() # Optimizer needs clean data for speed
-market_index = market_index.loc[aligned.index]
+# We do NOT dropna() here. We keep the dates where SOL is missing.
 
 # ==========================================
-# 2. THE LOGIC CORE (Identical to Daily Update)
+# 2. THE LOGIC CORE (DYNAMIC ASSETS)
 # ==========================================
 def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, std_len, sw_s, sw_l):
     # Cast params
@@ -48,7 +49,7 @@ def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, std_len, sw_s
         btc_sma = ta.sma(aligned['BTC'], length=200)
         is_bullish = aligned['BTC'] > btc_sma
         
-        # RSI Scores
+        # Calculate Indicators (SOL will result in NaNs for early dates, which is fine)
         rsi_btc = ta.ema(ta.rsi(aligned['BTC'], length=rsi_len), length=rsi_ema)
         rsi_eth = ta.ema(ta.rsi(aligned['ETH'], length=rsi_len), length=rsi_ema)
         rsi_sol = ta.ema(ta.rsi(aligned['SOL'], length=rsi_len), length=rsi_ema)
@@ -57,19 +58,34 @@ def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, std_len, sw_s
         mrs_wins = ["CASH"]
         
         for i in range(1, len(aligned)):
-            if not is_bullish.iloc[i]:
+            # Handle Regime (BTC must exist)
+            if pd.isna(is_bullish.iloc[i]) or not is_bullish.iloc[i]:
                 target = "CASH"
             else:
-                # Pick Lowest RSI
-                cands = {'BTC': rsi_btc.iloc[i], 'ETH': rsi_eth.iloc[i], 'SOL': rsi_sol.iloc[i]}
-                target = min(cands, key=cands.get)
+                # Dynamic Candidate Selection
+                cands = {}
+                if not pd.isna(rsi_btc.iloc[i]): cands['BTC'] = rsi_btc.iloc[i]
+                if not pd.isna(rsi_eth.iloc[i]): cands['ETH'] = rsi_eth.iloc[i]
+                if not pd.isna(rsi_sol.iloc[i]): cands['SOL'] = rsi_sol.iloc[i]
+                
+                # Pick Lowest RSI if candidates exist
+                if cands:
+                    target = min(cands, key=cands.get)
+                else:
+                    target = "CASH"
+            
             mrs_wins.append(target)
             
             # Equity
             prev = mrs_wins[i-1]
             ret = 0.0
             if prev != "CASH":
-                ret = (aligned[prev].iloc[i] - aligned[prev].iloc[i-1]) / aligned[prev].iloc[i-1]
+                # Only calculate return if price exists for both today and yesterday
+                curr_p = aligned[prev].iloc[i]
+                prev_p = aligned[prev].iloc[i-1]
+                if not pd.isna(curr_p) and not pd.isna(prev_p):
+                    ret = (curr_p - prev_p) / prev_p
+            
             mrs_eq.append(mrs_eq[-1] * (1 + ret))
 
         # --- MDS LOGIC ---
@@ -88,17 +104,30 @@ def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, std_len, sw_s
             if pd.isna(curr) or pd.isna(thresh) or curr <= thresh:
                 target = "CASH"
             else:
-                # Pick Highest Momentum (10d ROC)
+                # Dynamic Momentum Candidates
                 cands = {}
                 for a in ['BTC','ETH','SOL']:
-                    cands[a] = (aligned[a].iloc[i] - aligned[a].iloc[i-10]) / aligned[a].iloc[i-10]
-                target = max(cands, key=cands.get)
+                    # Check if price exists today AND 10 days ago
+                    p_now = aligned[a].iloc[i]
+                    p_old = aligned[a].iloc[i-10]
+                    if not pd.isna(p_now) and not pd.isna(p_old):
+                        cands[a] = (p_now - p_old) / p_old
+                
+                if cands:
+                    target = max(cands, key=cands.get)
+                else:
+                    target = "CASH"
+            
             mds_wins.append(target)
             
             prev = mds_wins[i-1]
             ret = 0.0
             if prev != "CASH":
-                ret = (aligned[prev].iloc[i] - aligned[prev].iloc[i-1]) / aligned[prev].iloc[i-1]
+                curr_p = aligned[prev].iloc[i]
+                prev_p = aligned[prev].iloc[i-1]
+                if not pd.isna(curr_p) and not pd.isna(prev_p):
+                    ret = (curr_p - prev_p) / prev_p
+            
             mds_eq.append(mds_eq[-1] * (1 + ret))
 
         # --- SWITCH LOGIC ---
@@ -118,14 +147,15 @@ def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, std_len, sw_s
             if not pd.isna(ema_s.iloc[i]) and not pd.isna(ema_l.iloc[i]):
                 use_mds = ema_s.iloc[i] > ema_l.iloc[i]
             
-            # Execution Lag: We use yesterday's signal for today's trade
-            # This matches the daily_update logic
             prev_idx = i-1
             target = mds_wins[prev_idx] if use_mds else mrs_wins[prev_idx]
             
             ret = 0.0
             if target != "CASH":
-                ret = (aligned[target].iloc[i] - aligned[target].iloc[i-1]) / aligned[target].iloc[i-1]
+                curr_p = aligned[target].iloc[i]
+                prev_p = aligned[target].iloc[i-1]
+                if not pd.isna(curr_p) and not pd.isna(prev_p):
+                    ret = (curr_p - prev_p) / prev_p
             
             final_eq.append(final_eq[-1] * (1 + ret))
 
@@ -137,7 +167,9 @@ def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, std_len, sw_s
         if rets.std() == 0: return 0.0
         return (rets.mean() / rets.std()) * np.sqrt(365)
 
-    except: return -99.0
+    except Exception as e:
+        # print(e) # Uncomment for debugging
+        return -99.0
 
 # ==========================================
 # 3. RUN
@@ -160,7 +192,7 @@ optimizer = BayesianOptimization(
     verbose=2
 )
 
-print("--- Optimizing TPAS ---")
+print("--- Optimizing TPAS (Dynamic Asset Support) ---")
 optimizer.maximize(init_points=10, n_iter=30)
 print("\nBest Parameters:")
 print(optimizer.max['params'])
