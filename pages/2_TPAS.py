@@ -402,21 +402,59 @@ fig.add_trace(go.Scatter(
     hoverinfo='skip'
 ))
 
-# System - Risk On Overlay (Blue, masks Cash periods)
+# System - Risk On Data Calculation
+# Identify risk-on periods (Not Cash/Wait)
 is_risk_on = ~states.astype(str).str.contains("CASH|WAIT", case=False, na=False)
 sys_risk_on = sys_vals.copy()
-# Set Cash periods to NaN so they don't draw, revealing the White base line
 sys_risk_on[~is_risk_on] = np.nan
 
+# GLOW EFFECT GENERATION
+# We create multiple layers of filled traces that fade out downwards
+glow_steps = 12
+glow_step_size = 0.0075 # 0.75% drop per layer
+glow_base_color = "34, 211, 238" # Cyan RGB
+
+# 1. Bottom Anchor (The lowest invisible line everything fills up to)
+bottom_data = sys_risk_on * (1 - (glow_steps * glow_step_size))
 fig.add_trace(go.Scatter(
-    x=dates, y=sys_risk_on,
+    x=dates, y=bottom_data,
     mode='lines',
-    name='System',
-    line=dict(color='#22d3ee', width=2),
-    fill='tozeroy', # Fill to axis to create the glow
-    fillcolor='rgba(34, 211, 238, 0.05)', # Very light, transparent fill for the glow
-    hovertemplate='System: %{y:.2f}<extra></extra>'
+    line=dict(width=0),
+    hoverinfo='skip',
+    showlegend=False
 ))
+
+# 2. The Gradient Bands (Building from bottom up)
+for i in range(glow_steps - 1, -1, -1):
+    # If i=0, this is the main line
+    if i == 0:
+        fill_alpha = 0.15 # Brightest fill right under line
+        line_width = 2
+        line_color = '#22d3ee'
+        y_data = sys_risk_on
+        name = 'System'
+        show_legend = True
+    else:
+        # Fading glow layers
+        # Alpha decreases as i increases (further away)
+        fill_alpha = 0.2 * (1 - (i / glow_steps))
+        line_width = 0
+        line_color = 'rgba(0,0,0,0)'
+        y_data = sys_risk_on * (1 - (i * glow_step_size))
+        name = f'Glow {i}'
+        show_legend = False
+
+    fig.add_trace(go.Scatter(
+        x=dates, y=y_data,
+        mode='lines',
+        name=name,
+        line=dict(color=line_color, width=line_width),
+        fill='tonexty', # Fills to the previously added trace (which is lower)
+        fillcolor=f'rgba({glow_base_color}, {fill_alpha:.3f})',
+        hoverinfo='skip' if i > 0 else 'all',
+        hovertemplate='System: %{y:.2f}<extra></extra>' if i == 0 else None,
+        showlegend=show_legend
+    ))
 
 fig.update_layout(
     height=450,
