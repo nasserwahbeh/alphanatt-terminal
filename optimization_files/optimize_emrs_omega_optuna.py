@@ -309,7 +309,7 @@ if __name__ == "__main__":
     print("--- Optimizing EMRS for MAXIMUM OMEGA RATIO (Optuna TPE) ---")
     
     study = optuna.create_study(direction='maximize', sampler=optuna.samplers.TPESampler(seed=42))
-    study.optimize(objective, n_trials=100, show_progress_bar=True) # 100 trials for demo/speed
+    study.optimize(objective, n_trials=1000, show_progress_bar=True) # 100 trials for demo/speed
     
     print("\n" + "="*50)
     print("OPTIMIZATION COMPLETE")
