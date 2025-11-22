@@ -397,10 +397,10 @@ fig.add_trace(go.Scatter(
 fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
-    name='System', # Re-added name for tooltips, but keep legend hidden
+    name='System', # Name is System, but legend hidden
     line=dict(color='#ffffff', width=2),
-    showlegend=False, 
-    hoverinfo='skip' 
+    showlegend=True, # Keep legend visible for the main line
+    hoverinfo='all' 
 ))
 
 # System - Risk On Overlay (Blue Line)
@@ -411,27 +411,25 @@ sys_risk_on[~is_risk_on] = np.nan
 fig.add_trace(go.Scatter(
     x=dates, y=sys_risk_on,
     mode='lines',
-    name='System',
+    name='Risk On', # Different name or same to merge? Keep distinct or hide.
     line=dict(color='#22d3ee', width=2),
-    hovertemplate='System: %{y:.2f}<extra></extra>'
+    showlegend=False,
+    hoverinfo='skip'
 ))
 
-# --- GLOW EFFECT GENERATION (Improved) ---
-# We will generate two sets of glow bands:
-# 1. White Glow (Base): Uses the full `sys_vals` data. 
-# 2. Cyan Glow (Risk On): Uses `sys_risk_on` data. 
-# To prevent the "weird line", we ensure the Cyan glow fills against ITSELF (previous Cyan band),
-# not against the White glow or a zero baseline.
+# --- GLOW EFFECT GENERATION (Fixed: All White Continuous Glow) ---
+# To avoid artifacts, we use the CONTINUOUS `sys_vals` for the glow.
+# This creates a White glow under the whole curve.
+# The Blue Line sits on top during Risk On periods.
 
 glow_steps = 12
-glow_step_size = 0.05 # Increased spread to 5% for better visibility on log scale
+glow_step_size = 0.05 
 
-# --- WHITE GLOW (Underlay, always there) ---
-# Anchor for White Glow (Lowest Band)
+# Anchor for Glow (Lowest Band)
 white_bottom = sys_vals * (1 - (glow_steps * glow_step_size))
 fig.add_trace(go.Scatter(x=dates, y=white_bottom, mode='lines', line=dict(width=0), hoverinfo='skip', showlegend=False))
 
-# Build White Glow Upwards
+# Build White Glow Upwards (Continuous)
 for i in range(glow_steps - 1, -1, -1):
     fill_alpha = 0.05 * (1 - (i / glow_steps)) # Faint white glow
     y_data = sys_vals * (1 - (i * glow_step_size))
@@ -442,27 +440,6 @@ for i in range(glow_steps - 1, -1, -1):
         line=dict(width=0),
         fill='tonexty', 
         fillcolor=f'rgba(255, 255, 255, {fill_alpha:.3f})',
-        hoverinfo='skip',
-        showlegend=False
-    ))
-
-# --- CYAN GLOW (Overlay, Risk On Only) ---
-# To work correctly without "weird lines", we need a separate anchor for Cyan.
-# Cyan Anchor (Lowest Band, Masked)
-cyan_bottom = sys_risk_on * (1 - (glow_steps * glow_step_size))
-fig.add_trace(go.Scatter(x=dates, y=cyan_bottom, mode='lines', line=dict(width=0), hoverinfo='skip', showlegend=False))
-
-# Build Cyan Glow Upwards (Filling to previous Cyan band)
-for i in range(glow_steps - 1, -1, -1):
-    fill_alpha = 0.15 * (1 - (i / glow_steps)) # Stronger cyan glow
-    y_data = sys_risk_on * (1 - (i * glow_step_size))
-    
-    fig.add_trace(go.Scatter(
-        x=dates, y=y_data,
-        mode='lines',
-        line=dict(width=0),
-        fill='tonexty', # Fills to the previous CYAN trace
-        fillcolor=f'rgba(34, 211, 238, {fill_alpha:.3f})',
         hoverinfo='skip',
         showlegend=False
     ))
