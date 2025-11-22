@@ -23,7 +23,8 @@ st.markdown("""
     
     /* === GLOBAL & BACKGROUND === */
     .stApp {
-        background-color: #030712;
+        /* Lighter Dark Background with Gradient */
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
         font-family: 'Inter', sans-serif;
     }
 
@@ -39,15 +40,15 @@ st.markdown("""
         position: absolute;
         border-radius: 50%;
         filter: blur(120px);
-        opacity: 0.4;
+        opacity: 0.3; /* Slightly reduced opacity for lighter bg */
     }
     .blob-1 { top: -20%; left: 10%; width: 600px; height: 600px; background: rgba(37, 99, 235, 0.15); animation: pulse 8s infinite alternate; }
     .blob-2 { bottom: -10%; right: 10%; width: 500px; height: 500px; background: rgba(147, 51, 234, 0.15); animation: pulse 12s infinite alternate; }
     .blob-3 { top: 40%; left: 40%; width: 300px; height: 300px; background: rgba(6, 182, 212, 0.05); }
 
     @keyframes pulse {
-        0% { opacity: 0.3; transform: scale(1); }
-        100% { opacity: 0.5; transform: scale(1.1); }
+        0% { opacity: 0.2; transform: scale(1); }
+        100% { opacity: 0.4; transform: scale(1.1); }
     }
 
     /* Hide specific Streamlit elements */
@@ -84,14 +85,14 @@ st.markdown("""
 
     .lorem-text {
         text-align: left;
-        color: #e2e8f0;
+        color: #94a3b8;
         font-size: 1rem;
         font-weight: 500;
         letter-spacing: 0.05em;
         margin-top: 0.5rem;
         width: 100%;
         opacity: 0.9;
-        text-shadow: 0 0 10px rgba(226, 232, 240, 0.3);
+        text-shadow: 0 0 10px rgba(148, 163, 184, 0.2);
     }
 
     /* Top Right Info Block */
@@ -393,17 +394,17 @@ fig.add_trace(go.Scatter(
     hovertemplate='BTC: %{y:.2f}<extra></extra>'
 ))
 
-# System - Base (White Line, always visible for Cash periods)
+# System - Base (White Line, always visible)
 fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
-    name='System', # Name is System, but legend hidden
+    name='System', 
     line=dict(color='#ffffff', width=2),
-    showlegend=True, # Keep legend visible for the main line
+    showlegend=False, 
     hoverinfo='all' 
 ))
 
-# System - Risk On Overlay (Blue Line)
+# System - Risk On Overlay (Blue Line on top)
 is_risk_on = ~states.astype(str).str.contains("CASH|WAIT", case=False, na=False)
 sys_risk_on = sys_vals.copy()
 sys_risk_on[~is_risk_on] = np.nan
@@ -411,35 +412,39 @@ sys_risk_on[~is_risk_on] = np.nan
 fig.add_trace(go.Scatter(
     x=dates, y=sys_risk_on,
     mode='lines',
-    name='Risk On', # Different name or same to merge? Keep distinct or hide.
+    name='Risk On', 
     line=dict(color='#22d3ee', width=2),
     showlegend=False,
     hoverinfo='skip'
 ))
 
-# --- GLOW EFFECT GENERATION (Fixed: All White Continuous Glow) ---
-# To avoid artifacts, we use the CONTINUOUS `sys_vals` for the glow.
-# This creates a White glow under the whole curve.
-# The Blue Line sits on top during Risk On periods.
-
+# --- GLOW EFFECT GENERATION (Multi-Layer Offset Lines) ---
+# Replicating PineScript logic: equity * (1 - offset) plotted multiple times
 glow_steps = 12
-glow_step_size = 0.05 
+glow_step_size = 0.0075 # 0.75% offset per layer
 
-# Anchor for Glow (Lowest Band)
-white_bottom = sys_vals * (1 - (glow_steps * glow_step_size))
-fig.add_trace(go.Scatter(x=dates, y=white_bottom, mode='lines', line=dict(width=0), hoverinfo='skip', showlegend=False))
-
-# Build White Glow Upwards (Continuous)
-for i in range(glow_steps - 1, -1, -1):
-    fill_alpha = 0.05 * (1 - (i / glow_steps)) # Faint white glow
-    y_data = sys_vals * (1 - (i * glow_step_size))
+# 1. White Glow (Continuous Base)
+for i in range(glow_steps):
+    alpha = 0.15 * (1 - (i / glow_steps)) # Fade out
+    offset_vals = sys_vals * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
-        x=dates, y=y_data,
+        x=dates, y=offset_vals,
         mode='lines',
-        line=dict(width=0),
-        fill='tonexty', 
-        fillcolor=f'rgba(255, 255, 255, {fill_alpha:.3f})',
+        line=dict(width=2, color=f'rgba(255, 255, 255, {alpha:.3f})'),
+        hoverinfo='skip',
+        showlegend=False
+    ))
+
+# 2. Cyan Glow (Risk On Only - Masked)
+for i in range(glow_steps):
+    alpha = 0.3 * (1 - (i / glow_steps)) # Fade out
+    offset_vals = sys_risk_on * (1 - (i * glow_step_size))
+    
+    fig.add_trace(go.Scatter(
+        x=dates, y=offset_vals,
+        mode='lines',
+        line=dict(width=2, color=f'rgba(34, 211, 238, {alpha:.3f})'),
         hoverinfo='skip',
         showlegend=False
     ))
@@ -473,7 +478,7 @@ fig.update_layout(
     yaxis=dict(
         title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")),
         type='log',
-        dtick=1, # AUTOSCALING KEY: Forces ticks at powers of 10 (1, 10, 100, 1000...)
+        dtick=1, # AUTOSCALING KEY: Forces ticks at powers of 10
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.08)',
         showline=True, 
