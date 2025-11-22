@@ -23,10 +23,11 @@ st.markdown("""
     
     /* === GLOBAL & BACKGROUND === */
     .stApp {
-        /* Lighter Dark Background with Gradient (Top to Bottom) */
-        /* Starts with original dark (#030712) and fades to white */
-        background: linear-gradient(to bottom, #030712 0%, #ffffff 100%);
+        /* Smoother, less aggressive gradient */
+        /* From deep dark blue to a lighter slate grey, avoiding pure white */
+        background: linear-gradient(to bottom, #030712 0%, #0f172a 60%, #334155 100%);
         font-family: 'Inter', sans-serif;
+        color: #e2e8f0; /* Ensure text is readable on lighter bottom */
     }
 
     /* Atmospheric Glows (Fixed Background) */
@@ -36,8 +37,7 @@ st.markdown("""
         z-index: -1;
         pointer-events: none;
         overflow: hidden;
-        /* Reduced opacity for lighter background */
-        opacity: 0.5; 
+        opacity: 0.4; 
     }
     .glow-blob {
         position: absolute;
@@ -88,14 +88,14 @@ st.markdown("""
 
     .lorem-text {
         text-align: left;
-        color: #e2e8f0; /* Made text lighter for better contrast on gradient */
+        color: #94a3b8;
         font-size: 1rem;
         font-weight: 500;
         letter-spacing: 0.05em;
         margin-top: 0.5rem;
         width: 100%;
         opacity: 0.9;
-        text-shadow: 0 0 10px rgba(226, 232, 240, 0.2);
+        text-shadow: 0 0 10px rgba(148, 163, 184, 0.2);
     }
 
     /* Top Right Info Block */
@@ -428,8 +428,8 @@ glow_step_size = 0.0075 # 0.75% offset per layer
 
 # 1. White Glow (Continuous Base)
 for i in range(glow_steps):
-    # Significantly increased alpha for better visibility
-    alpha = 0.6 * (1 - (i / glow_steps)) 
+    # Increased alpha for visibility on lighter background
+    alpha = 0.8 * (1 - (i / glow_steps)) 
     offset_vals = sys_vals * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
@@ -442,8 +442,8 @@ for i in range(glow_steps):
 
 # 2. Cyan Glow (Risk On Only - Masked)
 for i in range(glow_steps):
-    # Significantly increased alpha for better visibility
-    alpha = 0.8 * (1 - (i / glow_steps))
+    # Increased alpha for visibility
+    alpha = 0.9 * (1 - (i / glow_steps))
     offset_vals = sys_risk_on * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
