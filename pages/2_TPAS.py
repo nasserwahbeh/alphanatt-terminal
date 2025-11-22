@@ -23,9 +23,9 @@ st.markdown("""
     
     /* === GLOBAL & BACKGROUND === */
     .stApp {
-        /* Lighter Dark Background with Gradient */
-        /* Fades less to white, stays darker for longer */
-        background: linear-gradient(to bottom, #030712 0%, #0f172a 80%, #334155 100%);
+        /* MINIMAL Gradient Background */
+        /* Starts at #030712 and fades to only slightly lighter #0f172a */
+        background: linear-gradient(to bottom, #030712 0%, #030712 60%, #0f172a 100%);
         font-family: 'Inter', sans-serif;
         color: #e2e8f0;
     }
@@ -411,15 +411,15 @@ fig.add_trace(go.Scatter(
     hoverinfo='skip'
 ))
 
-# --- UPDATED GLOW EFFECT (Smoother and Lighter) ---
-# Increased steps, tighter spacing, and much lower opacity for a smooth, light glow.
-glow_steps = 30
-glow_step_size = 0.01 
+# --- UPDATED GLOW EFFECT (Lighter & More Transparent) ---
+# Increased steps and significantly reduced alpha for a subtle, lighter glow.
+glow_steps = 40 # Increased for smoother transition
+glow_step_size = 0.008 # Tighter spacing
 
 # 1. White Glow (Continuous)
 for i in range(glow_steps):
-    # Significantly reduced starting alpha for a lighter, smoother effect
-    alpha = 0.08 * (1 - (i / glow_steps))
+    # Very low starting alpha for a subtle effect
+    alpha = 0.06 * (1 - (i / glow_steps))
     offset_vals = sys_vals * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
@@ -432,8 +432,8 @@ for i in range(glow_steps):
 
 # 2. Cyan Glow (Risk On Only)
 for i in range(glow_steps):
-    # Reduced starting alpha for a lighter, smoother effect
-    alpha = 0.12 * (1 - (i / glow_steps))
+    # Very low starting alpha for a subtle effect
+    alpha = 0.09 * (1 - (i / glow_steps))
     offset_vals = sys_risk_on * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
