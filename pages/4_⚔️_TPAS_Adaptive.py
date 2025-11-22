@@ -19,72 +19,81 @@ st.set_page_config(
 
 inject_custom_css()
 
-# --- MODERNIZED QUANTUM-FINANCE UI ---
+# --- OPTIMIZED QUANTUM-FINANCE UI ---
 st.markdown("""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap');
     
-    /* === GLOBAL RESET & BASE === */
-    * {
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
+    /* === COLOR PALETTE === */
+    :root {
+        --pink: #F72585;
+        --purple: #7209B7;
+        --dark-purple: #3A0CA3;
+        --blue: #4361EE;
+        --cyan: #4CC9F0;
+        --bg-dark: #0A0A0F;
     }
     
+    /* === GLOBAL RESET === */
     .main { 
-        background: #0A0A0F;
+        background: var(--bg-dark);
         min-height: 100vh;
-        padding: 2rem 3rem;
+        padding: 1.5rem 2.5rem !important;
         position: relative;
         overflow-x: hidden;
     }
     
-    /* === ANIMATED BACKGROUND MESH === */
+    /* Remove default Streamlit padding */
+    .block-container {
+        padding-top: 1rem !important;
+        padding-bottom: 1rem !important;
+        max-width: 100% !important;
+    }
+    
+    /* === ANIMATED BACKGROUND === */
     .main::before {
         content: '';
         position: fixed;
         top: -50%; left: -50%;
         width: 200%; height: 200%;
         background: 
-            radial-gradient(circle at 20% 20%, rgba(0, 255, 200, 0.08) 0%, transparent 50%),
-            radial-gradient(circle at 80% 80%, rgba(138, 43, 226, 0.06) 0%, transparent 50%),
-            radial-gradient(circle at 50% 50%, rgba(255, 20, 147, 0.04) 0%, transparent 60%);
-        animation: mesh-move 20s ease-in-out infinite;
+            radial-gradient(circle at 15% 15%, rgba(247, 37, 133, 0.08) 0%, transparent 40%),
+            radial-gradient(circle at 85% 85%, rgba(58, 12, 163, 0.08) 0%, transparent 40%),
+            radial-gradient(circle at 50% 50%, rgba(76, 201, 240, 0.04) 0%, transparent 50%);
+        animation: mesh-move 25s ease-in-out infinite;
         pointer-events: none;
         z-index: 0;
     }
     
     @keyframes mesh-move {
-        0%, 100% { transform: translate(0, 0) rotate(0deg); }
-        33% { transform: translate(5%, -5%) rotate(120deg); }
-        66% { transform: translate(-5%, 5%) rotate(240deg); }
+        0%, 100% { transform: translate(0, 0) scale(1); }
+        50% { transform: translate(3%, -3%) scale(1.05); }
     }
     
-    /* === SUBTLE GRID === */
+    /* Subtle grid */
     .main::after {
         content: '';
         position: fixed;
         top: 0; left: 0; right: 0; bottom: 0;
         background-image: 
-            linear-gradient(rgba(255, 255, 255, 0.01) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255, 255, 255, 0.01) 1px, transparent 1px);
-        background-size: 80px 80px;
+            linear-gradient(rgba(255, 255, 255, 0.008) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.008) 1px, transparent 1px);
+        background-size: 60px 60px;
         pointer-events: none;
         z-index: 0;
-        opacity: 0.5;
     }
     
-    /* All content above background */
     .main > div {
         position: relative;
         z-index: 1;
     }
     
-    /* === HEADER SECTION === */
+    /* === COMPACT HEADER === */
     .quantum-header {
         display: flex;
         justify-content: space-between;
-        align-items: flex-start;
-        margin-bottom: 3rem;
+        align-items: center;
+        margin-bottom: 2rem;
         gap: 2rem;
     }
     
@@ -94,37 +103,36 @@ st.markdown("""
     
     .system-badge {
         font-family: 'JetBrains Mono', monospace;
-        font-size: 10px;
+        font-size: 9px;
         font-weight: 400;
-        letter-spacing: 2.5px;
+        letter-spacing: 2px;
         text-transform: uppercase;
-        color: rgba(0, 255, 200, 0.7);
-        padding: 8px 16px;
-        background: linear-gradient(135deg, rgba(0, 255, 200, 0.08), rgba(0, 212, 255, 0.08));
-        border: 1px solid rgba(0, 255, 200, 0.2);
+        color: var(--cyan);
+        padding: 6px 12px;
+        background: linear-gradient(135deg, rgba(76, 201, 240, 0.12), rgba(67, 97, 238, 0.08));
+        border: 1px solid rgba(76, 201, 240, 0.25);
         border-radius: 6px;
         backdrop-filter: blur(20px);
         display: inline-block;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 4px 20px rgba(0, 255, 200, 0.1);
+        margin-bottom: 0.75rem;
     }
     
     .main-title-quantum {
         font-family: 'Space Grotesk', sans-serif;
-        font-size: clamp(40px, 5vw, 72px);
+        font-size: clamp(36px, 4vw, 56px);
         font-weight: 700;
-        line-height: 1.1;
-        letter-spacing: -1.5px;
-        background: linear-gradient(135deg, 
-            #00FFC8 0%, 
-            #00D4FF 30%, 
-            #8A2BE2 60%,
-            #FF1493 100%);
+        line-height: 1;
+        letter-spacing: -1px;
+        background: linear-gradient(90deg, 
+            var(--cyan) 0%, 
+            var(--blue) 30%, 
+            var(--purple) 70%,
+            var(--pink) 100%);
         background-size: 200% auto;
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
-        animation: gradient-flow 8s ease infinite;
+        animation: gradient-flow 6s ease infinite;
         margin: 0;
     }
     
@@ -135,96 +143,90 @@ st.markdown("""
     
     .status-module {
         display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 12px;
+        align-items: center;
+        gap: 1rem;
     }
     
     .live-indicator {
         display: flex;
         align-items: center;
-        gap: 10px;
-        padding: 12px 20px;
-        background: linear-gradient(135deg, rgba(255, 20, 147, 0.12), rgba(138, 43, 226, 0.12));
-        border: 1px solid rgba(255, 20, 147, 0.25);
+        gap: 8px;
+        padding: 8px 16px;
+        background: linear-gradient(135deg, rgba(247, 37, 133, 0.15), rgba(114, 9, 183, 0.15));
+        border: 1px solid rgba(247, 37, 133, 0.3);
         border-radius: 50px;
-        backdrop-filter: blur(30px);
+        backdrop-filter: blur(20px);
         font-family: 'JetBrains Mono', monospace;
-        font-size: 11px;
+        font-size: 10px;
         font-weight: 500;
-        color: #FF1493;
-        letter-spacing: 1.2px;
-        box-shadow: 
-            0 4px 20px rgba(255, 20, 147, 0.15),
-            inset 0 1px 1px rgba(255, 255, 255, 0.1);
+        color: var(--pink);
+        letter-spacing: 1px;
     }
     
     .pulse-dot {
-        width: 8px; 
-        height: 8px;
-        background: linear-gradient(135deg, #FF1493, #FF00F5);
+        width: 7px; 
+        height: 7px;
+        background: linear-gradient(135deg, var(--pink), var(--purple));
         border-radius: 50%;
         animation: pulse-glow 2s ease-in-out infinite;
-        box-shadow: 0 0 0 0 rgba(255, 20, 147, 0.7);
     }
     
     @keyframes pulse-glow {
         0%, 100% { 
             transform: scale(1);
-            box-shadow: 0 0 0 0 rgba(255, 20, 147, 0.7); 
+            box-shadow: 0 0 0 0 rgba(247, 37, 133, 0.7); 
         }
         50% { 
             transform: scale(1.1);
-            box-shadow: 0 0 0 8px rgba(255, 20, 147, 0); 
+            box-shadow: 0 0 0 6px rgba(247, 37, 133, 0); 
         }
     }
     
     .timestamp {
         font-family: 'JetBrains Mono', monospace;
-        font-size: 10px;
-        color: rgba(255, 255, 255, 0.35);
+        font-size: 9px;
+        color: rgba(255, 255, 255, 0.3);
         letter-spacing: 0.5px;
     }
     
-    /* === METRICS GRID === */
+    /* === COMPACT METRICS GRID === */
     .metrics-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 20px;
-        margin: 3rem 0;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 14px;
+        margin: 2rem 0;
     }
     
     .metric-module {
         background: linear-gradient(135deg, 
-            rgba(255, 255, 255, 0.03) 0%, 
+            rgba(255, 255, 255, 0.04) 0%, 
             rgba(255, 255, 255, 0.01) 100%);
-        backdrop-filter: blur(40px) saturate(1.8);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 20px;
-        padding: 28px 24px;
+        backdrop-filter: blur(30px) saturate(1.5);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        padding: 18px 16px;
         position: relative;
         overflow: hidden;
-        transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
     
-    /* Gradient border effect on hover */
     .metric-module::before {
         content: '';
         position: absolute;
         top: 0; left: 0; right: 0; bottom: 0;
-        border-radius: 20px;
+        border-radius: 16px;
         padding: 1px;
         background: linear-gradient(135deg, 
-            rgba(0, 255, 200, 0.3), 
-            rgba(138, 43, 226, 0.3), 
-            rgba(255, 20, 147, 0.3));
+            rgba(76, 201, 240, 0), 
+            rgba(67, 97, 238, 0.4), 
+            rgba(247, 37, 133, 0));
         -webkit-mask: 
             linear-gradient(#fff 0 0) content-box, 
             linear-gradient(#fff 0 0);
         -webkit-mask-composite: xor;
         mask-composite: exclude;
         opacity: 0;
-        transition: opacity 0.4s ease;
+        transition: opacity 0.3s ease;
     }
     
     .metric-module:hover::before {
@@ -232,77 +234,70 @@ st.markdown("""
     }
     
     .metric-module:hover {
-        transform: translateY(-6px);
-        border-color: rgba(0, 255, 200, 0.2);
+        transform: translateY(-4px);
+        border-color: rgba(76, 201, 240, 0.3);
         box-shadow: 
-            0 20px 60px rgba(0, 0, 0, 0.4),
-            0 10px 30px rgba(0, 255, 200, 0.15),
-            inset 0 1px 1px rgba(255, 255, 255, 0.1);
+            0 12px 40px rgba(0, 0, 0, 0.4),
+            0 6px 20px rgba(76, 201, 240, 0.2);
     }
     
     .metric-label-quantum {
         font-family: 'Inter', sans-serif;
-        font-size: 11px;
+        font-size: 10px;
         font-weight: 500;
         color: rgba(255, 255, 255, 0.5);
         text-transform: uppercase;
-        letter-spacing: 1.5px;
-        margin-bottom: 16px;
+        letter-spacing: 1px;
+        margin-bottom: 10px;
         display: block;
     }
     
     .metric-value-quantum {
         font-family: 'Space Grotesk', sans-serif;
-        font-size: 44px;
+        font-size: 32px;
         font-weight: 600;
         line-height: 1;
-        margin: 12px 0;
-        letter-spacing: -1px;
+        margin: 6px 0;
+        letter-spacing: -0.5px;
     }
     
     .metric-value-quantum.profit {
-        background: linear-gradient(135deg, #00FFC8 0%, #00D4FF 100%);
+        background: linear-gradient(135deg, var(--cyan), var(--blue));
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        background-clip: text;
-        filter: drop-shadow(0 0 24px rgba(0, 255, 200, 0.3));
+        filter: drop-shadow(0 0 20px rgba(76, 201, 240, 0.4));
     }
     
     .metric-value-quantum.risk {
         color: rgba(255, 255, 255, 0.95);
-        text-shadow: 0 2px 20px rgba(255, 255, 255, 0.1);
     }
     
     .metric-value-quantum.loss {
-        background: linear-gradient(135deg, #FF1493 0%, #FF00F5 100%);
+        background: linear-gradient(135deg, var(--pink), var(--purple));
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        background-clip: text;
-        filter: drop-shadow(0 0 24px rgba(255, 20, 147, 0.3));
+        filter: drop-shadow(0 0 20px rgba(247, 37, 133, 0.4));
     }
     
     .metric-delta {
         font-family: 'Inter', sans-serif;
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 400;
-        color: rgba(255, 255, 255, 0.4);
-        margin-top: 12px;
+        color: rgba(255, 255, 255, 0.35);
+        margin-top: 6px;
     }
     
-    /* === SIGNAL CARD (SPECIAL) === */
+    /* === SIGNAL CARD === */
     .signal-module {
         grid-column: span 2;
         background: linear-gradient(135deg,
-            rgba(138, 43, 226, 0.12) 0%,
-            rgba(0, 255, 200, 0.08) 50%,
-            rgba(255, 20, 147, 0.12) 100%);
-        backdrop-filter: blur(40px) saturate(2);
-        border: 1px solid rgba(255, 255, 255, 0.12);
+            rgba(114, 9, 183, 0.15) 0%,
+            rgba(76, 201, 240, 0.08) 50%,
+            rgba(247, 37, 133, 0.12) 100%);
+        border: 1px solid rgba(114, 9, 183, 0.3);
         position: relative;
-        overflow: hidden;
     }
     
-    /* Animated gradient border */
     .signal-module::after {
         content: '';
         position: absolute;
@@ -310,14 +305,14 @@ st.markdown("""
         width: 200%; height: 200%;
         background: conic-gradient(
             from 0deg,
-            transparent 0deg,
-            rgba(0, 255, 200, 0.4) 90deg,
+            transparent,
+            rgba(76, 201, 240, 0.3) 90deg,
             transparent 180deg,
-            rgba(255, 20, 147, 0.4) 270deg,
-            transparent 360deg
+            rgba(247, 37, 133, 0.3) 270deg,
+            transparent
         );
-        animation: rotate-border 6s linear infinite;
-        opacity: 0.5;
+        animation: rotate-border 8s linear infinite;
+        opacity: 0.4;
     }
     
     @keyframes rotate-border {
@@ -332,52 +327,48 @@ st.markdown("""
     
     .signal-value {
         font-family: 'Space Grotesk', sans-serif;
-        font-size: 52px;
+        font-size: 40px;
         font-weight: 700;
-        letter-spacing: 1px;
+        letter-spacing: 0.5px;
     }
     
     .signal-value.momentum { 
-        color: #00FFC8; 
-        text-shadow: 0 0 40px rgba(0, 255, 200, 0.6);
+        color: var(--cyan); 
+        text-shadow: 0 0 30px rgba(76, 201, 240, 0.7);
     }
     .signal-value.tactical { 
-        color: #FF00F5; 
-        text-shadow: 0 0 40px rgba(255, 0, 245, 0.6);
+        color: var(--purple); 
+        text-shadow: 0 0 30px rgba(114, 9, 183, 0.7);
     }
     .signal-value.neutral { 
-        color: #FFD700; 
-        text-shadow: 0 0 40px rgba(255, 215, 0, 0.6);
+        color: var(--blue); 
+        text-shadow: 0 0 30px rgba(67, 97, 238, 0.7);
     }
     
     .signal-desc {
         font-family: 'Inter', sans-serif;
-        font-size: 11px;
+        font-size: 10px;
         font-weight: 500;
         text-transform: uppercase;
-        letter-spacing: 2px;
-        color: rgba(255, 255, 255, 0.5);
-        margin-top: 12px;
+        letter-spacing: 1.5px;
+        color: rgba(255, 255, 255, 0.45);
+        margin-top: 8px;
     }
     
-    /* === CHART CONTAINER === */
+    /* === OPTIMIZED CHART === */
     .chart-container {
         background: linear-gradient(135deg, 
-            rgba(255, 255, 255, 0.02) 0%,
+            rgba(255, 255, 255, 0.025) 0%,
             rgba(255, 255, 255, 0.01) 100%);
-        backdrop-filter: blur(30px);
+        backdrop-filter: blur(25px);
         border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 24px;
-        padding: 32px 24px;
-        margin: 3rem 0;
+        border-radius: 20px;
+        padding: 24px 20px;
+        margin: 2rem 0;
         position: relative;
         overflow: hidden;
-        box-shadow: 
-            0 20px 60px rgba(0, 0, 0, 0.3),
-            inset 0 1px 1px rgba(255, 255, 255, 0.05);
     }
     
-    /* Subtle rotating gradient overlay */
     .chart-container::before {
         content: '';
         position: absolute;
@@ -385,13 +376,13 @@ st.markdown("""
         width: 300%; height: 300%;
         background: conic-gradient(
             from 0deg at 50% 50%,
-            transparent 0deg,
-            rgba(0, 255, 200, 0.03) 90deg,
+            transparent,
+            rgba(76, 201, 240, 0.02) 90deg,
             transparent 180deg,
-            rgba(138, 43, 226, 0.03) 270deg,
-            transparent 360deg
+            rgba(114, 9, 183, 0.02) 270deg,
+            transparent
         );
-        animation: rotate-slow 40s linear infinite;
+        animation: rotate-slow 50s linear infinite;
         pointer-events: none;
     }
     
@@ -400,89 +391,92 @@ st.markdown("""
         100% { transform: rotate(360deg); }
     }
     
-    /* === STATS STRIP === */
+    /* === COMPACT STATS STRIP === */
     .stats-strip {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 20px;
-        padding: 32px;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        padding: 20px;
         background: linear-gradient(135deg, 
-            rgba(0, 0, 0, 0.4) 0%,
-            rgba(0, 0, 0, 0.2) 100%);
-        backdrop-filter: blur(40px);
+            rgba(0, 0, 0, 0.4),
+            rgba(0, 0, 0, 0.2));
+        backdrop-filter: blur(30px);
         border: 1px solid rgba(255, 255, 255, 0.06);
-        border-radius: 20px;
-        margin-top: 3rem;
-        box-shadow: 
-            0 10px 40px rgba(0, 0, 0, 0.3),
-            inset 0 1px 1px rgba(255, 255, 255, 0.05);
+        border-radius: 16px;
+        margin-top: 2rem;
     }
     
     .stat-item {
         text-align: center;
-        padding: 12px;
-        border-radius: 12px;
+        padding: 8px;
+        border-radius: 10px;
         transition: all 0.3s ease;
     }
     
     .stat-item:hover {
         background: rgba(255, 255, 255, 0.03);
-        transform: scale(1.05);
+        transform: scale(1.03);
     }
     
     .stat-value {
         font-family: 'Space Grotesk', sans-serif;
-        font-size: 28px;
+        font-size: 24px;
         font-weight: 600;
         color: rgba(255, 255, 255, 0.95);
-        margin-bottom: 8px;
+        margin-bottom: 6px;
         letter-spacing: -0.5px;
     }
     
     .stat-label {
         font-family: 'Inter', sans-serif;
-        font-size: 10px;
+        font-size: 9px;
         font-weight: 500;
         text-transform: uppercase;
-        letter-spacing: 1.5px;
-        color: rgba(0, 255, 200, 0.6);
+        letter-spacing: 1px;
+        color: rgba(76, 201, 240, 0.6);
     }
     
     /* === RESPONSIVE === */
-    @media (max-width: 1200px) {
+    @media (max-width: 1400px) {
+        .metrics-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
+    }
+    
+    @media (max-width: 900px) {
+        .metrics-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
         .signal-module {
             grid-column: span 1;
         }
     }
     
-    @media (max-width: 768px) {
+    @media (max-width: 600px) {
         .main {
-            padding: 1.5rem;
+            padding: 1rem !important;
         }
         
         .quantum-header {
             flex-direction: column;
-            gap: 1.5rem;
+            align-items: flex-start;
         }
         
         .status-module {
+            flex-direction: column;
             align-items: flex-start;
         }
         
         .metrics-grid {
             grid-template-columns: 1fr;
         }
-        
-        .signal-module {
-            grid-column: span 1;
-        }
     }
     
-    /* === LOADING ANIMATIONS === */
+    /* === ANIMATIONS === */
     @keyframes fade-in-up {
         0% { 
             opacity: 0; 
-            transform: translateY(30px);
+            transform: translateY(20px);
         }
         100% { 
             opacity: 1; 
@@ -491,22 +485,22 @@ st.markdown("""
     }
     
     .metric-module, .chart-container, .stats-strip {
-        animation: fade-in-up 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+        animation: fade-in-up 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
     }
     
     .metric-module:nth-child(1) { animation-delay: 0.05s; }
-    .metric-module:nth-child(2) { animation-delay: 0.1s; }
-    .metric-module:nth-child(3) { animation-delay: 0.15s; }
-    .metric-module:nth-child(4) { animation-delay: 0.2s; }
-    .metric-module:nth-child(5) { animation-delay: 0.25s; }
-    .metric-module:nth-child(6) { animation-delay: 0.3s; }
-    .chart-container { animation-delay: 0.35s; }
-    .stats-strip { animation-delay: 0.4s; }
+    .metric-module:nth-child(2) { animation-delay: 0.08s; }
+    .metric-module:nth-child(3) { animation-delay: 0.11s; }
+    .metric-module:nth-child(4) { animation-delay: 0.14s; }
+    .metric-module:nth-child(5) { animation-delay: 0.17s; }
+    .metric-module:nth-child(6) { animation-delay: 0.2s; }
+    .chart-container { animation-delay: 0.23s; }
+    .stats-strip { animation-delay: 0.26s; }
     
     /* === SCROLLBAR === */
     ::-webkit-scrollbar {
-        width: 10px;
-        height: 10px;
+        width: 8px;
+        height: 8px;
     }
     
     ::-webkit-scrollbar-track {
@@ -514,12 +508,12 @@ st.markdown("""
     }
     
     ::-webkit-scrollbar-thumb {
-        background: linear-gradient(180deg, rgba(0, 255, 200, 0.3), rgba(138, 43, 226, 0.3));
+        background: linear-gradient(180deg, rgba(76, 201, 240, 0.4), rgba(114, 9, 183, 0.4));
         border-radius: 10px;
     }
     
     ::-webkit-scrollbar-thumb:hover {
-        background: linear-gradient(180deg, rgba(0, 255, 200, 0.5), rgba(138, 43, 226, 0.5));
+        background: linear-gradient(180deg, rgba(76, 201, 240, 0.6), rgba(114, 9, 183, 0.6));
     }
 </style>
 """, unsafe_allow_html=True)
@@ -583,12 +577,12 @@ if not df.empty:
     except:
         last_update = str(df.index[-1])[:16]
 
-    # --- HEADER ---
+    # --- COMPACT HEADER ---
     st.markdown(f"""
     <div class="quantum-header">
         <div class="header-left">
             <div class="system-badge">Adaptive Quantitative Engine v2.0</div>
-            <h1 class="main-title-quantum">TWO-PHASE<br>ADAPTIVE SYSTEM</h1>
+            <h1 class="main-title-quantum">TWO-PHASE ADAPTIVE SYSTEM</h1>
         </div>
         <div class="status-module">
             <div class="live-indicator">
@@ -600,7 +594,7 @@ if not df.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # --- METRICS GRID ---
+    # --- COMPACT METRICS ---
     st.markdown(f"""
     <div class="metrics-grid">
         <div class="metric-module">
@@ -636,88 +630,87 @@ if not df.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # --- ADVANCED CHART ---
+    # --- OPTIMIZED CHART ---
     st.markdown('<div class="chart-container">', unsafe_allow_html=True)
     
     fig = go.Figure()
     dates = df.index
     vals = df['System_Equity']
 
-    # Gradient fill under TPAS line
+    # Gradient fill
     fig.add_trace(go.Scatter(
         x=dates, y=vals,
         fill='tozeroy',
-        fillcolor='rgba(0, 255, 200, 0.08)',
+        fillcolor='rgba(76, 201, 240, 0.1)',
         line=dict(width=0),
         showlegend=False,
         hoverinfo='skip'
     ))
 
-    # TPAS glow layers
-    for i in range(1, 6):
-        width = 2.5 + (i * 0.8)
-        opacity = 0.12 - (i * 0.02)
+    # Glow layers
+    for i in range(1, 5):
+        width = 2 + (i * 0.7)
+        opacity = 0.15 - (i * 0.03)
         if opacity <= 0: break
         fig.add_trace(go.Scatter(
             x=dates, y=vals, mode='lines',
-            line=dict(color='#00FFC8', width=width), 
+            line=dict(color='#4CC9F0', width=width), 
             opacity=opacity, hoverinfo='skip', showlegend=False
         ))
 
-    # Core TPAS line
+    # Core line
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='TPAS',
-        line=dict(color='#00FFC8', width=3.5),
+        line=dict(color='#4CC9F0', width=3),
         text=df['State'],
-        hovertemplate='<b style="color:#00FFC8;font-family:Space Grotesk">TPAS: %{y:.2f}x</b><br>'+
-                      '<span style="color:#888;font-family:Inter">Signal:</span> '+
-                      '<span style="color:#fff;font-family:JetBrains Mono">%{text}</span>'+
+        hovertemplate='<b style="color:#4CC9F0">TPAS: %{y:.2f}x</b><br>'+
+                      '<span style="color:#888">Signal:</span> '+
+                      '<span style="color:#fff">%{text}</span>'+
                       '<extra></extra>'
     ))
 
     # BTC benchmark
     fig.add_trace(go.Scatter(
         x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
-        line=dict(color='rgba(255, 255, 255, 0.2)', width=2, dash='dot'),
-        hovertemplate='<span style="color:#666;font-family:Inter">BTC: %{y:.2f}x</span><extra></extra>'
+        line=dict(color='rgba(255, 255, 255, 0.25)', width=1.5, dash='dot'),
+        hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span><extra></extra>'
     ))
 
-    # Layout
+    # Layout with better y-axis range
     fig.update_layout(
-        height=550,
+        height=480,
         template="plotly_dark",
         paper_bgcolor='rgba(0,0,0,0)',
         plot_bgcolor='rgba(0,0,0,0)',
-        margin=dict(l=20, r=100, t=30, b=60),
+        margin=dict(l=15, r=90, t=20, b=50),
         hovermode="x unified",
         showlegend=False,
         
         xaxis=dict(
             title=dict(
                 text="TIME HORIZON",
-                font=dict(family='Inter', size=11, color='rgba(255, 255, 255, 0.4)')
+                font=dict(family='Inter', size=10, color='rgba(255, 255, 255, 0.4)')
             ),
             showgrid=True,
-            gridcolor='rgba(255, 255, 255, 0.04)',
+            gridcolor='rgba(255, 255, 255, 0.05)',
             gridwidth=1,
             zeroline=False,
             color='rgba(255, 255, 255, 0.4)',
-            tickfont=dict(family='JetBrains Mono', size=10)
+            tickfont=dict(family='JetBrains Mono', size=9)
         ),
         yaxis=dict(
             title=dict(
-                text="LOGARITHMIC EQUITY",
-                font=dict(family='Inter', size=11, color='rgba(255, 255, 255, 0.4)')
+                text="EQUITY MULTIPLE",
+                font=dict(family='Inter', size=10, color='rgba(255, 255, 255, 0.4)')
             ),
             type='log',
             showgrid=True,
-            gridcolor='rgba(255, 255, 255, 0.04)',
+            gridcolor='rgba(255, 255, 255, 0.05)',
             gridwidth=1,
             zeroline=False,
             color='rgba(255, 255, 255, 0.4)',
-            tickfont=dict(family='JetBrains Mono', size=10),
-            tickvals=[1, 10, 100, 1000, 10000],
-            ticktext=["1x", "10x", "100x", "1,000x", "10,000x"]
+            tickfont=dict(family='JetBrains Mono', size=9),
+            range=[np.log10(0.8), np.log10(vals.max() * 1.3)]  # Better y-axis range
         )
     )
     
@@ -731,8 +724,8 @@ if not df.empty:
         text=f"<b>TPAS</b><br>{last_sys:.1f}x",
         showarrow=False,
         xanchor="left",
-        xshift=12,
-        font=dict(family="Space Grotesk", size=14, color="#00FFC8"),
+        xshift=10,
+        font=dict(family="Space Grotesk", size=13, color="#4CC9F0"),
         align="left"
     )
     
@@ -741,25 +734,24 @@ if not df.empty:
         text=f"BTC<br>{last_btc:.1f}x",
         showarrow=False,
         xanchor="left",
-        xshift=12,
-        font=dict(family="Inter", size=12, color="rgba(255, 255, 255, 0.35)"),
+        xshift=10,
+        font=dict(family="Inter", size=11, color="rgba(255, 255, 255, 0.4)"),
         align="left"
     )
     
-    # Hover styling
     fig.update_layout(
         hoverlabel=dict(
             bgcolor="rgba(0, 0, 0, 0.95)",
-            bordercolor="rgba(0, 255, 200, 0.3)",
+            bordercolor="rgba(76, 201, 240, 0.3)",
             font_family="Inter",
-            font_size=12
+            font_size=11
         )
     )
     
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
     st.markdown('</div>', unsafe_allow_html=True)
     
-    # --- PERFORMANCE STATS STRIP ---
+    # --- COMPACT STATS ---
     total_days = (df.index[-1] - df.index[0]).days
     annual_return = (sys_ret / (total_days / 365)) if total_days > 0 else 0
     win_rate = (df['System_Equity'].pct_change() > 0).mean() * 100
