@@ -15,7 +15,7 @@ st.set_page_config(
     page_title="TPAS | Liquid Aether",
     page_icon="⚔️",
     layout="wide",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="collapsed" # Sidebar starts collapsed but is now togglable
 )
 
 # --- LIQUID AETHER CSS ---
@@ -52,9 +52,12 @@ st.markdown("""
         100% { opacity: 0.5; transform: scale(1.1); }
     }
 
-    /* Hide default Streamlit elements */
-    header, footer, .stDeployButton { display: none !important; }
-    .block-container { padding-top: 2rem !important; max-width: 1400px !important; }
+    /* Hide specific Streamlit elements but KEEP Header for Sidebar */
+    .stDeployButton { display: none !important; }
+    footer { display: none !important; }
+    /* Do NOT hide 'header' class or sidebar toggle will vanish */
+    
+    .block-container { padding-top: 1rem !important; max-width: 1400px !important; }
 
     /* === GLASSMORPHISM CARDS === */
     .glass-card {
@@ -300,27 +303,16 @@ else:
 
 # === LAYOUT STRUCTURE ===
 
-# 1. HEADER
-col_h1, col_h2 = st.columns([3, 1])
-with col_h1:
-    st.markdown(f"""
-    <div class="header-status">
-        <div class="live-indicator">
-            <div class="ping-dot"></div>
-            <span>Live System</span>
-        </div>
+# 1. HEADER (Replaced single title with no side column)
+st.markdown(f"""
+<div class="header-status">
+    <div class="live-indicator">
+        <div class="ping-dot"></div>
+        <span>Live System</span>
     </div>
-    <h1 class="main-title">Two Phase <span class="title-gradient">Adaptive</span></h1>
-    """, unsafe_allow_html=True)
-
-with col_h2:
-    st.markdown(f"""
-    <div style="text-align: right; opacity: 0.7;">
-        <div style="font-size: 10px; font-weight: 600; color: #94a3b8; text-transform: uppercase;">Managed Assets</div>
-        <div style="font-size: 1.5rem; font-weight: 300; color: white; font-family: sans-serif;">$4,281,092.55</div>
-        <div style="font-size: 10px; color: #64748b; margin-top: 4px;">Upd: {last_update} UTC</div>
-    </div>
-    """, unsafe_allow_html=True)
+</div>
+<h1 class="main-title"><span class="title-gradient">Two-Phase</span> Adaptive System</h1>
+""", unsafe_allow_html=True)
 
 st.markdown("---") # Invisible spacer roughly
 
