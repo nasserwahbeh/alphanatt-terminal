@@ -18,8 +18,8 @@ st.set_page_config(
 inject_custom_css()
 
 # --- LANDING PAGE CONTENT ---
-# We define the HTML as a raw string aligned to the LEFT to prevent Markdown code-block rendering
-LANDING_HTML = """
+# NOTE: The HTML below is intentionally not indented to prevent it from rendering as a code block.
+st.markdown("""
 <style>
 .landing-container {
     height: 85vh;
@@ -75,19 +75,14 @@ LANDING_HTML = """
     to { opacity: 1; transform: translateY(0); }
 }
 </style>
-
 <div class="landing-container">
-    <div class="landing-sub animate-enter" style="animation-delay: 0.1s;">AlphaNatt Quantitative</div>
-    
-    <div class="landing-title animate-enter" style="animation-delay: 0.3s;">
-        COMMAND<br>
-        <span class="title-gradient">CENTER</span>
-    </div>
-    
-    <div class="landing-instruction animate-enter" style="animation-delay: 0.6s;">
-        SELECT A MODULE FROM THE SIDEBAR
-    </div>
+<div class="landing-sub animate-enter" style="animation-delay: 0.1s;">AlphaNatt Quantitative</div>
+<div class="landing-title animate-enter" style="animation-delay: 0.3s;">
+COMMAND<br>
+<span class="title-gradient">CENTER</span>
 </div>
-"""
-
-st.markdown(LANDING_HTML, unsafe_allow_html=True)
+<div class="landing-instruction animate-enter" style="animation-delay: 0.6s;">
+SELECT A MODULE FROM THE SIDEBAR
+</div>
+</div>
+""", unsafe_allow_html=True)
