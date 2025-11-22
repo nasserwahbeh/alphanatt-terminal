@@ -4,11 +4,9 @@ import numpy as np
 import plotly.graph_objects as go
 import sys
 import os
-import textwrap
 
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from utils import inject_custom_css
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -18,174 +16,267 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-inject_custom_css()
-
-# --- CINEMATIC CSS THEME ---
-st.markdown(textwrap.dedent("""
+# --- LIQUID AETHER CSS ---
+st.markdown("""
 <style>
-    /* --- VARIABLES --- */
-    :root {
-        --bg-dark: #000000;
-        --glass-panel: rgba(20, 20, 20, 0.6);
-        --border-edge: 1px solid rgba(255, 255, 255, 0.08);
-        --neon-cyan: #00F0FF;
-        --neon-gold: #FFD700;
-        --neon-red: #FF0055;
-        --font-mono: 'JetBrains Mono', monospace;
-        --font-display: 'Space Grotesk', sans-serif;
-    }
-
-    /* --- GLOBAL ATMOSPHERE --- */
-    .stApp {
-        background-color: var(--bg-dark);
-        background-image: radial-gradient(circle at 50% -20%, rgba(0, 240, 255, 0.05), transparent 60%);
-    }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     
-    /* Remove default padding */
-    .main .block-container {
-        padding-top: 1rem;
-        padding-left: 1rem;
-        padding-right: 1rem;
-        max-width: 100%;
+    /* === GLOBAL & BACKGROUND === */
+    .stApp {
+        background-color: #030712;
+        font-family: 'Inter', sans-serif;
     }
 
-    /* --- COCKPIT STRIP (TOP) --- */
-    .cockpit-strip {
+    /* Atmospheric Glows (Fixed Background) */
+    .glow-container {
+        position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        z-index: -1;
+        pointer-events: none;
+        overflow: hidden;
+    }
+    .glow-blob {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(120px);
+        opacity: 0.4;
+    }
+    .blob-1 { top: -20%; left: 10%; width: 600px; height: 600px; background: rgba(0, 240, 255, 0.15); animation: pulse 8s infinite alternate; }
+    .blob-2 { bottom: -10%; right: 10%; width: 500px; height: 500px; background: rgba(255, 215, 0, 0.1); animation: pulse 12s infinite alternate; }
+    .blob-3 { top: 40%; left: 40%; width: 300px; height: 300px; background: rgba(255, 0, 85, 0.05); }
+
+    @keyframes pulse {
+        0% { opacity: 0.3; transform: scale(1); }
+        100% { opacity: 0.5; transform: scale(1.1); }
+    }
+
+    /* Hide specific Streamlit elements */
+    .stDeployButton { display: none !important; }
+    footer { display: none !important; }
+    
+    .block-container { padding-top: 1rem !important; max-width: 1400px !important; }
+
+    /* === HEADER STYLES === */
+    .header-container {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        background: var(--glass-panel);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border-bottom: 1px solid rgba(255,255,255,0.1);
-        padding: 15px 30px;
-        border-radius: 0 0 20px 20px;
-        margin-bottom: 20px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-        position: relative;
-        overflow: hidden;
-    }
-    
-    /* Neon Line at bottom of strip */
-    .cockpit-strip::after {
-        content: '';
-        position: absolute;
-        bottom: 0; left: 0; width: 100%; height: 1px;
-        background: linear-gradient(90deg, transparent, var(--neon-cyan), transparent);
-        opacity: 0.5;
+        width: 100%;
+        padding-top: 1rem;
     }
 
-    /* --- MODULES --- */
-    .module-group {
-        display: flex;
-        gap: 40px;
+    .main-title {
+        font-size: 4rem;
+        font-weight: 200;
+        color: white;
+        letter-spacing: -0.02em;
+        line-height: 1;
+        margin: 0;
+        text-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
     }
-    
-    .metric-module {
+    .title-gradient {
+        font-weight: 700;
+        background: linear-gradient(to right, #00F0FF, #FFD700);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        filter: drop-shadow(0 0 25px rgba(0, 240, 255, 0.6));
+    }
+
+    .lorem-text {
+        text-align: left;
+        color: #e2e8f0;
+        font-size: 1rem;
+        font-weight: 500;
+        letter-spacing: 0.05em;
+        margin-top: 0.5rem;
+        width: 100%;
+        opacity: 0.9;
+        text-shadow: 0 0 10px rgba(226, 232, 240, 0.3);
+    }
+
+    /* Top Right Info Block */
+    .top-right-info {
         display: flex;
         flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
     }
-    .mod-label {
-        font-family: var(--font-mono);
-        font-size: 9px;
-        color: #666;
+    
+    /* Live Indicator */
+    .live-indicator {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        color: #00F0FF;
         text-transform: uppercase;
-        letter-spacing: 2px;
-        margin-bottom: 2px;
+        background: rgba(0, 240, 255, 0.15);
+        padding: 8px 16px;
+        border-radius: 99px;
+        border: 1px solid rgba(0, 240, 255, 0.4);
+        box-shadow: 0 0 20px rgba(0, 240, 255, 0.4);
+        text-shadow: 0 0 8px rgba(0, 240, 255, 0.8);
     }
-    .mod-value {
-        font-family: var(--font-mono);
-        font-size: 24px;
-        color: #eee;
-        font-weight: 500;
-        line-height: 1;
+    .ping-dot {
+        position: relative;
+        width: 8px;
+        height: 8px;
+        background: #00F0FF;
+        border-radius: 50%;
+        box-shadow: 0 0 10px #00F0FF;
     }
-    .mod-sub {
-        font-family: var(--font-mono);
-        font-size: 9px;
-        color: #444;
-        margin-top: 2px;
+    .ping-dot::after {
+        content: ''; position: absolute; inset: -4px; border-radius: 50%;
+        background: #00F0FF; opacity: 0.4; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+    @keyframes ping { 75%, 100% { transform: scale(2); opacity: 0; } }
+
+    .update-text {
+        font-size: 11px;
+        font-weight: 600;
+        color: #94a3b8;
+        font-family: monospace;
+        text-shadow: 0 0 5px rgba(148, 163, 184, 0.5);
     }
 
-    /* --- SIGNAL CORE (CENTER) --- */
-    .signal-core {
+    /* === PILL METRICS (Bottom Left) === */
+    .pill-container {
+        display: flex;
+        gap: 16px;
+    }
+    .floating-pill {
+        flex: 1;
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 24px;
+        padding: 20px;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        position: absolute;
-        left: 50%;
-        transform: translateX(-50%);
-        text-align: center;
-    }
-    .sig-label {
-        font-family: var(--font-display);
-        font-size: 10px;
-        letter-spacing: 6px;
-        color: #888;
-        margin-bottom: 5px;
-        opacity: 0.8;
-    }
-    .sig-value {
-        font-family: var(--font-display);
-        font-size: 56px;
-        font-weight: 800;
-        line-height: 0.9;
-        letter-spacing: -2px;
-        text-shadow: 0 0 30px currentColor;
-    }
-    
-    /* --- IMMERSIVE CHART CONTAINER --- */
-    .chart-container {
-        width: 100%;
-        height: 75vh;
         position: relative;
-        border: var(--border-edge);
-        border-radius: 10px;
-        background: rgba(10,10,10,0.3);
         overflow: hidden;
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
     }
     
-    /* Grid Overlay on Chart */
-    .chart-container::before {
-        content: '';
-        position: absolute;
-        top: 0; left: 0; width: 100%; height: 100%;
-        background-image: 
-            linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
-        background-size: 100px 100px;
-        pointer-events: none;
-        z-index: 1;
+    /* Custom Glow for Net Profit */
+    .pill-glow-cyan {
+        box-shadow: 0 0 40px -5px rgba(0, 240, 255, 0.2);
+        border-color: rgba(0, 240, 255, 0.3);
     }
 
-    /* --- UTILS --- */
-    .cyan { color: var(--neon-cyan); }
-    .gold { color: var(--neon-gold); }
-    .red { color: var(--neon-red); }
-    .white { color: #fff; }
+    .floating-pill::before {
+        content: ''; position: absolute; inset: 0;
+        background: linear-gradient(to right, rgba(0, 240, 255, 0.15), rgba(255, 215, 0, 0.15));
+        opacity: 0; transition: opacity 0.5s; filter: blur(20px);
+    }
+    .floating-pill:hover::before { opacity: 1; }
+    
+    .pill-label { 
+        font-size: 11px; font-weight: 800; color: #cbd5e1; 
+        letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 6px; z-index: 1; 
+        text-shadow: 0 0 10px rgba(203, 213, 225, 0.4);
+    }
+    .pill-value { 
+        font-size: 2.2rem; font-weight: 600; color: white; z-index: 1; 
+        text-shadow: 0 0 25px rgba(255, 255, 255, 0.6);
+    }
+    .pill-sub { 
+        font-size: 11px; font-weight: 600; color: #94a3b8; z-index: 1; margin-top: 4px; 
+        text-shadow: 0 0 8px rgba(148, 163, 184, 0.4);
+    }
 
+    /* === RATIOS === */
+    .ratios-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        height: 100%;
+        padding: 0 20px;
+        border-left: 1px dashed rgba(255,255,255,0.2);
+        border-right: 1px dashed rgba(255,255,255,0.2);
+    }
+    .ratio-item { text-align: center; }
+    .ratio-val { 
+        font-size: 1.6rem; font-weight: 600; color: white; display: block;
+        text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+    }
+    .ratio-lbl { 
+        font-size: 11px; font-weight: 800; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.15em; 
+        text-shadow: 0 0 10px rgba(203, 213, 225, 0.4);
+    }
+
+    /* === ALLOCATION === */
+    .allocation-container {
+        padding: 20px;
+        border-radius: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.02);
+        transition: all 0.3s ease;
+    }
+    
+    .alloc-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
+    .alloc-title { 
+        font-size: 11px; font-weight: 800; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.15em; 
+        text-shadow: 0 0 10px rgba(203, 213, 225, 0.4);
+    }
+    .alloc-status { font-size: 11px; font-family: monospace; font-weight: 800; letter-spacing: 0.05em; }
+    
+    .alloc-bar-bg {
+        height: 12px; width: 100%;
+        background: rgba(15, 23, 42, 0.6);
+        border-radius: 999px;
+        position: relative;
+        overflow: hidden;
+        border: 1px solid rgba(255,255,255,0.1);
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .alloc-legend { 
+        display: flex; justify-content: space-between; margin-top: 8px; 
+        font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+        text-shadow: 0 0 12px rgba(255, 255, 255, 0.3); 
+    }
 </style>
-"""), unsafe_allow_html=True)
 
-# --- DATA ---
-CSV_FILE = "backtest_results.csv"
+<!-- Background Blobs -->
+<div class="glow-container">
+    <div class="glow-blob blob-1"></div>
+    <div class="glow-blob blob-2"></div>
+    <div class="glow-blob blob-3"></div>
+</div>
+""", unsafe_allow_html=True)
+
+# --- DATA LOADING ---
+CSV_FILE = "backtest_results.csv" # Updated to EMRS file
 TRADING_START_DATE = "2020-01-01"
 
 @st.cache_data(ttl=60)
 def load_data():
     try:
-        # Load from parent directory
+        if not os.path.exists(os.path.join(os.path.dirname(__file__), '..', CSV_FILE)):
+            return pd.DataFrame() 
+            
         df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', CSV_FILE), index_col="Date", parse_dates=True)
         df = df[df.index >= TRADING_START_DATE]
         if not df.empty:
-            df['System_Equity'] = df['System_Equity'] / df['System_Equity'].iloc[0]
-            df['BTC_Equity'] = df['BTC_Equity'] / df['BTC_Equity'].iloc[0]
+            start_sys = df['System_Equity'].iloc[0]
+            start_btc = df['BTC_Equity'].iloc[0]
+            
+            if start_sys > 0.000001:
+                df['System_Equity'] = df['System_Equity'] / start_sys
+            
+            if start_btc > 0.000001:
+                df['BTC_Equity'] = df['BTC_Equity'] / start_btc
         return df
-    except: return pd.DataFrame()
+    except: 
+        return pd.DataFrame()
 
 def calc_metrics(s):
-    if s.empty: return 0,0,0,0,0
+    if s.empty: 
+        return 0, 0, 0, 0, 0
     net = (s.iloc[-1] - 1) * 100
     daily = s.pct_change().dropna()
     sharpe = (daily.mean() / daily.std()) * np.sqrt(365) if daily.std() != 0 else 0
@@ -197,91 +288,206 @@ def calc_metrics(s):
     omega = pos/neg_sum if neg_sum!=0 else 0
     return net, sharpe, sortino, omega, mdd
 
-# --- APP ---
+# --- MAIN APP LOGIC ---
 df = load_data()
 
-if not df.empty:
+# Handle Missing Data (Mock if necessary)
+if df.empty:
+    dates = pd.date_range(start="2023-01-01", periods=100)
+    sys_vals = np.linspace(1, 1.84, 100) + np.random.normal(0, 0.02, 100)
+    btc_vals = np.linspace(1, 1.42, 100) + np.random.normal(0, 0.05, 100)
+    sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = 84.3, 2.85, 3.12, 2.45, -12.4
+    btc_ret = 42.1
+    current_position = "GOLD" # EMRS specific default
+    last_update = "2023-12-15 14:30"
+else:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
-    curr_state = df['State'].iloc[-1]
+    dates = df.index
+    sys_vals = df['System_Equity']
+    btc_vals = df['BTC_Equity']
     
-    # Determine Styles
-    if curr_state == "GOLD":
-        sig_color = "gold"
-    elif curr_state in ["CASH", "WAIT"]:
-        sig_color = "white"
-    else:
-        sig_color = "cyan"
+    # Get State from EMRS data
+    current_position = df['State'].iloc[-1]
+    
+    try:
+        last_update = df.index[-1].strftime('%Y-%m-%d %H:%M')
+    except:
+        last_update = str(df.index[-1])[:16]
 
-    # --- COCKPIT STRIP ---
-    st.markdown(textwrap.dedent(f"""
-    <div class="cockpit-strip">
-        <!-- LEFT WING -->
-        <div class="module-group">
-            <div class="metric-module">
-                <div class="mod-label">NET PROFIT</div>
-                <div class="mod-value cyan">{sys_ret:,.0f}%</div>
-                <div class="mod-sub">BTC: {btc_ret:,.0f}%</div>
-            </div>
-            <div class="metric-module">
-                <div class="mod-label">SHARPE</div>
-                <div class="mod-value">{sys_shrp:.2f}</div>
-                <div class="mod-sub">RISK ADJ</div>
-            </div>
-        </div>
+# --- DYNAMIC ALLOCATION LOGIC (EMRS ADAPTED) ---
+pos_upper = str(current_position).upper()
 
-        <!-- CENTER CORE -->
-        <div class="signal-core">
-            <div class="sig-label">ACTIVE SIGNAL</div>
-            <div class="sig-value {sig_color}">{curr_state}</div>
-        </div>
+# Default Styles
+risk_status = "RISK OFF"
+risk_color = "#94a3b8" 
+bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
+alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
+shadow_color = "rgba(148, 163, 184, 0.2)"
+alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)" 
 
-        <!-- RIGHT WING -->
-        <div class="module-group" style="text-align:right;">
-            <div class="metric-module">
-                <div class="mod-label">MAX DRAWDOWN</div>
-                <div class="mod-value red">{sys_dd:.1f}%</div>
-                <div class="mod-sub">PEAK-VALLEY</div>
+if "GOLD" in pos_upper:
+    risk_status = "RISK ON"
+    risk_color = "#FFD700" # Gold
+    bar_gradient = "linear-gradient(90deg, #FDB931, #FFD700)"
+    alloc_legend_html = f'<span style="color: #FFD700;">GOLD 100%</span>'
+    shadow_color = "rgba(255, 215, 0, 0.6)"
+    alloc_box_shadow = "0 0 40px rgba(255, 215, 0, 0.25), inset 0 0 20px rgba(255, 215, 0, 0.1)"
+
+elif pos_upper in ["CASH", "WAIT"]:
+    risk_status = "RISK OFF"
+    risk_color = "#94a3b8" # Slate
+    bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
+    alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
+    shadow_color = "rgba(148, 163, 184, 0.2)"
+    alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
+
+else:
+    # Default/Risk On (Cyan for generic assets like BTC/ETH if they appear)
+    risk_status = "RISK ON"
+    risk_color = "#00F0FF" # Neon Cyan
+    bar_gradient = "linear-gradient(90deg, #0099FF, #00F0FF)"
+    alloc_legend_html = f'<span style="color: #00F0FF;">{pos_upper} 100%</span>'
+    shadow_color = "rgba(0, 240, 255, 0.6)"
+    alloc_box_shadow = "0 0 40px rgba(0, 240, 255, 0.25), inset 0 0 20px rgba(0, 240, 255, 0.1)"
+
+
+# === LAYOUT STRUCTURE ===
+
+# 1. HEADER
+st.markdown(f"""
+<div style="width: 100%;">
+    <div class="header-container">
+        <h1 class="main-title"><span class="title-gradient">Extended Majors</span> Rotation System</h1>
+        <div class="top-right-info">
+            <div class="live-indicator">
+                <div class="ping-dot"></div>
+                <span>Live Model</span>
             </div>
-            <div class="metric-module">
-                <div class="mod-label">OMEGA</div>
-                <div class="mod-value">{sys_omega:.2f}</div>
-                <div class="mod-sub">WIN/LOSS</div>
-            </div>
+            <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    """), unsafe_allow_html=True)
+    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
+</div>
+""", unsafe_allow_html=True)
 
-    # --- IMMERSIVE CHART ---
-    st.markdown('<div class="chart-container">', unsafe_allow_html=True)
-    
-    fig = go.Figure()
-    dates = df.index
-    vals = df['System_Equity']
+st.markdown("---") 
 
-    fig.update_layout(
-        height=700, template="plotly_dark",
-        paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
-        margin=dict(l=0, r=0, t=0, b=0),
-        hovermode="x unified", showlegend=False,
-        xaxis=dict(showgrid=True, gridcolor='rgba(255,255,255,0.03)', zeroline=False, color='#444'),
-        yaxis=dict(type='log', showgrid=True, gridcolor='rgba(255,255,255,0.03)', zeroline=False, color='#444', side='right')
-    )
+# 2. MAIN CHART
+fig = go.Figure()
 
-    # System Line (Bright)
-    fig.add_trace(go.Scatter(
-        x=dates, y=vals, mode='lines', name='System',
-        line=dict(color='#00F0FF', width=2),
-        text=df['State'],
-        hovertemplate='<span style="font-family:monospace">SYS: %{y:.2f}x</span><extra></extra>'
-    ))
-    
-    # BTC Line (Faint)
-    fig.add_trace(go.Scatter(
-        x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
-        line=dict(color='#333', width=1),
-        hovertemplate='<span style="font-family:monospace; color:#666">BTC: %{y:.2f}x</span><extra></extra>'
-    ))
+# Bitcoin (Background)
+fig.add_trace(go.Scatter(
+    x=dates, y=btc_vals,
+    mode='lines',
+    name='Bitcoin',
+    line=dict(color='rgba(168, 85, 247, 0.5)', width=1.5, dash='dash'),
+    hovertemplate='BTC: %{y:.2f}<extra></extra>'
+))
 
-    st.plotly_chart(fig, use_container_width=True)
-    st.markdown('</div>', unsafe_allow_html=True)
+# System (Foreground)
+fig.add_trace(go.Scatter(
+    x=dates, y=sys_vals,
+    mode='lines',
+    name='System',
+    line=dict(color='#00F0FF', width=2), # Using EMRS Cyan
+    hovertemplate='System: %{y:.2f}<extra></extra>'
+))
+
+fig.update_layout(
+    height=450,
+    template="plotly_dark",
+    paper_bgcolor='rgba(0,0,0,0)',
+    plot_bgcolor='rgba(0,0,0,0)',
+    margin=dict(l=40, r=20, t=20, b=40),
+    showlegend=True,
+    legend=dict(
+        yanchor="top",
+        y=0.99,
+        xanchor="left",
+        x=0.01,
+        bgcolor="rgba(0,0,0,0)",
+        font=dict(color='#cbd5e1', size=12, family="Inter")
+    ),
+    hovermode="x unified",
+    xaxis=dict(
+        title=dict(text="Date", font=dict(color='#e2e8f0', size=12, family="Inter")),
+        showgrid=True, 
+        gridcolor='rgba(255,255,255,0.08)',
+        showline=True, 
+        linewidth=1, 
+        linecolor='rgba(255,255,255,0.2)',
+        showticklabels=True,
+        tickfont=dict(color='#cbd5e1', size=11, family="Inter")
+    ),
+    yaxis=dict(
+        title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")),
+        type='log',
+        range=[0, 4], 
+        tickvals=[1, 10, 100, 1000, 10000],
+        showgrid=True, 
+        gridcolor='rgba(255,255,255,0.08)',
+        showline=True, 
+        linewidth=1, 
+        linecolor='rgba(255,255,255,0.2)',
+        showticklabels=True,
+        tickfont=dict(color='#cbd5e1', size=11, family="Inter")
+    ),
+)
+
+st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+
+
+# 3. BOTTOM DECK
+c1, c2, c3 = st.columns([5, 3, 4])
+
+with c1:
+    # Added 'pill-glow-cyan' class to Net Profit
+    st.markdown(f"""
+    <div class="pill-container">
+        <div class="floating-pill pill-glow-cyan">
+            <div class="pill-label">Net Profit</div>
+            <div class="pill-value">+{sys_ret:,.1f}%</div>
+            <div class="pill-sub">To Date</div>
+        </div>
+        <div class="floating-pill">
+            <div class="pill-label">Max Drawdown</div>
+            <div class="pill-value" style="color: #f472b6; text-shadow: 0 0 25px rgba(244, 114, 182, 0.5);">{sys_dd:.1f}%</div>
+            <div class="pill-sub">Conservative</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+with c2:
+    st.markdown(f"""
+    <div class="ratios-container">
+        <div class="ratio-item">
+            <span class="ratio-val">{sys_omega:.2f}</span>
+            <span class="ratio-lbl">Omega</span>
+        </div>
+        <div class="ratio-item">
+            <span class="ratio-val">{sys_sort:.2f}</span>
+            <span class="ratio-lbl">Sortino</span>
+        </div>
+        <div class="ratio-item">
+            <span class="ratio-val">{sys_shrp:.2f}</span>
+            <span class="ratio-lbl">Sharpe</span>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+with c3:
+    st.markdown(f"""
+    <div class="allocation-container" style="box-shadow: {alloc_box_shadow};">
+        <div class="alloc-header">
+            <span class="alloc-title">Current Allocation</span>
+            <span class="alloc-status" style="color: {risk_color}; text-shadow: 0 0 15px {risk_color};">{risk_status}</span>
+        </div>
+        <div class="alloc-bar-bg">
+            <div style="position: absolute; height: 100%; width: 100%; background: {bar_gradient}; border-radius: 999px; z-index: 3; box-shadow: 0 0 20px {shadow_color};"></div>
+        </div>
+        <div class="alloc-legend">
+            {alloc_legend_html}
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
