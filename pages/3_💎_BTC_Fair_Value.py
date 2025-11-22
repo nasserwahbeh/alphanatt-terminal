@@ -14,7 +14,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 # --- PAGE CONFIG ---
 st.set_page_config(
     page_title="Fair Value | AlphaNatt", 
-    page_icon="⚡", 
+    page_icon=" ", 
     layout="wide", 
     initial_sidebar_state="collapsed"
 )
