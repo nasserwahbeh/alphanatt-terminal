@@ -17,7 +17,7 @@ OPTIMIZE_FROM = "2020-01-01"
 ASSETS = {
     "BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD", "XRP": "XRP-USD",
     "BNB": "BNB-USD", "DOGE": "DOGE-USD", "ADA": "ADA-USD", "LINK": "LINK-USD",
-    "HYPE": "AVAX-USD", "SUI": "SUI-USD", "GOLD": "GC=F"
+    "HYPE": "HYPE32196-USD", "SUI": "SUI-USD", "GOLD": "GC=F"
 }
 
 # ==========================================
@@ -291,12 +291,12 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
 # ==========================================
 
 def objective(trial):
-    hurst_length = trial.suggest_int('hurst_length', 10, 50)
-    momentum_length = trial.suggest_int('momentum_length', 5, 50)
-    lookback = trial.suggest_int('lookback', 20, 100)
-    smoothing = trial.suggest_int('smoothing', 1, 10)
-    lag_gamma = trial.suggest_float('lag_gamma', 0.1, 0.9)
-    lag_adaptive = trial.suggest_int('lag_adaptive', 5, 50)
+    hurst_length = trial.suggest_int('hurst_length', 1, 100)
+    momentum_length = trial.suggest_int('momentum_length', 1, 100)
+    lookback = trial.suggest_int('lookback', 1, 100)
+    smoothing = trial.suggest_int('smoothing', 1, 20)
+    lag_gamma = trial.suggest_float('lag_gamma', 0.1, 10)
+    lag_adaptive = trial.suggest_int('lag_adaptive', 1, 100)
     
     metrics = run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma, lag_adaptive)
     return metrics['omega']

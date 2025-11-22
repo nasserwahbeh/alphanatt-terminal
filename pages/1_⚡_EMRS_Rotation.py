@@ -19,119 +19,167 @@ st.set_page_config(
 
 inject_custom_css()
 
-# --- CSS FOR ALIGNMENT & AESTHETICS ---
+# --- ULTRAMODERN CSS THEME ---
 st.markdown("""
 <style>
-    /* FORCE CARDS TO BE IDENTICAL */
-    .metric-card {
-        background: transparent;
-        padding: 15px 0;
-        border-bottom: 1px solid #222;
-        position: relative;
-        height: 100px; /* Fixed height for perfect alignment */
+    /* --- VARIABLES --- */
+    :root {
+        --glass-bg: rgba(15, 20, 35, 0.65);
+        --glass-border: 1px solid rgba(255, 255, 255, 0.08);
+        --neon-cyan: #00F0FF;
+        --neon-gold: #FFD700;
+        --neon-pink: #FF0080;
+        --text-primary: #E0E0E0;
+        --text-secondary: #9090A0;
+        --font-display: 'Space Grotesk', sans-serif;
+        --font-body: 'Inter', sans-serif;
+    }
+
+    /* --- GLOBAL ANIMATED BACKGROUND --- */
+    .stApp {
+        background: radial-gradient(circle at 50% 0%, #1a1a2e 0%, #000000 100%);
+        background-attachment: fixed;
+    }
+    
+    /* --- ANIMATIONS --- */
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    @keyframes pulse-glow {
+        0% { box-shadow: 0 0 15px var(--glow-color); }
+        50% { box-shadow: 0 0 30px var(--glow-color); }
+        100% { box-shadow: 0 0 15px var(--glow-color); }
+    }
+
+    /* --- LAYOUT CONTAINERS --- */
+    .dashboard-container {
+        max_width: 1600px;
+        margin: 0 auto;
+        padding: 20px;
+        animation: fadeInUp 0.8s ease-out;
+    }
+
+    /* --- HEADER --- */
+    .header-section {
         display: flex;
-        flex-direction: column;
-        justify-content: space-between; /* Push label top, sub bottom */
+        justify-content: space-between;
+        align-items: flex-end;
+        margin-bottom: 40px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
     }
-    .metric-card::after {
-        content: ''; position: absolute; bottom: -1px; left: 0; width: 0%; height: 1px;
-        background: linear-gradient(90deg, #FF0080, #00F0FF);
-        transition: width 0.5s ease;
+    .main-title {
+        font-family: var(--font-display);
+        font-size: 48px;
+        font-weight: 700;
+        letter-spacing: -2px;
+        background: linear-gradient(90deg, #fff, #aaa);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        line-height: 1;
     }
-    .metric-card:hover::after { width: 100%; }
+    .sub-title {
+        font-family: var(--font-display);
+        font-size: 12px;
+        letter-spacing: 4px;
+        color: var(--neon-cyan);
+        margin-bottom: 5px;
+        text-transform: uppercase;
+    }
+
+    /* --- METRICS GRID --- */
+    .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 20px;
+        margin-bottom: 40px;
+    }
+    
+    .glass-card {
+        background: var(--glass-bg);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: var(--glass-border);
+        border-radius: 16px;
+        padding: 20px;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .glass-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        border-color: rgba(255,255,255,0.2);
+    }
     
     .metric-label {
-        font-family: 'Space Grotesk', sans-serif; font-size: 11px; color: #555; 
-        text-transform: uppercase; letter-spacing: 2px; margin: 0;
+        font-family: var(--font-display);
+        font-size: 11px;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 5px;
     }
-    .metric-value { 
-        font-family: 'Space Grotesk', sans-serif; 
-        font-size: 38px; font-weight: 500; /* Slightly smaller to fit */
-        letter-spacing: -1px; line-height: 1.1;
-        margin: 5px 0;
+    .metric-value {
+        font-family: var(--font-display);
+        font-size: 28px;
+        font-weight: 600;
+        color: var(--text-primary);
+        letter-spacing: -1px;
     }
-    .metric-sub { 
-        font-family: 'Inter', sans-serif; font-size: 12px; color: #444; 
-        margin: 0;
+    .metric-sub {
+        font-family: var(--font-body);
+        font-size: 11px;
+        color: #666;
+        margin-top: 5px;
     }
-    
-    /* SIGNAL COLORS & GLOWS */
-    .sig-active { 
-        color: #00F0FF; 
-        text-shadow: 0 0 30px rgba(0, 240, 255, 0.6);
-        background: linear-gradient(to bottom, #00F0FF, #0080FF);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-    .sig-cash { 
-        color: #FFFFFF; 
-        text-shadow: 0 0 30px rgba(255, 255, 255, 0.6);
-        background: linear-gradient(to bottom, #FFFFFF, #AAAAAA);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-    .sig-gold { 
-        color: #FFD700; 
-        text-shadow: 0 0 30px rgba(255, 215, 0, 0.6);
-        background: linear-gradient(to bottom, #FFD700, #FFAA00);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-    
-    /* GLASSMORPHISM CONTAINER */
-    .signal-container {
+
+    /* --- SIGNAL CONTAINER --- */
+    .signal-wrapper {
         display: flex;
-        flex-direction: column;
-        align-items: center;
         justify-content: center;
-        margin-top: 50px;
-        margin-bottom: 30px;
+        margin-bottom: 40px;
+    }
+    .signal-glass {
+        background: rgba(0,0,0,0.4);
+        backdrop-filter: blur(20px);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 24px;
+        padding: 30px 80px;
         text-align: center;
-        
-        background: rgba(255, 255, 255, 0.03);
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 20px;
-        padding: 40px 80px;
-        width: fit-content;
-        margin-left: auto;
-        margin-right: auto;
-        
-        box-shadow: 0 0 40px rgba(0,0,0,0.5);
-        transition: all 0.5s ease;
         position: relative;
         overflow: hidden;
+        transition: all 0.5s ease;
     }
     
-    /* DYNAMIC GLOW ANIMATION */
-    @keyframes pulse-glow {
-        0% { box-shadow: 0 0 20px var(--glow-color), inset 0 0 20px var(--glow-color); }
-        50% { box-shadow: 0 0 40px var(--glow-color), inset 0 0 40px var(--glow-color); }
-        100% { box-shadow: 0 0 20px var(--glow-color), inset 0 0 20px var(--glow-color); }
-    }
-    
-    .signal-container.glow-active { --glow-color: rgba(0, 240, 255, 0.15); animation: pulse-glow 3s infinite; border-color: rgba(0, 240, 255, 0.3); }
-    .signal-container.glow-cash { --glow-color: rgba(255, 255, 255, 0.15); animation: pulse-glow 3s infinite; border-color: rgba(255, 255, 255, 0.3); }
-    .signal-container.glow-gold { --glow-color: rgba(255, 215, 0, 0.15); animation: pulse-glow 3s infinite; border-color: rgba(255, 215, 0, 0.3); }
+    /* Dynamic Glows */
+    .glow-gold { --glow-color: rgba(255, 215, 0, 0.2); animation: pulse-glow 3s infinite; border-color: rgba(255, 215, 0, 0.4); }
+    .glow-cash { --glow-color: rgba(255, 255, 255, 0.15); animation: pulse-glow 3s infinite; border-color: rgba(255, 255, 255, 0.4); }
+    .glow-active { --glow-color: rgba(0, 240, 255, 0.2); animation: pulse-glow 3s infinite; border-color: rgba(0, 240, 255, 0.4); }
 
-    .signal-label {
-        font-family: 'Space Grotesk', sans-serif;
-        font-size: 12px;
-        color: #888;
-        letter-spacing: 6px;
-        text-transform: uppercase;
-        margin-bottom: 15px;
-        opacity: 0.8;
-    }
-    .signal-value {
-        font-family: 'Space Grotesk', sans-serif;
-        font-size: 90px;
+    .sig-val {
+        font-family: var(--font-display);
+        font-size: 72px;
         font-weight: 800;
-        letter-spacing: -3px;
+        letter-spacing: -2px;
         line-height: 1;
-        padding: 0 20px;
+        background: linear-gradient(180deg, #fff, #888);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
     }
+    .sig-val.gold { background: linear-gradient(180deg, #FFD700, #FFAA00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .sig-val.active { background: linear-gradient(180deg, #00F0FF, #0080FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    
+    /* --- CHART CONTAINER --- */
+    .chart-glass {
+        background: var(--glass-bg);
+        backdrop-filter: blur(10px);
+        border: var(--glass-border);
+        border-radius: 20px;
+        padding: 20px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+    }
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -171,120 +219,125 @@ if not df.empty:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
     curr_state = df['State'].iloc[-1]
-    
     last_update = df.index[-1].strftime('%Y-%m-%d')
     
-    # Determine Signal Class & Glow
+    # Determine Styles
     if curr_state == "GOLD":
-        sig_class = "sig-gold"
         glow_class = "glow-gold"
+        text_class = "gold"
     elif curr_state in ["CASH", "WAIT"]:
-        sig_class = "sig-cash"
         glow_class = "glow-cash"
+        text_class = "" # Default white gradient
     else:
-        sig_class = "sig-active"
         glow_class = "glow-active"
+        text_class = "active"
 
-    # HEADER
+    # --- DASHBOARD LAYOUT ---
+    st.markdown('<div class="dashboard-container">', unsafe_allow_html=True)
+
+    # 1. HEADER
     st.markdown(f"""
-    <div class="header-container">
+    <div class="header-section">
         <div>
             <div class="sub-title">QUANTITATIVE STRATEGY</div>
-            <div class="main-title grad-palette-text">EXTENDED MAJORS ROTATION</div>
+            <div class="main-title">EXTENDED MAJORS ROTATION</div>
         </div>
         <div style="text-align:right;">
-            <div class="live-pill"><div class="live-dot"></div> LIVE EXECUTION</div>
-            <div style="font-family:'Space Grotesk'; font-size:10px; color:#444; margin-top:5px;">UPDATED: {last_update}</div>
+            <div class="live-pill" style="border:1px solid #333; padding:5px 10px; border-radius:20px; font-size:10px; color:#888; letter-spacing:1px;">
+                <span style="color:#0f0;">●</span> LIVE EXECUTION
+            </div>
+            <div style="font-family:'Space Grotesk'; font-size:10px; color:#555; margin-top:5px;">UPDATED: {last_update}</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # METRICS (NOW PERFECTLY ALIGNED)
+    # 2. METRICS GRID
     st.markdown(f"""
-    <div class="metric-container">
-        <div class="metric-card">
+    <div class="metrics-grid">
+        <div class="glass-card">
             <div class="metric-label">Net Profit</div>
-            <div class="metric-value grad-cyan-text">{sys_ret:,.0f}%</div>
+            <div class="metric-value" style="color:#00F0FF;">{sys_ret:,.0f}%</div>
             <div class="metric-sub">vs BTC {btc_ret:,.0f}%</div>
         </div>
-        <div class="metric-card">
+        <div class="glass-card">
             <div class="metric-label">Sharpe</div>
-            <div class="metric-value text-silver">{sys_shrp:.2f}</div>
+            <div class="metric-value">{sys_shrp:.2f}</div>
             <div class="metric-sub">Risk Adjusted</div>
         </div>
-        <div class="metric-card">
+        <div class="glass-card">
             <div class="metric-label">Sortino</div>
-            <div class="metric-value text-silver">{sys_sort:.2f}</div>
+            <div class="metric-value">{sys_sort:.2f}</div>
             <div class="metric-sub">Downside Prot.</div>
         </div>
-        <div class="metric-card">
+        <div class="glass-card">
             <div class="metric-label">Omega</div>
-            <div class="metric-value text-silver">{sys_omega:.2f}</div>
+            <div class="metric-value">{sys_omega:.2f}</div>
             <div class="metric-sub">Win/Loss Mag</div>
         </div>
-        <div class="metric-card">
+        <div class="glass-card">
             <div class="metric-label">Max Drawdown</div>
-            <div class="metric-value grad-pink-text">{sys_dd:.1f}%</div>
+            <div class="metric-value" style="color:#FF0080;">{sys_dd:.1f}%</div>
             <div class="metric-sub">Peak to Valley</div>
         </div>
     </div>
-    
-    <!-- CENTERED PREMIUM SIGNAL DISPLAY -->
-    <div class="signal-container {glow_class}">
-        <div class="signal-label">CURRENT SIGNAL</div>
-        <div class="signal-value {sig_class}">{curr_state}</div>
+    """, unsafe_allow_html=True)
+
+    # 3. SIGNAL DISPLAY
+    st.markdown(f"""
+    <div class="signal-wrapper">
+        <div class="signal-glass {glow_class}">
+            <div class="metric-label" style="margin-bottom:10px; opacity:0.7;">CURRENT SIGNAL</div>
+            <div class="sig-val {text_class}">{curr_state}</div>
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # CHART
+    # 4. CHART
+    st.markdown('<div class="chart-glass">', unsafe_allow_html=True)
+    
     fig = go.Figure()
     dates = df.index
     vals = df['System_Equity']
 
-    # GLOW LAYERS
-    for i in range(1, 15):
-        width = 2 + (i * 0.5)
-        opacity = 0.08 - (i * 0.005)
-        if opacity <= 0: break
+    # Glow Lines
+    for i in range(1, 10):
+        width = 1 + (i * 0.5)
+        opacity = 0.05 - (i * 0.005)
         fig.add_trace(go.Scatter(
             x=dates, y=vals, mode='lines',
-            line=dict(color='#7F00FF', width=width), 
+            line=dict(color='#5e35b1', width=width), 
             opacity=opacity, hoverinfo='skip'
         ))
 
-    # CORE SYSTEM LINE
+    # Main Line
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='System',
-        line=dict(color='#00F0FF', width=2.5),
+        line=dict(color='#00F0FF', width=2),
         text=df['State'],
-        hovertemplate='<b>System: %{y:.2f}x</b><br><span style="color:#888">Signal:</span> <span style="color:#fff; font-family: monospace">%{text}</span><extra></extra>'
+        hovertemplate='<b>System: %{y:.2f}x</b><br><span style="color:#888">Signal:</span> %{text}<extra></extra>'
     ))
 
-    # BTC LINE
+    # BTC Line
     fig.add_trace(go.Scatter(
         x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
-        line=dict(color='#333', width=1.5, dash='dot'),
-        hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span><extra></extra>'
+        line=dict(color='#444', width=1, dash='dot'),
+        hovertemplate='BTC: %{y:.2f}x<extra></extra>'
     ))
 
-    # LAYOUT
     fig.update_layout(
-        height=700, template="plotly_dark",
+        height=600, template="plotly_dark",
         paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
-        margin=dict(l=0, r=60, t=20, b=40),
+        margin=dict(l=0, r=0, t=20, b=20),
         hovermode="x unified", showlegend=False,
-        
-        xaxis=dict(title=dict(text="TIME (YEARS)", font=dict(family='Space Grotesk', size=10, color='#333')), showgrid=False, zeroline=False, color='#555', tickfont=dict(family='Space Grotesk', size=12)),
-        yaxis=dict(title=dict(text="LOG EQUITY", font=dict(family='Space Grotesk', size=10, color='#333')), type='log', showgrid=True, gridcolor='#111', gridwidth=1, zeroline=False, color='#555', tickfont=dict(family='Space Grotesk', size=12), tickvals=[1, 10, 100, 1000], ticktext=["1x", "10x", "100x", "1000x"])
+        xaxis=dict(showgrid=False, zeroline=False, color='#555'),
+        yaxis=dict(type='log', showgrid=True, gridcolor='rgba(255,255,255,0.05)', zeroline=False, color='#555')
     )
     
-    # LABELS
+    # Annotations
     last_x = dates[-1]
     last_sys = vals.iloc[-1]
-    last_btc = df['BTC_Equity'].iloc[-1]
-    
-    fig.add_annotation(x=last_x, y=np.log10(last_sys), xref="x", yref="y", text=" SYSTEM", showarrow=False, xanchor="left", xshift=10, font=dict(family="Space Grotesk", size=14, color="#00F0FF"))
-    fig.add_annotation(x=last_x, y=np.log10(last_btc), xref="x", yref="y", text=" BTC", showarrow=False, xanchor="left", xshift=10, font=dict(family="Space Grotesk", size=12, color="#444"))
-    
-    fig.update_layout(hoverlabel=dict(bgcolor="#000", bordercolor="#222", font_family="Space Grotesk"))
+    fig.add_annotation(x=last_x, y=np.log10(last_sys), xref="x", yref="y", text=" SYSTEM", showarrow=False, xanchor="left", xshift=10, font=dict(family="Space Grotesk", size=12, color="#00F0FF"))
+
     st.plotly_chart(fig, use_container_width=True)
+    
+    st.markdown('</div></div>', unsafe_allow_html=True) # Close chart-glass and dashboard-container
