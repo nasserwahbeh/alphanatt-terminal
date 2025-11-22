@@ -214,42 +214,42 @@ if not df.empty:
 
     # --- COCKPIT STRIP ---
     st.markdown(f"""
-    <div class="cockpit-strip">
-        <!-- LEFT WING -->
-        <div class="module-group">
-            <div class="metric-module">
-                <div class="mod-label">NET PROFIT</div>
-                <div class="mod-value cyan">{sys_ret:,.0f}%</div>
-                <div class="mod-sub">BTC: {btc_ret:,.0f}%</div>
-            </div>
-            <div class="metric-module">
-                <div class="mod-label">SHARPE</div>
-                <div class="mod-value">{sys_shrp:.2f}</div>
-                <div class="mod-sub">RISK ADJ</div>
-            </div>
+<div class="cockpit-strip">
+    <!-- LEFT WING -->
+    <div class="module-group">
+        <div class="metric-module">
+            <div class="mod-label">NET PROFIT</div>
+            <div class="mod-value cyan">{sys_ret:,.0f}%</div>
+            <div class="mod-sub">BTC: {btc_ret:,.0f}%</div>
         </div>
-
-        <!-- CENTER CORE -->
-        <div class="signal-core">
-            <div class="sig-label">ACTIVE SIGNAL</div>
-            <div class="sig-value {sig_color}">{curr_state}</div>
-        </div>
-
-        <!-- RIGHT WING -->
-        <div class="module-group" style="text-align:right;">
-            <div class="metric-module">
-                <div class="mod-label">MAX DRAWDOWN</div>
-                <div class="mod-value red">{sys_dd:.1f}%</div>
-                <div class="mod-sub">PEAK-VALLEY</div>
-            </div>
-            <div class="metric-module">
-                <div class="mod-label">OMEGA</div>
-                <div class="mod-value">{sys_omega:.2f}</div>
-                <div class="mod-sub">WIN/LOSS</div>
-            </div>
+        <div class="metric-module">
+            <div class="mod-label">SHARPE</div>
+            <div class="mod-value">{sys_shrp:.2f}</div>
+            <div class="mod-sub">RISK ADJ</div>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+
+    <!-- CENTER CORE -->
+    <div class="signal-core">
+        <div class="sig-label">ACTIVE SIGNAL</div>
+        <div class="sig-value {sig_color}">{curr_state}</div>
+    </div>
+
+    <!-- RIGHT WING -->
+    <div class="module-group" style="text-align:right;">
+        <div class="metric-module">
+            <div class="mod-label">MAX DRAWDOWN</div>
+            <div class="mod-value red">{sys_dd:.1f}%</div>
+            <div class="mod-sub">PEAK-VALLEY</div>
+        </div>
+        <div class="metric-module">
+            <div class="mod-label">OMEGA</div>
+            <div class="mod-value">{sys_omega:.2f}</div>
+            <div class="mod-sub">WIN/LOSS</div>
+        </div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
     # --- IMMERSIVE CHART ---
     st.markdown('<div class="chart-container">', unsafe_allow_html=True)
