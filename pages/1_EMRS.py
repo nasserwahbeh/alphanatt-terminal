@@ -11,7 +11,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 # --- PAGE CONFIG ---
 st.set_page_config(
     page_title="EMRS | COCKPIT",
-    page_icon=" ",
+    page_icon="⚡",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -23,32 +23,39 @@ st.markdown("""
     
     /* === GLOBAL & BACKGROUND === */
     .stApp {
-        background-color: #030712;
+        /* EXTREMELY SUBTLE Gradient */
+        background: linear-gradient(to bottom, #030712 0%, #080e1f 100%);
         font-family: 'Inter', sans-serif;
+        color: #e2e8f0;
     }
 
-    /* Atmospheric Glows (Fixed Background) */
+    /* Force Streamlit Header to be transparent */
+    header[data-testid="stHeader"] {
+        background-color: transparent !important;
+    }
+
+    /* Atmospheric Glows */
     .glow-container {
         position: fixed;
         top: 0; left: 0; width: 100%; height: 100%;
         z-index: -1;
         pointer-events: none;
         overflow: hidden;
+        opacity: 0.4; 
     }
     .glow-blob {
         position: absolute;
         border-radius: 50%;
         filter: blur(120px);
-        opacity: 0.4;
+        opacity: 0.3; 
     }
-    /* Cyan/Purple Blobs (Matching TPAS Theme) */
     .blob-1 { top: -20%; left: 10%; width: 600px; height: 600px; background: rgba(37, 99, 235, 0.15); animation: pulse 8s infinite alternate; }
     .blob-2 { bottom: -10%; right: 10%; width: 500px; height: 500px; background: rgba(147, 51, 234, 0.15); animation: pulse 12s infinite alternate; }
     .blob-3 { top: 40%; left: 40%; width: 300px; height: 300px; background: rgba(6, 182, 212, 0.05); }
 
     @keyframes pulse {
-        0% { opacity: 0.3; transform: scale(1); }
-        100% { opacity: 0.5; transform: scale(1.1); }
+        0% { opacity: 0.2; transform: scale(1); }
+        100% { opacity: 0.4; transform: scale(1.1); }
     }
 
     /* Hide specific Streamlit elements */
@@ -75,8 +82,6 @@ st.markdown("""
         margin: 0;
         text-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
     }
-    
-    /* Cyan -> Purple Gradient */
     .title-gradient {
         font-weight: 700;
         background: linear-gradient(to right, #67e8f9, #c084fc);
@@ -87,17 +92,17 @@ st.markdown("""
 
     .lorem-text {
         text-align: left;
-        color: #e2e8f0;
+        color: #94a3b8;
         font-size: 1rem;
         font-weight: 500;
         letter-spacing: 0.05em;
         margin-top: 0.5rem;
         width: 100%;
         opacity: 0.9;
-        text-shadow: 0 0 10px rgba(226, 232, 240, 0.3);
+        text-shadow: 0 0 10px rgba(148, 163, 184, 0.2);
     }
 
-    /* Top Right Info Block */
+    /* Top Right Info */
     .top-right-info {
         display: flex;
         flex-direction: column;
@@ -113,7 +118,7 @@ st.markdown("""
         font-size: 12px;
         font-weight: 800;
         letter-spacing: 0.1em;
-        color: #22d3ee; /* Cyan-400 */
+        color: #22d3ee;
         text-transform: uppercase;
         background: rgba(34, 211, 238, 0.15);
         padding: 8px 16px;
@@ -144,7 +149,7 @@ st.markdown("""
         text-shadow: 0 0 5px rgba(148, 163, 184, 0.5);
     }
 
-    /* === PILL METRICS (Bottom Left) === */
+    /* === PILL METRICS === */
     .pill-container {
         display: flex;
         gap: 16px;
@@ -164,13 +169,10 @@ st.markdown("""
         overflow: hidden;
         box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
     }
-    
-    /* Custom Glow for Net Profit */
     .pill-glow-cyan {
         box-shadow: 0 0 40px -5px rgba(34, 211, 238, 0.2);
         border-color: rgba(34, 211, 238, 0.3);
     }
-
     .floating-pill::before {
         content: ''; position: absolute; inset: 0;
         background: linear-gradient(to right, rgba(6,182,212,0.15), rgba(168,85,247,0.15));
@@ -220,7 +222,6 @@ st.markdown("""
         background: rgba(255, 255, 255, 0.02);
         transition: all 0.3s ease;
     }
-    
     .alloc-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
     .alloc-title { 
         font-size: 11px; font-weight: 800; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.15em; 
@@ -252,12 +253,12 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# --- DATA LOADING (FIXED) ---
+# --- DATA LOADING ---
 CSV_FILE = "backtest_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
 @st.cache_data(ttl=60)
-def load_data(file_path): # Added argument to prevent caching collision
+def load_data(file_path):
     try:
         if not os.path.exists(os.path.join(os.path.dirname(__file__), '..', file_path)):
             return pd.DataFrame() 
@@ -294,11 +295,15 @@ def calc_metrics(s):
 # --- MAIN APP LOGIC ---
 df = load_data(CSV_FILE)
 
-# Handle Missing Data (Mock if necessary)
 if df.empty:
     dates = pd.date_range(start="2023-01-01", periods=100)
-    sys_vals = np.linspace(1, 1.84, 100) + np.random.normal(0, 0.02, 100)
-    btc_vals = np.linspace(1, 1.42, 100) + np.random.normal(0, 0.05, 100)
+    sys_vals = pd.Series(np.linspace(1, 1.84, 100) + np.random.normal(0, 0.02, 100))
+    btc_vals = pd.Series(np.linspace(1, 1.42, 100) + np.random.normal(0, 0.05, 100))
+    
+    states = pd.Series(["BTC"] * 100)
+    states.iloc[20:40] = "CASH"
+    states.iloc[70:80] = "GOLD" # Mock Gold State
+    
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = 84.3, 2.85, 3.12, 2.45, -12.4
     btc_ret = 42.1
     current_position = "GOLD" 
@@ -310,54 +315,64 @@ else:
     sys_vals = df['System_Equity']
     btc_vals = df['BTC_Equity']
     
-    # Get State from EMRS data
-    current_position = df['State'].iloc[-1]
+    states = df['State']
+    
+    raw_state = df['State'].iloc[-1]
+    if pd.isna(raw_state) or raw_state is None:
+        current_position = "CASH"
+    else:
+        # Clean up position name if needed
+        current_position = str(raw_state).replace("MDS_", "").replace("MRS_", "")
     
     try:
         last_update = df.index[-1].strftime('%Y-%m-%d %H:%M')
     except:
         last_update = str(df.index[-1])[:16]
 
-# --- DYNAMIC ALLOCATION LOGIC (EMRS ADAPTED) ---
+# --- DYNAMIC ALLOCATION LOGIC ---
 pos_upper = str(current_position).upper()
 
-# Default Styles
+# Default / Risk Off
 risk_status = "RISK OFF"
 risk_color = "#94a3b8" 
 bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
 alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
 shadow_color = "rgba(148, 163, 184, 0.2)"
-alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)" 
+alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
+chart_main_color = "#22d3ee" # Default to Cyan for chart if undefined, but usually white for cash
 
+# --- DETERMINE ACTIVE COLORS ---
 if "GOLD" in pos_upper:
     risk_status = "RISK ON"
     risk_color = "#FFD700" # Gold
+    chart_main_color = "#FFD700" # Gold Chart Line
     bar_gradient = "linear-gradient(90deg, #FDB931, #FFD700)"
     alloc_legend_html = f'<span style="color: #FFD700;">GOLD 100%</span>'
     shadow_color = "rgba(255, 215, 0, 0.6)"
     alloc_box_shadow = "0 0 40px rgba(255, 215, 0, 0.25), inset 0 0 20px rgba(255, 215, 0, 0.1)"
 
 elif "CASH" in pos_upper or "WAIT" in pos_upper:
+    # Risk Off Logic
     risk_status = "RISK OFF"
-    risk_color = "#94a3b8" # Slate
+    chart_main_color = "#ffffff" # White Chart Line (Base)
+    risk_color = "#94a3b8" 
     bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
     alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
     shadow_color = "rgba(148, 163, 184, 0.2)"
     alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
 
 else:
-    # Default/Risk On (Cyan for generic assets like BTC/ETH if they appear)
+    # Default Crypto (Risk On)
     risk_status = "RISK ON"
-    risk_color = "#00F0FF" # Neon Cyan
-    bar_gradient = "linear-gradient(90deg, #0099FF, #00F0FF)"
-    alloc_legend_html = f'<span style="color: #00F0FF;">{pos_upper} 100%</span>'
-    shadow_color = "rgba(0, 240, 255, 0.6)"
-    alloc_box_shadow = "0 0 40px rgba(0, 240, 255, 0.25), inset 0 0 20px rgba(0, 240, 255, 0.1)"
-
+    risk_color = "#22d3ee" # Cyan
+    chart_main_color = "#22d3ee" # Cyan Chart Line
+    bar_gradient = "linear-gradient(90deg, #2563eb, #22d3ee)"
+    alloc_legend_html = f'<span style="color: #22d3ee;">{pos_upper} 100%</span>'
+    shadow_color = "rgba(34, 211, 238, 0.6)"
+    alloc_box_shadow = "0 0 40px rgba(34, 211, 238, 0.25), inset 0 0 20px rgba(34, 211, 238, 0.1)"
 
 # === LAYOUT STRUCTURE ===
 
-# 1. HEADER
 st.markdown(f"""
 <div style="width: 100%;">
     <div class="header-container">
@@ -370,8 +385,7 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">A sophisticated cryptocurrency rotation system that dynamically allocates capital to the strongest trending major cryptocurrencies using multi-layered relative strength analysis and adaptive filtering techniques.
-</div>
+    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -389,14 +403,66 @@ fig.add_trace(go.Scatter(
     hovertemplate='BTC: %{y:.2f}<extra></extra>'
 ))
 
-# System (Foreground)
+# System - Base (White Line, always visible)
 fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
-    name='System',
-    line=dict(color='#22d3ee', width=2), # Reverted to TPAS Cyan
-    hovertemplate='System: %{y:.2f}<extra></extra>'
+    name='System', 
+    line=dict(color='#ffffff', width=1),
+    showlegend=True, 
+    hoverinfo='all' 
 ))
+
+# System - Risk On Overlay
+# We mask periods where state is NOT Cash/Wait
+is_risk_on = ~states.astype(str).str.contains("CASH|WAIT", case=False, na=False)
+sys_risk_on = sys_vals.copy()
+sys_risk_on[~is_risk_on] = np.nan
+
+# Overlay Line (Uses calculated chart_main_color - Gold or Cyan)
+fig.add_trace(go.Scatter(
+    x=dates, y=sys_risk_on,
+    mode='lines',
+    name='Risk On', 
+    line=dict(color=chart_main_color, width=1),
+    showlegend=False,
+    hoverinfo='skip'
+))
+
+# --- GLOW EFFECT (Same logic as TPAS) ---
+glow_steps = 40
+glow_step_size = 0.008 
+
+# 1. White Glow (Continuous)
+for i in range(glow_steps):
+    alpha = 0.15 * (1 - (i / glow_steps))
+    offset_vals = sys_vals * (1 - (i * glow_step_size))
+    
+    fig.add_trace(go.Scatter(
+        x=dates, y=offset_vals,
+        mode='lines',
+        line=dict(width=1, color=f'rgba(255, 255, 255, {alpha:.3f})'),
+        hoverinfo='skip',
+        showlegend=False
+    ))
+
+# 2. Active Glow (Gold or Cyan - Risk On Only)
+# Convert Hex to RGB for RGBA string
+h = chart_main_color.lstrip('#')
+rgb_tuple = tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
+rgb_str = f"{rgb_tuple[0]}, {rgb_tuple[1]}, {rgb_tuple[2]}"
+
+for i in range(glow_steps):
+    alpha = 0.30 * (1 - (i / glow_steps))
+    offset_vals = sys_risk_on * (1 - (i * glow_step_size))
+    
+    fig.add_trace(go.Scatter(
+        x=dates, y=offset_vals,
+        mode='lines',
+        line=dict(width=1, color=f'rgba({rgb_str}, {alpha:.3f})'),
+        hoverinfo='skip',
+        showlegend=False
+    ))
 
 fig.update_layout(
     height=450,
@@ -427,7 +493,7 @@ fig.update_layout(
     yaxis=dict(
         title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")),
         type='log',
-        dtick=1, # Autoscaling with powers of 10 ticks
+        dtick=1,
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.08)',
         showline=True, 
@@ -440,12 +506,10 @@ fig.update_layout(
 
 st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 
-
 # 3. BOTTOM DECK
 c1, c2, c3 = st.columns([5, 3, 4])
 
 with c1:
-    # Added 'pill-glow-cyan' class to Net Profit
     st.markdown(f"""
     <div class="pill-container">
         <div class="floating-pill pill-glow-cyan">
