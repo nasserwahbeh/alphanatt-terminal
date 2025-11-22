@@ -252,17 +252,17 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# --- DATA LOADING ---
-CSV_FILE = "backtest_results.csv" # Uses EMRS data
+# --- DATA LOADING (FIXED) ---
+CSV_FILE = "backtest_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
 @st.cache_data(ttl=60)
-def load_data():
+def load_data(file_path): # Added argument to prevent caching collision
     try:
-        if not os.path.exists(os.path.join(os.path.dirname(__file__), '..', CSV_FILE)):
+        if not os.path.exists(os.path.join(os.path.dirname(__file__), '..', file_path)):
             return pd.DataFrame() 
             
-        df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', CSV_FILE), index_col="Date", parse_dates=True)
+        df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', file_path), index_col="Date", parse_dates=True)
         df = df[df.index >= TRADING_START_DATE]
         if not df.empty:
             start_sys = df['System_Equity'].iloc[0]
@@ -292,7 +292,7 @@ def calc_metrics(s):
     return net, sharpe, sortino, omega, mdd
 
 # --- MAIN APP LOGIC ---
-df = load_data()
+df = load_data(CSV_FILE)
 
 # Handle Missing Data (Mock if necessary)
 if df.empty:
@@ -301,7 +301,7 @@ if df.empty:
     btc_vals = np.linspace(1, 1.42, 100) + np.random.normal(0, 0.05, 100)
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = 84.3, 2.85, 3.12, 2.45, -12.4
     btc_ret = 42.1
-    current_position = "GOLD" # Default if no data
+    current_position = "GOLD" 
     last_update = "2023-12-15 14:30"
 else:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
@@ -346,7 +346,7 @@ elif "CASH" in pos_upper or "WAIT" in pos_upper:
     alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
 
 else:
-    # Default/Risk On (Cyan for other assets)
+    # Default/Risk On (Cyan for generic assets like BTC/ETH if they appear)
     risk_status = "RISK ON"
     risk_color = "#00F0FF" # Neon Cyan
     bar_gradient = "linear-gradient(90deg, #0099FF, #00F0FF)"
@@ -370,8 +370,7 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">A sophisticated cryptocurrency rotation system that dynamically allocates capital to the strongest trending major cryptocurrencies using multi-layered relative strength analysis and adaptive filtering techniques.
-</div>
+    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -394,7 +393,7 @@ fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
     name='System',
-    line=dict(color='#22d3ee', width=2), # System Blue/Cyan
+    line=dict(color='#22d3ee', width=2), # Reverted to TPAS Cyan
     hovertemplate='System: %{y:.2f}<extra></extra>'
 ))
 
@@ -427,7 +426,7 @@ fig.update_layout(
     yaxis=dict(
         title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")),
         type='log',
-        dtick=1, # Auto-scaling with powers of 10 ticks
+        dtick=1, # Autoscaling with powers of 10 ticks
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.08)',
         showline=True, 
