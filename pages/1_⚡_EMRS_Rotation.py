@@ -19,7 +19,7 @@ st.set_page_config(
 
 inject_custom_css()
 
-# --- CSS FOR ALIGNMENT ---
+# --- CSS FOR ALIGNMENT & AESTHETICS ---
 st.markdown("""
 <style>
     /* FORCE CARDS TO BE IDENTICAL */
@@ -55,35 +55,82 @@ st.markdown("""
         margin: 0;
     }
     
-    /* SIGNAL COLORS */
-    .sig-active { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.3); }
-    .sig-cash { color: #FFFFFF; text-shadow: 0 0 20px rgba(255, 255, 255, 0.3); }
-    .sig-gold { color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.3); }
+    /* SIGNAL COLORS & GLOWS */
+    .sig-active { 
+        color: #00F0FF; 
+        text-shadow: 0 0 30px rgba(0, 240, 255, 0.6);
+        background: linear-gradient(to bottom, #00F0FF, #0080FF);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .sig-cash { 
+        color: #FFFFFF; 
+        text-shadow: 0 0 30px rgba(255, 255, 255, 0.6);
+        background: linear-gradient(to bottom, #FFFFFF, #AAAAAA);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .sig-gold { 
+        color: #FFD700; 
+        text-shadow: 0 0 30px rgba(255, 215, 0, 0.6);
+        background: linear-gradient(to bottom, #FFD700, #FFAA00);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
     
-    /* CENTERED SIGNAL CONTAINER */
+    /* GLASSMORPHISM CONTAINER */
     .signal-container {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        margin-top: 40px;
-        margin-bottom: 20px;
+        margin-top: 50px;
+        margin-bottom: 30px;
         text-align: center;
+        
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 20px;
+        padding: 40px 80px;
+        width: fit-content;
+        margin-left: auto;
+        margin-right: auto;
+        
+        box-shadow: 0 0 40px rgba(0,0,0,0.5);
+        transition: all 0.5s ease;
+        position: relative;
+        overflow: hidden;
     }
+    
+    /* DYNAMIC GLOW ANIMATION */
+    @keyframes pulse-glow {
+        0% { box-shadow: 0 0 20px var(--glow-color), inset 0 0 20px var(--glow-color); }
+        50% { box-shadow: 0 0 40px var(--glow-color), inset 0 0 40px var(--glow-color); }
+        100% { box-shadow: 0 0 20px var(--glow-color), inset 0 0 20px var(--glow-color); }
+    }
+    
+    .signal-container.glow-active { --glow-color: rgba(0, 240, 255, 0.15); animation: pulse-glow 3s infinite; border-color: rgba(0, 240, 255, 0.3); }
+    .signal-container.glow-cash { --glow-color: rgba(255, 255, 255, 0.15); animation: pulse-glow 3s infinite; border-color: rgba(255, 255, 255, 0.3); }
+    .signal-container.glow-gold { --glow-color: rgba(255, 215, 0, 0.15); animation: pulse-glow 3s infinite; border-color: rgba(255, 215, 0, 0.3); }
+
     .signal-label {
         font-family: 'Space Grotesk', sans-serif;
-        font-size: 14px;
-        color: #666;
-        letter-spacing: 4px;
+        font-size: 12px;
+        color: #888;
+        letter-spacing: 6px;
         text-transform: uppercase;
-        margin-bottom: 10px;
+        margin-bottom: 15px;
+        opacity: 0.8;
     }
     .signal-value {
         font-family: 'Space Grotesk', sans-serif;
-        font-size: 80px;
-        font-weight: 700;
-        letter-spacing: -2px;
+        font-size: 90px;
+        font-weight: 800;
+        letter-spacing: -3px;
         line-height: 1;
+        padding: 0 20px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -127,13 +174,16 @@ if not df.empty:
     
     last_update = df.index[-1].strftime('%Y-%m-%d')
     
-    # Determine Signal Class
+    # Determine Signal Class & Glow
     if curr_state == "GOLD":
         sig_class = "sig-gold"
+        glow_class = "glow-gold"
     elif curr_state in ["CASH", "WAIT"]:
         sig_class = "sig-cash"
+        glow_class = "glow-cash"
     else:
         sig_class = "sig-active"
+        glow_class = "glow-active"
 
     # HEADER
     st.markdown(f"""
@@ -179,8 +229,8 @@ if not df.empty:
         </div>
     </div>
     
-    <!-- CENTERED SIGNAL DISPLAY -->
-    <div class="signal-container">
+    <!-- CENTERED PREMIUM SIGNAL DISPLAY -->
+    <div class="signal-container {glow_class}">
         <div class="signal-label">CURRENT SIGNAL</div>
         <div class="signal-value {sig_class}">{curr_state}</div>
     </div>
