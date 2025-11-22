@@ -187,7 +187,7 @@ optimizer = BayesianOptimization(
 print("--- Optimizing TPAS for MAXIMUM PROFIT (Vectorized) ---")
 # Increase iterations slightly as it's faster now? 
 # Or keep same to show speedup.
-optimizer.maximize(init_points=100, n_iter=400)
+optimizer.maximize(init_points=20, n_iter=100)
 print("\n" + "="*50)
 best = optimizer.max
 print(f"BEST RESULT FOUND (Target: {best['target']:.4f})")

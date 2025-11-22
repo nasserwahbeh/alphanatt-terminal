@@ -29,11 +29,7 @@ jobs:
     - name: Run Daily Update
       run: |
         python daily_update.py
-
-    - name: Run Daily Update
-      run: |
-        python daily_update.py
-        python daily_update_tpas.py  <-- MAKE SURE THIS IS HERE
+        python daily_update_tpas.py
 
     - name: Commit and Push changes
       run: |
