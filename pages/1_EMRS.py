@@ -23,8 +23,8 @@ st.markdown("""
     
     /* === GLOBAL & BACKGROUND === */
     .stApp {
-        /* EXTREMELY SUBTLE Gradient */
-        background: linear-gradient(to bottom, #030712 0%, #080e1f 100%);
+        /* MINIMAL Diagonal Gradient - Matching TPAS */
+        background: linear-gradient(135deg, #030712 0%, #050914 50%, #0b1021 100%);
         font-family: 'Inter', sans-serif;
         color: #e2e8f0;
     }
@@ -254,7 +254,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # --- DATA LOADING ---
-CSV_FILE = "backtest_results.csv"
+CSV_FILE = "backtest_results.csv" # EMRS SPECIFIC CSV
 TRADING_START_DATE = "2020-01-01"
 
 @st.cache_data(ttl=60)
@@ -300,9 +300,10 @@ if df.empty:
     sys_vals = pd.Series(np.linspace(1, 1.84, 100) + np.random.normal(0, 0.02, 100))
     btc_vals = pd.Series(np.linspace(1, 1.42, 100) + np.random.normal(0, 0.05, 100))
     
+    # Mock States for EMRS
     states = pd.Series(["BTC"] * 100)
     states.iloc[20:40] = "CASH"
-    states.iloc[70:80] = "GOLD" # Mock Gold State
+    states.iloc[70:80] = "GOLD" # MOCK GOLD
     
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = 84.3, 2.85, 3.12, 2.45, -12.4
     btc_ret = 42.1
@@ -315,9 +316,10 @@ else:
     sys_vals = df['System_Equity']
     btc_vals = df['BTC_Equity']
     
+    # Get State from EMRS data
     states = df['State']
-    
     raw_state = df['State'].iloc[-1]
+    
     if pd.isna(raw_state) or raw_state is None:
         current_position = "CASH"
     else:
@@ -332,44 +334,47 @@ else:
 # --- DYNAMIC ALLOCATION LOGIC ---
 pos_upper = str(current_position).upper()
 
-# Default / Risk Off
+# Default Styles / Risk Off
 risk_status = "RISK OFF"
 risk_color = "#94a3b8" 
 bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
 alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
 shadow_color = "rgba(148, 163, 184, 0.2)"
 alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
-chart_main_color = "#22d3ee" # Default to Cyan for chart if undefined, but usually white for cash
+chart_line_color = "#ffffff" # Default Line color for Risk Off is White
+chart_glow_color = "255, 255, 255" # White RGB for glow
 
-# --- DETERMINE ACTIVE COLORS ---
+# DETERMINE IF GOLD OR CRYPTO OR CASH
 if "GOLD" in pos_upper:
     risk_status = "RISK ON"
     risk_color = "#FFD700" # Gold
-    chart_main_color = "#FFD700" # Gold Chart Line
     bar_gradient = "linear-gradient(90deg, #FDB931, #FFD700)"
     alloc_legend_html = f'<span style="color: #FFD700;">GOLD 100%</span>'
     shadow_color = "rgba(255, 215, 0, 0.6)"
     alloc_box_shadow = "0 0 40px rgba(255, 215, 0, 0.25), inset 0 0 20px rgba(255, 215, 0, 0.1)"
+    chart_line_color = "#FFD700"
+    chart_glow_color = "255, 215, 0" # Gold RGB
 
 elif "CASH" in pos_upper or "WAIT" in pos_upper:
-    # Risk Off Logic
     risk_status = "RISK OFF"
-    chart_main_color = "#ffffff" # White Chart Line (Base)
-    risk_color = "#94a3b8" 
+    risk_color = "#94a3b8" # Slate
     bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
     alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
     shadow_color = "rgba(148, 163, 184, 0.2)"
     alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
+    chart_line_color = "#ffffff"
+    chart_glow_color = "255, 255, 255"
 
 else:
-    # Default Crypto (Risk On)
+    # Default Crypto (BTC/ETH/SOL) -> Blue/Cyan
     risk_status = "RISK ON"
-    risk_color = "#22d3ee" # Cyan
-    chart_main_color = "#22d3ee" # Cyan Chart Line
+    risk_color = "#22d3ee" 
     bar_gradient = "linear-gradient(90deg, #2563eb, #22d3ee)"
     alloc_legend_html = f'<span style="color: #22d3ee;">{pos_upper} 100%</span>'
     shadow_color = "rgba(34, 211, 238, 0.6)"
     alloc_box_shadow = "0 0 40px rgba(34, 211, 238, 0.25), inset 0 0 20px rgba(34, 211, 238, 0.1)"
+    chart_line_color = "#22d3ee"
+    chart_glow_color = "34, 211, 238" # Cyan RGB
 
 # === LAYOUT STRUCTURE ===
 
@@ -408,28 +413,26 @@ fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
     name='System', 
-    line=dict(color='#ffffff', width=1),
+    line=dict(color='#ffffff', width=1.5),
     showlegend=True, 
     hoverinfo='all' 
 ))
 
-# System - Risk On Overlay
-# We mask periods where state is NOT Cash/Wait
+# System - Risk On Overlay (Dynamic Color: Gold or Blue)
 is_risk_on = ~states.astype(str).str.contains("CASH|WAIT", case=False, na=False)
 sys_risk_on = sys_vals.copy()
 sys_risk_on[~is_risk_on] = np.nan
 
-# Overlay Line (Uses calculated chart_main_color - Gold or Cyan)
 fig.add_trace(go.Scatter(
     x=dates, y=sys_risk_on,
     mode='lines',
     name='Risk On', 
-    line=dict(color=chart_main_color, width=1),
+    line=dict(color=chart_line_color, width=1.5),
     showlegend=False,
     hoverinfo='skip'
 ))
 
-# --- GLOW EFFECT (Same logic as TPAS) ---
+# --- GLOW EFFECT (Multi-Layer Offset Lines) ---
 glow_steps = 40
 glow_step_size = 0.008 
 
@@ -447,11 +450,6 @@ for i in range(glow_steps):
     ))
 
 # 2. Active Glow (Gold or Cyan - Risk On Only)
-# Convert Hex to RGB for RGBA string
-h = chart_main_color.lstrip('#')
-rgb_tuple = tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
-rgb_str = f"{rgb_tuple[0]}, {rgb_tuple[1]}, {rgb_tuple[2]}"
-
 for i in range(glow_steps):
     alpha = 0.30 * (1 - (i / glow_steps))
     offset_vals = sys_risk_on * (1 - (i * glow_step_size))
@@ -459,7 +457,7 @@ for i in range(glow_steps):
     fig.add_trace(go.Scatter(
         x=dates, y=offset_vals,
         mode='lines',
-        line=dict(width=1, color=f'rgba({rgb_str}, {alpha:.3f})'),
+        line=dict(width=1, color=f'rgba({chart_glow_color}, {alpha:.3f})'),
         hoverinfo='skip',
         showlegend=False
     ))
@@ -505,6 +503,7 @@ fig.update_layout(
 )
 
 st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+
 
 # 3. BOTTOM DECK
 c1, c2, c3 = st.columns([5, 3, 4])
