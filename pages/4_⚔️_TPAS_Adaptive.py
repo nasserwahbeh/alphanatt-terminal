@@ -119,7 +119,13 @@ if not df.empty:
     else: 
         sys_desc, sig_class = "NEUTRAL", "sig-cash"
     
-    last_update = df.index[-1].strftime('%Y-%m-%d')
+    
+    # Get last update date
+    try:
+        last_update = df.index[-1].strftime('%Y-%m-%d')
+    except (AttributeError, TypeError):
+        # If index is not datetime, convert it
+        last_update = str(df.index[-1])[:10]  # Take first 10 chars (YYYY-MM-DD)
 
     # HEADER
     st.markdown(f"""
