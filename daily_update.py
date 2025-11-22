@@ -30,8 +30,12 @@ LAG_ADAPTIVE = 15
 SUPER_FACTOR = 4.0
 SUPER_LENGTH = 50
 
-# --- HELPER FUNCTIONS (Accurate Math) ---
+# --- HELPER FUNCTIONS (Vectorized) ---
 def calc_laguerre_adaptive(close_series):
+    # This function was already mostly vectorized but had a loop. 
+    # Since it depends on previous values (recursive), it's hard to fully vectorize without Numba.
+    # However, it runs once per asset, so it's not the main bottleneck.
+    # We will keep it as is for now, or optimize if needed.
     prices = close_series.values
     n = len(prices)
     L0, L1, L2, L3 = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
@@ -74,79 +78,143 @@ def calc_laguerre_adaptive(close_series):
     price_trend = (close_series > smoothed) & (close_series.shift(1) > smoothed.shift(1))
     return (filter_trend & price_trend).astype(int)
 
-def get_single_hurst_score(series_slice):
-    if len(series_slice) < HURST_LENGTH + MOMENTUM_LENGTH + 5:
-        return 0.0
-    rolling_hurst_sum = pd.Series(0.0, index=series_slice.index)
+def calculate_hurst_oscillator(series):
+    """
+    Vectorized calculation of the Hurst-based oscillator for the entire series.
+    """
+    rolling_hurst_sum = pd.Series(0.0, index=series.index)
+    
+    # Vectorized Hurst Calculation
     for scale in range(2, 11):
-        high = series_slice.rolling(scale).max()
-        low = series_slice.rolling(scale).min()
+        # Rolling max/min/std are efficient
+        high = series.rolling(scale).max()
+        low = series.rolling(scale).min()
         rng = high - low
         avg_range = rng.rolling(HURST_LENGTH).mean()
-        stdev_val = series_slice.rolling(scale).std()
+        stdev_val = series.rolling(scale).std()
+        
         with np.errstate(divide='ignore', invalid='ignore'):
             val = np.log(avg_range / stdev_val) / np.log(scale)
+        
         rolling_hurst_sum += val.fillna(0)
+        
     hurst = (rolling_hurst_sum / 9.0).clip(0, 1)
-    momentum = ta.roc(series_slice, length=MOMENTUM_LENGTH)
+    
+    # Momentum and Normalization
+    momentum = ta.roc(series, length=MOMENTUM_LENGTH)
     adj_momentum = momentum * (hurst * 2)
+    
     highest = adj_momentum.rolling(LOOKBACK).max()
     lowest = adj_momentum.rolling(LOOKBACK).min()
+    
     div = highest - lowest
-    div = div.replace(0, 1)
+    div = div.replace(0, 1) # Avoid division by zero
+    
     normalized = ((adj_momentum - lowest) / div - 0.5) * 200
     normalized = normalized.fillna(0)
+    
     oscillator = ta.ema(normalized, length=SMOOTHING)
-    return oscillator.iloc[-1]
+    return oscillator
 
 def get_binary_trend(series):
-    rolling_hurst_sum = pd.Series(0.0, index=series.index)
-    for scale in range(2, 11):
-        h = series.rolling(scale).max()
-        l = series.rolling(scale).min()
-        r = h - l
-        avg_r = r.rolling(HURST_LENGTH).mean()
-        std = series.rolling(scale).std()
-        val = np.log(avg_r/std) / np.log(scale)
-        rolling_hurst_sum += val.fillna(0)
-    hurst = (rolling_hurst_sum / 9.0).clip(0, 1)
-    mom = ta.roc(series, length=MOMENTUM_LENGTH)
-    adj = mom * (hurst * 2)
-    h_roll = adj.rolling(LOOKBACK).max()
-    l_roll = adj.rolling(LOOKBACK).min()
-    div = h_roll - l_roll
-    div = div.replace(0, 1)
-    norm = ((adj - l_roll)/div - 0.5) * 200
-    osc = ta.ema(norm.fillna(0), length=SMOOTHING)
+    # This is essentially the same as calculate_hurst_oscillator but returns binary
+    osc = calculate_hurst_oscillator(series)
     return (osc > 0).astype(int)
 
 # --- MAIN RUN LOGIC ---
 def run_update():
-    print(f"[{datetime.now()}] Starting Daily Update...")
-    data = {}
-    for name, ticker in ASSETS.items():
+    print(f"[{datetime.now()}] Starting Daily Update (Optimized)...")
+    
+    # 1. Batch Data Fetching
+    tickers_list = list(ASSETS.values())
+    print("Downloading data...")
+    
+    # yf.download with threads=True is faster
+    raw_data = yf.download(tickers_list, start=DOWNLOAD_START_DATE, progress=True, threads=True)
+    
+    # Handle MultiIndex columns (Ticker, Price Type)
+    if isinstance(raw_data.columns, pd.MultiIndex):
         try:
-            df = yf.download(ticker, start=DOWNLOAD_START_DATE, progress=False)
-            if isinstance(df.columns, pd.MultiIndex):
-                df = df.xs(ticker, axis=1, level=1)
-            data[name] = df
-        except: pass
-
-    aligned_closes = pd.DataFrame({k: v['Close'] for k, v in data.items()}).ffill()
+            df_close = raw_data['Close']
+        except KeyError:
+            df_close = raw_data['Adj Close']
+    else:
+        df_close = raw_data # Should not happen with multiple tickers but safe to handle
+        
+    # Rename columns to friendly names
+    # Map "BTC-USD" -> "BTC"
+    inv_map = {v: k for k, v in ASSETS.items()}
+    df_close = df_close.rename(columns=inv_map)
+    
+    # Ensure all assets are present (fill missing with NaN if download failed for some)
+    for name in ASSETS.keys():
+        if name not in df_close.columns:
+            print(f"Warning: {name} data not found.")
+            df_close[name] = np.nan
+            
+    aligned_closes = df_close.ffill()
     aligned_closes = aligned_closes[aligned_closes.index >= DOWNLOAD_START_DATE]
-    crypto_cols = [c for c in aligned_closes.columns if c != "GOLD"]
+    
+    crypto_cols = [c for c in aligned_closes.columns if c != "GOLD" and c in ASSETS]
+    
+    # Market Index
     market_index = aligned_closes[crypto_cols].mean(axis=1, skipna=True)
 
-    # Indicators
+    # 2. Pre-calculate Indicators
+    print("Calculating Indicators...")
+    
+    # Market Risk On
     market_laguerre = calc_laguerre_adaptive(market_index)
     market_risk_on = (market_laguerre > 0)
+    
+    # Asset Trends
     asset_trends = {}
     for col in crypto_cols:
+        # Use bfill to handle initial NaNs for calculations
         temp = aligned_closes[col].fillna(method='bfill') 
         asset_trends[col] = get_binary_trend(temp)
-    gold_laguerre = calc_laguerre_adaptive(aligned_closes["GOLD"].fillna(method='bfill'))
+        
+    # Gold Trend
+    if "GOLD" in aligned_closes.columns:
+        gold_laguerre = calc_laguerre_adaptive(aligned_closes["GOLD"].fillna(method='bfill'))
+    else:
+        gold_laguerre = pd.Series(0, index=aligned_closes.index)
 
-    # Simulation
+    # 3. Pre-calculate Pair Scores (Vectorized)
+    print("Calculating Pair Scores...")
+    pair_scores = {asset: pd.Series(0.0, index=aligned_closes.index) for asset in crypto_cols}
+    
+    # We need to sum up scores for each asset against all others
+    # Score(A) = Sum(Hurst(A/B)) for all B != A
+    
+    # To avoid re-calculating A/B and B/A (though they are different), we just loop all pairs
+    # This is O(N^2) where N is number of assets (small, ~10). 
+    # Operations are vectorized over time T (~1000). Total ops ~ 100 * 1000 = 100k (fast).
+    
+    valid_assets_mask = aligned_closes[crypto_cols].notna()
+    
+    for asset_a in tqdm(crypto_cols, desc="Pairs"):
+        for asset_b in crypto_cols:
+            if asset_a == asset_b: continue
+            
+            # Calculate ratio
+            ratio = aligned_closes[asset_a] / aligned_closes[asset_b]
+            
+            # Handle NaNs (if either asset is missing, ratio is NaN)
+            # Hurst calc handles NaNs gracefully (rolling will result in NaN)
+            
+            score_series = calculate_hurst_oscillator(ratio)
+            
+            # Add to accumulator
+            # We treat NaNs as 0 for the sum
+            pair_scores[asset_a] = pair_scores[asset_a].add(score_series.fillna(0), fill_value=0)
+
+    # Convert pair_scores to DataFrame for easy lookup
+    scores_df = pd.DataFrame(pair_scores)
+
+    # 4. Simulation Loop (Simplified)
+    print("Running Simulation...")
+    
     dates = aligned_closes.index
     system_equity = [1.0]
     btc_equity = [1.0]
@@ -154,52 +222,94 @@ def run_update():
     prev_btc_equity = 1.0
     prev_holdings = []
     state_log = ["WAIT"]
+    
     BUFFER = LOOKBACK + HURST_LENGTH + 20 
-
-    print("Calculating...")
+    
+    # Pre-convert to numpy for speed in loop
+    dates_np = dates.values
+    market_risk_on_np = market_risk_on.values
+    gold_laguerre_np = gold_laguerre.values
+    
+    # We need to access asset prices by integer index in the loop
+    # aligned_closes_np = aligned_closes.values # Columns might not match crypto_cols order
+    # Let's keep using DataFrame lookup for clarity, or optimize if needed. 
+    # DataFrame lookup by .iloc[i] is slow. Let's use numpy arrays.
+    
+    price_map = {col: aligned_closes[col].values for col in aligned_closes.columns}
+    trend_map = {col: asset_trends[col].values for col in crypto_cols}
+    score_map = {col: scores_df[col].values for col in crypto_cols}
+    
+    # Identify indices of assets
+    # Not strictly needed if we use dictionaries of numpy arrays
+    
     for i in tqdm(range(1, len(dates))):
         if i < BUFFER:
             system_equity.append(1.0)
             btc_equity.append(1.0)
             state_log.append("WARMUP")
             continue
+            
+        # Check valid assets at this step (price is not NaN)
+        # We check if price exists now AND 50 days ago (to match original logic)
+        current_valid_assets = []
+        for a in crypto_cols:
+            p_now = price_map[a][i]
+            p_prev = price_map[a][i-50] if i >= 50 else np.nan
+            if not np.isnan(p_now) and not np.isnan(p_prev):
+                current_valid_assets.append(a)
         
-        valid_assets = [a for a in crypto_cols if not pd.isna(aligned_closes[a].iloc[i]) and not pd.isna(aligned_closes[a].iloc[i-50])]
-        
-        if len(valid_assets) < 2:
+        if len(current_valid_assets) < 2:
             system_equity.append(prev_equity)
             btc_equity.append(prev_btc_equity)
             state_log.append("WAIT")
             continue
             
-        scores = {}
-        start_slice = i - BUFFER
-        for asset_a in valid_assets:
-            total_pair = 0.0
-            p_a = aligned_closes[asset_a].iloc[start_slice : i+1]
-            for asset_b in valid_assets:
-                if asset_a == asset_b: continue
-                p_b = aligned_closes[asset_b].iloc[start_slice : i+1]
-                total_pair += get_single_hurst_score(p_a/p_b)
-            scores[asset_a] = total_pair
+        # Get Ranks
+        # We only consider scores for valid assets
+        current_scores = {}
+        for a in current_valid_assets:
+            current_scores[a] = score_map[a][i]
             
-        ranks = pd.Series(scores).rank(ascending=False) if scores else pd.Series()
-        
-        risk_on = market_risk_on.iloc[i]
-        gold_exists = not pd.isna(aligned_closes["GOLD"].iloc[i])
-        gold_up = (gold_laguerre.iloc[i] == 1) if gold_exists else False
+        # Rank descending
+        # Original logic: ranks = pd.Series(scores).rank(ascending=False)
+        # We can emulate this.
+        if current_scores:
+            sorted_assets = sorted(current_scores.keys(), key=lambda x: current_scores[x], reverse=True)
+            # candidates are all except the top 1? Wait, original logic:
+            # ranks.sort_values().index.tolist()[1:] -> This sorts ASCENDING by rank value?
+            # rank(ascending=False) means Highest Score = Rank 1.
+            # sort_values() on ranks means Rank 1, Rank 2, ...
+            # [1:] means we skip Rank 1 (the best)? 
+            # Let's re-read original:
+            # ranks = pd.Series(scores).rank(ascending=False)
+            # candidates = ranks.sort_values().index.tolist()[1:]
+            # If scores are {A: 10, B: 5, C: 2}
+            # Ranks: {A: 1, B: 2, C: 3}
+            # Sorted Ranks: A(1), B(2), C(3)
+            # [1:] -> [B, C]
+            # So it skips the #1 asset? That seems odd for a momentum strategy, but I must replicate it exactly.
+            # Maybe it's "Mean Reversion" logic? Or avoiding the leader?
+            # I will replicate EXACTLY.
+            
+            candidates = sorted_assets[1:] # Skip the first (highest score)
+        else:
+            candidates = []
+
+        risk_on = market_risk_on_np[i]
+        gold_val = price_map["GOLD"][i] if "GOLD" in price_map else np.nan
+        gold_exists = not np.isnan(gold_val)
+        gold_up = (gold_laguerre_np[i] == 1) if gold_exists else False
         
         selected = []
         curr_state = "CASH"
         
-        if risk_on and len(ranks) > 0:
-            candidates = ranks.sort_values().index.tolist()[1:]
+        if risk_on and len(candidates) > 0:
             for asset in candidates:
-                if asset_trends[asset].iloc[i] == 1:
+                if trend_map[asset][i] == 1:
                     selected = [asset]
                     curr_state = asset
                     break
-        elif True and gold_up:
+        elif True and gold_up: # elif True is from original code
             selected = ["GOLD"]
             curr_state = "GOLD"
             
@@ -207,16 +317,17 @@ def run_update():
         
         daily_ret = 0.0
         if prev_holdings:
-            curr = aligned_closes[prev_holdings[0]].iloc[i]
-            prev = aligned_closes[prev_holdings[0]].iloc[i-1]
-            daily_ret = (curr - prev) / prev
+            asset = prev_holdings[0]
+            curr_p = price_map[asset][i]
+            prev_p = price_map[asset][i-1]
+            daily_ret = (curr_p - prev_p) / prev_p
         
         prev_equity *= (1 + daily_ret)
         system_equity.append(prev_equity)
         prev_holdings = selected
         
-        b_curr = aligned_closes["BTC"].iloc[i]
-        b_prev = aligned_closes["BTC"].iloc[i-1]
+        b_curr = price_map["BTC"][i]
+        b_prev = price_map["BTC"][i-1]
         prev_btc_equity *= (1 + ((b_curr - b_prev)/b_prev))
         btc_equity.append(prev_btc_equity)
 
