@@ -399,7 +399,8 @@ fig.add_trace(go.Scatter(
     mode='lines',
     name='System Base',
     line=dict(color='#ffffff', width=2),
-    hoverinfo='skip'
+    hoverinfo='skip',
+    showlegend=False # Removed from legend
 ))
 
 # System - Risk On Data Calculation
@@ -411,8 +412,12 @@ sys_risk_on[~is_risk_on] = np.nan
 # GLOW EFFECT GENERATION
 # We create multiple layers of filled traces that fade out downwards
 glow_steps = 12
-glow_step_size = 0.0075 # 0.75% drop per layer
-glow_base_color = "34, 211, 238" # Cyan RGB
+glow_step_size = 0.03 # Increased to 3% for visibility on log scale
+glow_base_color = "34, 211, 238" # Default Cyan RGB for Risk ON
+
+# Determine glow color based on the LATEST state (risk_status)
+if risk_status == "RISK OFF":
+    glow_base_color = "255, 255, 255" # White for Risk OFF
 
 # 1. Bottom Anchor (The lowest invisible line everything fills up to)
 bottom_data = sys_risk_on * (1 - (glow_steps * glow_step_size))
@@ -430,7 +435,7 @@ for i in range(glow_steps - 1, -1, -1):
     if i == 0:
         fill_alpha = 0.15 # Brightest fill right under line
         line_width = 2
-        line_color = '#22d3ee'
+        line_color = '#22d3ee' if risk_status != "RISK OFF" else '#ffffff'
         y_data = sys_risk_on
         name = 'System'
         show_legend = True
