@@ -11,7 +11,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 # --- PAGE CONFIG ---
 st.set_page_config(
     page_title="TPAS | Liquid Aether",
-    page_icon=" ",
+    page_icon="⚔️",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -50,7 +50,7 @@ st.markdown("""
         100% { opacity: 0.5; transform: scale(1.1); }
     }
 
-    /* Hide specific Streamlit elements but KEEP Header for Sidebar */
+    /* Hide specific Streamlit elements */
     .stDeployButton { display: none !important; }
     footer { display: none !important; }
     
@@ -102,7 +102,7 @@ st.markdown("""
         gap: 6px;
     }
     
-    /* Live Indicator with Ping */
+    /* Live Indicator */
     .live-indicator {
         display: flex;
         align-items: center;
@@ -141,7 +141,7 @@ st.markdown("""
         text-shadow: 0 0 5px rgba(148, 163, 184, 0.5);
     }
 
-    /* === PILL METRICS (Bottom Left) === */
+    /* === PILL METRICS === */
     .pill-container {
         display: flex;
         gap: 16px;
@@ -162,7 +162,6 @@ st.markdown("""
         box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
     }
     
-    /* Custom Glow for Net Profit */
     .pill-glow-cyan {
         box-shadow: 0 0 40px -5px rgba(34, 211, 238, 0.2);
         border-color: rgba(34, 211, 238, 0.3);
@@ -175,7 +174,6 @@ st.markdown("""
     }
     .floating-pill:hover::before { opacity: 1; }
     
-    /* High Intensity Text Styles */
     .pill-label { 
         font-size: 11px; font-weight: 800; color: #cbd5e1; 
         letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 6px; z-index: 1; 
@@ -190,7 +188,7 @@ st.markdown("""
         text-shadow: 0 0 8px rgba(148, 163, 184, 0.4);
     }
 
-    /* === RATIOS (Bottom Middle) === */
+    /* === RATIOS === */
     .ratios-container {
         display: flex;
         justify-content: space-between;
@@ -210,7 +208,7 @@ st.markdown("""
         text-shadow: 0 0 10px rgba(203, 213, 225, 0.4);
     }
 
-    /* === ALLOCATION (Bottom Right) === */
+    /* === ALLOCATION === */
     .allocation-container {
         padding: 20px;
         border-radius: 24px;
@@ -255,12 +253,12 @@ CSV_FILE = "tpas_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
 @st.cache_data(ttl=60)
-def load_data():
+def load_data(file_path):
     try:
-        if not os.path.exists(os.path.join(os.path.dirname(__file__), '..', CSV_FILE)):
+        if not os.path.exists(os.path.join(os.path.dirname(__file__), '..', file_path)):
             return pd.DataFrame() 
             
-        df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', CSV_FILE), index_col="Date", parse_dates=True)
+        df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', file_path), index_col="Date", parse_dates=True)
         df = df[df.index >= TRADING_START_DATE]
         if not df.empty:
             start_sys = df['System_Equity'].iloc[0]
@@ -290,13 +288,18 @@ def calc_metrics(s):
     return net, sharpe, sortino, omega, mdd
 
 # --- MAIN APP LOGIC ---
-df = load_data()
+df = load_data(CSV_FILE)
 
-# Handle Missing Data (Mock if necessary for visual test)
 if df.empty:
     dates = pd.date_range(start="2023-01-01", periods=100)
-    sys_vals = np.linspace(1, 1.84, 100) + np.random.normal(0, 0.02, 100)
-    btc_vals = np.linspace(1, 1.42, 100) + np.random.normal(0, 0.05, 100)
+    sys_vals = pd.Series(np.linspace(1, 1.84, 100) + np.random.normal(0, 0.02, 100))
+    btc_vals = pd.Series(np.linspace(1, 1.42, 100) + np.random.normal(0, 0.05, 100))
+    
+    # Mock States
+    states = pd.Series(["BTC"] * 100)
+    states.iloc[20:40] = "CASH"
+    states.iloc[70:80] = "CASH"
+    
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = 84.3, 2.85, 3.12, 2.45, -12.4
     btc_ret = 42.1
     current_position = "BTC_LONG"
@@ -307,6 +310,9 @@ else:
     dates = df.index
     sys_vals = df['System_Equity']
     btc_vals = df['BTC_Equity']
+    
+    # Get states from dataframe
+    states = df['State']
     
     raw_state = df['State'].iloc[-1]
     if pd.isna(raw_state) or raw_state is None:
@@ -369,8 +375,7 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">A groundbreaking dual-strategy system that revolutionizes portfolio management through dynamic performance-based strategy selection
-</div>
+    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -388,9 +393,24 @@ fig.add_trace(go.Scatter(
     hovertemplate='BTC: %{y:.2f}<extra></extra>'
 ))
 
-# System (Foreground)
+# System - Base (White, always visible under overlay)
 fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
+    mode='lines',
+    name='System Base',
+    line=dict(color='#ffffff', width=2),
+    hoverinfo='skip'
+))
+
+# System - Risk On Overlay (Blue, masks Cash periods)
+# Create Mask: True if Risk On (Not Cash/Wait)
+is_risk_on = ~states.astype(str).str.contains("CASH|WAIT", case=False, na=False)
+sys_risk_on = sys_vals.copy()
+# Set Cash periods to NaN so they don't draw, revealing the White base line
+sys_risk_on[~is_risk_on] = np.nan
+
+fig.add_trace(go.Scatter(
+    x=dates, y=sys_risk_on,
     mode='lines',
     name='System',
     line=dict(color='#22d3ee', width=2),
@@ -410,30 +430,30 @@ fig.update_layout(
         xanchor="left",
         x=0.01,
         bgcolor="rgba(0,0,0,0)",
-        font=dict(color='#cbd5e1', size=12, family="Inter") # Bolder legend text
+        font=dict(color='#cbd5e1', size=12, family="Inter")
     ),
     hovermode="x unified",
     xaxis=dict(
-        title=dict(text="Date", font=dict(color='#e2e8f0', size=12, family="Inter")), # Bolder title
-        showgrid=True, 
-        gridcolor='rgba(255,255,255,0.08)', # Slightly more visible grid
-        showline=True, 
-        linewidth=1, 
-        linecolor='rgba(255,255,255,0.2)',
-        showticklabels=True,
-        tickfont=dict(color='#cbd5e1', size=11, family="Inter") # Bolder ticks
-    ),
-    yaxis=dict(
-        title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")), # Bolder title
-        type='log',
-        dtick=1,
+        title=dict(text="Date", font=dict(color='#e2e8f0', size=12, family="Inter")),
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.08)',
         showline=True, 
         linewidth=1, 
         linecolor='rgba(255,255,255,0.2)',
         showticklabels=True,
-        tickfont=dict(color='#cbd5e1', size=11, family="Inter") # Bolder ticks
+        tickfont=dict(color='#cbd5e1', size=11, family="Inter")
+    ),
+    yaxis=dict(
+        title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")),
+        type='log',
+        dtick=1, # AUTOSCALING KEY: Forces ticks at powers of 10 (1, 10, 100, 1000...)
+        showgrid=True, 
+        gridcolor='rgba(255,255,255,0.08)',
+        showline=True, 
+        linewidth=1, 
+        linecolor='rgba(255,255,255,0.2)',
+        showticklabels=True,
+        tickfont=dict(color='#cbd5e1', size=11, family="Inter")
     ),
 )
 
@@ -444,7 +464,6 @@ st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 c1, c2, c3 = st.columns([5, 3, 4])
 
 with c1:
-    # Added 'pill-glow-cyan' class to Net Profit
     st.markdown(f"""
     <div class="pill-container">
         <div class="floating-pill pill-glow-cyan">
