@@ -107,9 +107,17 @@ if not df.empty:
     
     # TPAS SPECIFIC SIGNAL LOGIC
     raw_state = df['State'].iloc[-1]
-    if "MDS" in raw_state: sys_desc, sig_class = "MOMENTUM", "sig-mds"
-    elif "MRS" in raw_state: sys_desc, sig_class = "TACTICAL", "sig-mrs"
-    else: sys_desc, sig_class = "NEUTRAL", "sig-cash"
+    
+    # Handle NaN or None values
+    if pd.isna(raw_state) or raw_state is None:
+        raw_state = "CASH"
+        sys_desc, sig_class = "NEUTRAL", "sig-cash"
+    elif "MDS" in str(raw_state): 
+        sys_desc, sig_class = "MOMENTUM", "sig-mds"
+    elif "MRS" in str(raw_state): 
+        sys_desc, sig_class = "TACTICAL", "sig-mrs"
+    else: 
+        sys_desc, sig_class = "NEUTRAL", "sig-cash"
     
     last_update = df.index[-1].strftime('%Y-%m-%d')
 
