@@ -419,7 +419,7 @@ glow_step_size = 0.025
 # 1. White Glow (Continuous)
 for i in range(glow_steps):
     # Reduced Alpha even further for a ghost-like effect
-    alpha = 0.2 * (1 - (i / glow_steps))
+    alpha = 0.3 * (1 - (i / glow_steps))
     offset_vals = sys_vals * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
