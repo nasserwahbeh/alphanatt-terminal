@@ -413,8 +413,8 @@ fig.add_trace(go.Scatter(
 ))
 
 # --- UPDATED GLOW EFFECT (Extremely Light & Smooth) ---
-glow_steps = 40
-glow_step_size = 0.008 
+glow_steps = 10
+glow_step_size = 0.025
 
 # 1. White Glow (Continuous)
 for i in range(glow_steps):
