@@ -10,8 +10,8 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 # --- PAGE CONFIG ---
 st.set_page_config(
-    page_title="TPAS | Liquid Aether",
-    page_icon="⚔️",
+    page_title="EMRS | COCKPIT",
+    page_icon="⚡",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -41,6 +41,7 @@ st.markdown("""
         filter: blur(120px);
         opacity: 0.4;
     }
+    /* Cyan/Purple Blobs (Matching TPAS Theme) */
     .blob-1 { top: -20%; left: 10%; width: 600px; height: 600px; background: rgba(37, 99, 235, 0.15); animation: pulse 8s infinite alternate; }
     .blob-2 { bottom: -10%; right: 10%; width: 500px; height: 500px; background: rgba(147, 51, 234, 0.15); animation: pulse 12s infinite alternate; }
     .blob-3 { top: 40%; left: 40%; width: 300px; height: 300px; background: rgba(6, 182, 212, 0.05); }
@@ -74,6 +75,8 @@ st.markdown("""
         margin: 0;
         text-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
     }
+    
+    /* Cyan -> Purple Gradient */
     .title-gradient {
         font-weight: 700;
         background: linear-gradient(to right, #67e8f9, #c084fc);
@@ -141,7 +144,7 @@ st.markdown("""
         text-shadow: 0 0 5px rgba(148, 163, 184, 0.5);
     }
 
-    /* === PILL METRICS === */
+    /* === PILL METRICS (Bottom Left) === */
     .pill-container {
         display: flex;
         gap: 16px;
@@ -162,6 +165,7 @@ st.markdown("""
         box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
     }
     
+    /* Custom Glow for Net Profit */
     .pill-glow-cyan {
         box-shadow: 0 0 40px -5px rgba(34, 211, 238, 0.2);
         border-color: rgba(34, 211, 238, 0.3);
@@ -249,7 +253,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # --- DATA LOADING ---
-CSV_FILE = "tpas_results.csv"
+CSV_FILE = "backtest_results.csv" # Uses EMRS data
 TRADING_START_DATE = "2020-01-01"
 
 @st.cache_data(ttl=60)
@@ -290,13 +294,14 @@ def calc_metrics(s):
 # --- MAIN APP LOGIC ---
 df = load_data()
 
+# Handle Missing Data (Mock if necessary)
 if df.empty:
     dates = pd.date_range(start="2023-01-01", periods=100)
     sys_vals = np.linspace(1, 1.84, 100) + np.random.normal(0, 0.02, 100)
     btc_vals = np.linspace(1, 1.42, 100) + np.random.normal(0, 0.05, 100)
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = 84.3, 2.85, 3.12, 2.45, -12.4
     btc_ret = 42.1
-    current_position = "BTC_LONG"
+    current_position = "GOLD" # Default if no data
     last_update = "2023-12-15 14:30"
 else:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
@@ -305,19 +310,16 @@ else:
     sys_vals = df['System_Equity']
     btc_vals = df['BTC_Equity']
     
-    raw_state = df['State'].iloc[-1]
-    if pd.isna(raw_state) or raw_state is None:
-        current_position = "CASH"
-    else:
-        current_position = str(raw_state).replace("MDS_", "").replace("MRS_", "")
+    # Get State from EMRS data
+    current_position = df['State'].iloc[-1]
     
     try:
         last_update = df.index[-1].strftime('%Y-%m-%d %H:%M')
     except:
         last_update = str(df.index[-1])[:16]
 
-# --- DYNAMIC ALLOCATION LOGIC ---
-pos_upper = current_position.upper()
+# --- DYNAMIC ALLOCATION LOGIC (EMRS ADAPTED) ---
+pos_upper = str(current_position).upper()
 
 # Default Styles
 risk_status = "RISK OFF"
@@ -327,29 +329,31 @@ alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
 shadow_color = "rgba(148, 163, 184, 0.2)"
 alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)" 
 
-if "BTC" in pos_upper:
+if "GOLD" in pos_upper:
     risk_status = "RISK ON"
-    risk_color = "#22d3ee" 
-    bar_gradient = "linear-gradient(90deg, #2563eb, #22d3ee)"
-    alloc_legend_html = f'<span style="color: #22d3ee;">BTC 100%</span>'
-    shadow_color = "rgba(34, 211, 238, 0.6)"
-    alloc_box_shadow = "0 0 40px rgba(34, 211, 238, 0.25), inset 0 0 20px rgba(34, 211, 238, 0.1)"
+    risk_color = "#FFD700" # Gold
+    bar_gradient = "linear-gradient(90deg, #FDB931, #FFD700)"
+    alloc_legend_html = f'<span style="color: #FFD700;">GOLD 100%</span>'
+    shadow_color = "rgba(255, 215, 0, 0.6)"
+    alloc_box_shadow = "0 0 40px rgba(255, 215, 0, 0.25), inset 0 0 20px rgba(255, 215, 0, 0.1)"
 
-elif "ETH" in pos_upper:
-    risk_status = "RISK ON"
-    risk_color = "#c084fc" 
-    bar_gradient = "linear-gradient(90deg, #7c3aed, #c084fc)"
-    alloc_legend_html = f'<span style="color: #c084fc;">ETH 100%</span>'
-    shadow_color = "rgba(192, 132, 252, 0.6)"
-    alloc_box_shadow = "0 0 40px rgba(192, 132, 252, 0.25), inset 0 0 20px rgba(192, 132, 252, 0.1)"
+elif "CASH" in pos_upper or "WAIT" in pos_upper:
+    risk_status = "RISK OFF"
+    risk_color = "#94a3b8" # Slate
+    bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
+    alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
+    shadow_color = "rgba(148, 163, 184, 0.2)"
+    alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
 
-elif "SOL" in pos_upper:
+else:
+    # Default/Risk On (Cyan for other assets)
     risk_status = "RISK ON"
-    risk_color = "#34d399" 
-    bar_gradient = "linear-gradient(90deg, #059669, #34d399)"
-    alloc_legend_html = f'<span style="color: #34d399;">SOL 100%</span>'
-    shadow_color = "rgba(52, 211, 153, 0.6)"
-    alloc_box_shadow = "0 0 40px rgba(52, 211, 153, 0.25), inset 0 0 20px rgba(52, 211, 153, 0.1)"
+    risk_color = "#00F0FF" # Neon Cyan
+    bar_gradient = "linear-gradient(90deg, #0099FF, #00F0FF)"
+    alloc_legend_html = f'<span style="color: #00F0FF;">{pos_upper} 100%</span>'
+    shadow_color = "rgba(0, 240, 255, 0.6)"
+    alloc_box_shadow = "0 0 40px rgba(0, 240, 255, 0.25), inset 0 0 20px rgba(0, 240, 255, 0.1)"
+
 
 # === LAYOUT STRUCTURE ===
 
@@ -357,7 +361,7 @@ elif "SOL" in pos_upper:
 st.markdown(f"""
 <div style="width: 100%;">
     <div class="header-container">
-        <h1 class="main-title"><span class="title-gradient">Two-Phase</span> Adaptive System</h1>
+        <h1 class="main-title"><span class="title-gradient">Extended Majors</span> Rotation System</h1>
         <div class="top-right-info">
             <div class="live-indicator">
                 <div class="ping-dot"></div>
@@ -366,7 +370,8 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
+    <div class="lorem-text">A sophisticated cryptocurrency rotation system that dynamically allocates capital to the strongest trending major cryptocurrencies using multi-layered relative strength analysis and adaptive filtering techniques.
+</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -389,7 +394,7 @@ fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
     name='System',
-    line=dict(color='#22d3ee', width=2),
+    line=dict(color='#22d3ee', width=2), # System Blue/Cyan
     hovertemplate='System: %{y:.2f}<extra></extra>'
 ))
 
@@ -422,7 +427,7 @@ fig.update_layout(
     yaxis=dict(
         title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")),
         type='log',
-        dtick=1, # AUTOSCALING KEY: Forces ticks at powers of 10 (1, 10, 100, 1000...)
+        dtick=1, # Auto-scaling with powers of 10 ticks
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.08)',
         showline=True, 
@@ -440,6 +445,7 @@ st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 c1, c2, c3 = st.columns([5, 3, 4])
 
 with c1:
+    # Added 'pill-glow-cyan' class to Net Profit
     st.markdown(f"""
     <div class="pill-container">
         <div class="floating-pill pill-glow-cyan">
