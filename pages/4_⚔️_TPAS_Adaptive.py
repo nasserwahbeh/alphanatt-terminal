@@ -19,390 +19,279 @@ st.set_page_config(
 
 inject_custom_css()
 
-# --- MISTY FOREST UI - CLEAN & MODERN ---
+# --- LIGHT PINK THEME ---
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Fira+Code:wght@300;400;500&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Sora:wght@400;500;600;700;800&display=swap');
     
-    /* === MISTY FOREST PALETTE === */
+    /* === PINK PALETTE === */
     :root {
-        --fog-blue: #74B3CE;
-        --sage-mist: #508991;
-        --deep-teal: #172A3A;
-        --forest-dark: #004346;
-        --emerald: #09BC8A;
-        --bg-dark: #0A0E14;
-        --card-bg: #0F1419;
+        --primary-pink: #E91E8C;
+        --soft-pink: #FF6B9D;
+        --light-pink: #FFB4D1;
+        --pale-pink: #FFE4F0;
+        --bg-light: #FAFAFA;
+        --bg-white: #FFFFFF;
+        --text-dark: #2D2D2D;
+        --text-medium: #6B6B6B;
+        --text-light: #9B9B9B;
     }
     
     /* === GLOBAL === */
     .main { 
-        background: var(--bg-dark);
-        min-height: 100vh;
+        background: var(--bg-light);
         padding: 2rem 3rem !important;
     }
     
     .block-container {
-        padding-top: 1.5rem !important;
+        padding-top: 1rem !important;
         padding-bottom: 2rem !important;
         max-width: 100% !important;
     }
     
-    /* Ambient atmosphere */
-    .main::before {
-        content: '';
-        position: fixed;
-        top: -50%; left: -50%;
-        width: 200%; height: 200%;
-        background: 
-            radial-gradient(circle at 20% 30%, rgba(116, 179, 206, 0.06) 0%, transparent 50%),
-            radial-gradient(circle at 80% 70%, rgba(0, 67, 70, 0.08) 0%, transparent 50%),
-            radial-gradient(circle at 50% 50%, rgba(9, 188, 138, 0.03) 0%, transparent 60%);
-        pointer-events: none;
-        z-index: 0;
-    }
-    
-    .main > div { position: relative; z-index: 1; }
-    
-    /* === HEADER === */
-    .header-container {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 2rem;
-        padding-bottom: 1.5rem;
-        border-bottom: 1px solid rgba(116, 179, 206, 0.08);
-    }
-    
-    .title-section {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-    }
-    
-    .system-tag {
-        font-family: 'Fira Code', monospace;
-        font-size: 10px;
-        font-weight: 400;
-        letter-spacing: 1.5px;
-        text-transform: uppercase;
-        color: var(--emerald);
-        padding: 6px 14px;
-        background: rgba(9, 188, 138, 0.08);
-        border: 1px solid rgba(9, 188, 138, 0.2);
-        border-radius: 6px;
-        display: inline-block;
-        width: fit-content;
-    }
-    
-    .main-title {
-        font-family: 'Manrope', sans-serif;
-        font-size: clamp(36px, 4.5vw, 64px);
-        font-weight: 800;
-        line-height: 1.1;
-        letter-spacing: -1.5px;
-        background: linear-gradient(120deg, 
-            var(--emerald) 0%, 
-            var(--fog-blue) 50%,
-            var(--sage-mist) 100%);
-        background-size: 200% auto;
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        animation: title-shimmer 8s ease infinite;
-        margin: 0;
-    }
-    
-    @keyframes title-shimmer {
-        0%, 100% { background-position: 0% 50%; }
-        50% { background-position: 100% 50%; }
-    }
-    
-    .status-bar {
+    /* === TOP STATUS === */
+    .top-status {
         display: flex;
         align-items: center;
-        gap: 12px;
-        padding: 10px 18px;
-        background: rgba(0, 67, 70, 0.3);
-        border: 1px solid rgba(9, 188, 138, 0.2);
-        border-radius: 100px;
-        backdrop-filter: blur(20px);
+        gap: 16px;
+        margin-bottom: 1rem;
     }
     
-    .status-dot {
-        width: 8px;
-        height: 8px;
-        background: var(--emerald);
-        border-radius: 50%;
-        box-shadow: 0 0 0 0 rgba(9, 188, 138, 0.7);
-        animation: pulse-ring 2.5s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
-    }
-    
-    @keyframes pulse-ring {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(9, 188, 138, 0.7); }
-        50% { box-shadow: 0 0 0 8px rgba(9, 188, 138, 0); }
-    }
-    
-    .status-text {
-        font-family: 'Fira Code', monospace;
+    .live-badge {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: 'Inter', sans-serif;
         font-size: 11px;
-        font-weight: 500;
-        color: var(--emerald);
+        font-weight: 600;
+        color: var(--primary-pink);
+        text-transform: uppercase;
         letter-spacing: 0.5px;
     }
     
-    .timestamp {
-        font-family: 'Fira Code', monospace;
-        font-size: 9px;
-        color: rgba(116, 179, 206, 0.4);
-        margin-left: 8px;
-        padding-left: 12px;
-        border-left: 1px solid rgba(116, 179, 206, 0.15);
+    .live-dot {
+        width: 8px;
+        height: 8px;
+        background: var(--primary-pink);
+        border-radius: 50%;
+        animation: pulse 2s ease-in-out infinite;
     }
     
-    /* === METRICS === */
-    .metrics-container {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-        gap: 16px;
-        margin: 2rem 0;
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
     }
     
-    .metric-card {
-        background: linear-gradient(135deg, 
-            rgba(15, 20, 25, 0.9) 0%,
-            rgba(23, 42, 58, 0.3) 100%);
-        border: 1px solid rgba(116, 179, 206, 0.12);
+    .last-updated {
+        font-family: 'Inter', sans-serif;
+        font-size: 11px;
+        color: var(--text-light);
+        letter-spacing: 0.3px;
+    }
+    
+    /* === TITLE === */
+    .main-title {
+        font-family: 'Sora', sans-serif;
+        font-size: clamp(36px, 4vw, 56px);
+        font-weight: 400;
+        line-height: 1.2;
+        color: var(--text-dark);
+        margin: 0 0 2rem 0;
+    }
+    
+    .main-title .highlight {
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--primary-pink), var(--soft-pink));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    
+    /* === CHART SECTION === */
+    .chart-container {
+        background: var(--bg-white);
         border-radius: 16px;
-        padding: 22px 20px;
+        padding: 24px;
+        margin-bottom: 2rem;
+        box-shadow: 0 2px 12px rgba(233, 30, 140, 0.06);
         position: relative;
-        overflow: hidden;
-        transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
     }
     
-    .metric-card::before {
-        content: '';
-        position: absolute;
-        top: 0; left: 0;
-        width: 100%; height: 2px;
-        background: linear-gradient(90deg, 
-            transparent,
-            var(--emerald),
-            transparent);
-        opacity: 0;
-        transition: opacity 0.35s ease;
+    /* === METRICS GRID === */
+    .metrics-row {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 20px;
+        margin-bottom: 2rem;
     }
     
-    .metric-card:hover {
-        transform: translateY(-3px);
-        border-color: rgba(9, 188, 138, 0.3);
-        box-shadow: 
-            0 12px 28px rgba(0, 0, 0, 0.4),
-            0 0 40px rgba(9, 188, 138, 0.1);
-    }
-    
-    .metric-card:hover::before {
-        opacity: 1;
+    .metric-box {
+        background: var(--bg-white);
+        border-radius: 12px;
+        padding: 24px 20px;
+        box-shadow: 0 2px 12px rgba(233, 30, 140, 0.06);
     }
     
     .metric-label {
         font-family: 'Inter', sans-serif;
-        font-size: 10px;
+        font-size: 11px;
         font-weight: 600;
-        color: rgba(116, 179, 206, 0.6);
+        color: var(--text-medium);
         text-transform: uppercase;
-        letter-spacing: 1.2px;
+        letter-spacing: 0.5px;
         margin-bottom: 12px;
-        display: block;
     }
     
     .metric-value {
-        font-family: 'Manrope', sans-serif;
-        font-size: 36px;
-        font-weight: 700;
+        font-family: 'Sora', sans-serif;
+        font-size: 32px;
+        font-weight: 600;
         line-height: 1;
-        margin: 8px 0;
-        letter-spacing: -1px;
-    }
-    
-    .metric-value.positive {
-        background: linear-gradient(135deg, var(--emerald), var(--fog-blue));
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 2px 8px rgba(9, 188, 138, 0.3));
-    }
-    
-    .metric-value.neutral {
-        color: rgba(255, 255, 255, 0.95);
-    }
-    
-    .metric-value.negative {
-        color: rgba(116, 179, 206, 0.8);
+        color: var(--text-dark);
     }
     
     .metric-subtext {
         font-family: 'Inter', sans-serif;
-        font-size: 11px;
-        font-weight: 400;
-        color: rgba(255, 255, 255, 0.35);
-        margin-top: 8px;
-    }
-    
-    /* === SIGNAL CARD === */
-    .signal-card {
-        grid-column: span 2;
-        background: linear-gradient(135deg,
-            rgba(0, 67, 70, 0.4) 0%,
-            rgba(23, 42, 58, 0.3) 50%,
-            rgba(15, 20, 25, 0.9) 100%);
-        border: 1px solid rgba(9, 188, 138, 0.25);
-        position: relative;
-    }
-    
-    .signal-card::after {
-        content: '';
-        position: absolute;
-        inset: -1px;
-        background: linear-gradient(45deg,
-            transparent 30%,
-            rgba(9, 188, 138, 0.15) 50%,
-            transparent 70%);
-        border-radius: 16px;
-        opacity: 0;
-        transition: opacity 0.5s ease;
-        pointer-events: none;
-    }
-    
-    .signal-card:hover::after {
-        opacity: 1;
-        animation: shimmer 2s ease infinite;
-    }
-    
-    @keyframes shimmer {
-        0% { background-position: -200% center; }
-        100% { background-position: 200% center; }
-    }
-    
-    .signal-value {
-        font-family: 'Manrope', sans-serif;
-        font-size: 44px;
-        font-weight: 800;
-        letter-spacing: 0;
-    }
-    
-    .signal-value.momentum {
-        color: var(--emerald);
-        text-shadow: 0 0 30px rgba(9, 188, 138, 0.5);
-    }
-    
-    .signal-value.tactical {
-        color: var(--fog-blue);
-        text-shadow: 0 0 30px rgba(116, 179, 206, 0.5);
-    }
-    
-    .signal-value.neutral {
-        color: var(--sage-mist);
-        text-shadow: 0 0 30px rgba(80, 137, 145, 0.5);
-    }
-    
-    /* === CHART === */
-    .chart-wrapper {
-        background: linear-gradient(135deg,
-            rgba(15, 20, 25, 0.95) 0%,
-            rgba(23, 42, 58, 0.4) 100%);
-        border: 1px solid rgba(116, 179, 206, 0.12);
-        border-radius: 20px;
-        padding: 28px 24px;
-        margin: 2rem 0 1.5rem 0;
-        box-shadow: 
-            0 8px 32px rgba(0, 0, 0, 0.3),
-            inset 0 1px 0 rgba(116, 179, 206, 0.05);
-    }
-    
-    /* === STATS === */
-    .stats-grid {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 14px;
-        padding: 24px;
-        background: linear-gradient(135deg,
-            rgba(23, 42, 58, 0.3),
-            rgba(15, 20, 25, 0.8));
-        border: 1px solid rgba(116, 179, 206, 0.1);
-        border-radius: 16px;
-        margin-top: 1.5rem;
-    }
-    
-    .stat-box {
-        text-align: center;
-        padding: 16px 12px;
-        background: rgba(0, 67, 70, 0.15);
-        border-radius: 12px;
-        border: 1px solid rgba(9, 188, 138, 0.08);
-        transition: all 0.3s ease;
-    }
-    
-    .stat-box:hover {
-        background: rgba(0, 67, 70, 0.25);
-        border-color: rgba(9, 188, 138, 0.2);
-        transform: translateY(-2px);
-    }
-    
-    .stat-number {
-        font-family: 'Manrope', sans-serif;
-        font-size: 26px;
-        font-weight: 700;
-        color: rgba(255, 255, 255, 0.95);
-        letter-spacing: -0.5px;
-    }
-    
-    .stat-desc {
-        font-family: 'Inter', sans-serif;
-        font-size: 10px;
-        font-weight: 500;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        color: rgba(116, 179, 206, 0.6);
+        font-size: 12px;
+        color: var(--text-light);
         margin-top: 6px;
     }
     
+    .metric-value.positive {
+        color: var(--primary-pink);
+    }
+    
+    .metric-value.negative {
+        color: var(--text-medium);
+    }
+    
+    /* === ALLOCATION SECTION === */
+    .allocation-container {
+        background: var(--bg-white);
+        border-radius: 12px;
+        padding: 24px;
+        box-shadow: 0 2px 12px rgba(233, 30, 140, 0.06);
+    }
+    
+    .allocation-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+    }
+    
+    .allocation-title {
+        font-family: 'Inter', sans-serif;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-medium);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .risk-indicator {
+        font-family: 'Inter', sans-serif;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--primary-pink);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .allocation-bar {
+        width: 100%;
+        height: 32px;
+        background: linear-gradient(90deg, 
+            var(--primary-pink) 0%,
+            var(--soft-pink) 50%,
+            var(--light-pink) 100%);
+        border-radius: 8px;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .allocation-label {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        font-family: 'Inter', sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        color: white;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    /* === LEGEND === */
+    .legend-container {
+        position: absolute;
+        top: 24px;
+        right: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: 'Inter', sans-serif;
+        font-size: 12px;
+        color: var(--text-medium);
+    }
+    
+    .legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+    }
+    
+    .legend-dot.system {
+        background: var(--primary-pink);
+    }
+    
+    .legend-dot.bitcoin {
+        background: var(--light-pink);
+    }
+    
+    .legend-performance {
+        font-weight: 600;
+        margin-left: 4px;
+    }
+    
+    .legend-performance.positive {
+        color: var(--primary-pink);
+    }
+    
     /* === RESPONSIVE === */
-    @media (max-width: 1400px) {
-        .metrics-container {
+    @media (max-width: 1200px) {
+        .metrics-row {
             grid-template-columns: repeat(3, 1fr);
         }
     }
     
-    @media (max-width: 900px) {
-        .metrics-container {
-            grid-template-columns: repeat(2, 1fr);
-        }
-        .signal-card {
-            grid-column: span 1;
-        }
-    }
-    
-    @media (max-width: 600px) {
+    @media (max-width: 768px) {
         .main {
             padding: 1.5rem !important;
         }
-        .header-container {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 1rem;
-        }
-        .metrics-container {
+        
+        .metrics-row {
             grid-template-columns: 1fr;
         }
-        .stats-grid {
-            grid-template-columns: repeat(2, 1fr);
+        
+        .legend-container {
+            position: static;
+            flex-direction: row;
+            margin-top: 16px;
         }
     }
     
     /* === ANIMATIONS === */
-    @keyframes slide-up {
+    @keyframes fadeIn {
         from {
             opacity: 0;
-            transform: translateY(24px);
+            transform: translateY(10px);
         }
         to {
             opacity: 1;
@@ -410,37 +299,17 @@ st.markdown("""
         }
     }
     
-    .metric-card, .chart-wrapper, .stats-grid {
-        animation: slide-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    .metric-box, .chart-container, .allocation-container {
+        animation: fadeIn 0.5s ease-out backwards;
     }
     
-    .metric-card:nth-child(1) { animation-delay: 0.05s; }
-    .metric-card:nth-child(2) { animation-delay: 0.1s; }
-    .metric-card:nth-child(3) { animation-delay: 0.15s; }
-    .metric-card:nth-child(4) { animation-delay: 0.2s; }
-    .metric-card:nth-child(5) { animation-delay: 0.25s; }
-    .metric-card:nth-child(6) { animation-delay: 0.3s; }
-    .chart-wrapper { animation-delay: 0.35s; }
-    .stats-grid { animation-delay: 0.4s; }
-    
-    /* === SCROLLBAR === */
-    ::-webkit-scrollbar {
-        width: 10px;
-        height: 10px;
-    }
-    
-    ::-webkit-scrollbar-track {
-        background: rgba(23, 42, 58, 0.3);
-    }
-    
-    ::-webkit-scrollbar-thumb {
-        background: linear-gradient(180deg, var(--emerald), var(--sage-mist));
-        border-radius: 10px;
-    }
-    
-    ::-webkit-scrollbar-thumb:hover {
-        background: linear-gradient(180deg, var(--fog-blue), var(--emerald));
-    }
+    .metric-box:nth-child(1) { animation-delay: 0.05s; }
+    .metric-box:nth-child(2) { animation-delay: 0.1s; }
+    .metric-box:nth-child(3) { animation-delay: 0.15s; }
+    .metric-box:nth-child(4) { animation-delay: 0.2s; }
+    .metric-box:nth-child(5) { animation-delay: 0.25s; }
+    .chart-container { animation-delay: 0.1s; }
+    .allocation-container { animation-delay: 0.3s; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -463,10 +332,12 @@ def load_data():
             if start_btc > 0.000001:
                 df['BTC_Equity'] = df['BTC_Equity'] / start_btc
         return df
-    except: return pd.DataFrame()
+    except: 
+        return pd.DataFrame()
 
 def calc_metrics(s):
-    if s.empty: return 0,0,0,0,0
+    if s.empty: 
+        return 0, 0, 0, 0, 0
     net = (s.iloc[-1] - 1) * 100
     daily = s.pct_change().dropna()
     sharpe = (daily.mean() / daily.std()) * np.sqrt(365) if daily.std() != 0 else 0
@@ -489,181 +360,126 @@ if not df.empty:
     raw_state = df['State'].iloc[-1]
     
     if pd.isna(raw_state) or raw_state is None:
-        raw_state = "CASH"
-        sys_desc, sig_class = "NEUTRAL", "neutral"
-    elif "MDS" in str(raw_state): 
-        sys_desc, sig_class = "MOMENTUM", "momentum"
-    elif "MRS" in str(raw_state): 
-        sys_desc, sig_class = "TACTICAL", "tactical"
-    else: 
-        sys_desc, sig_class = "NEUTRAL", "neutral"
+        current_position = "CASH"
+    elif "MDS" in str(raw_state):
+        # Extract asset from MDS state (e.g., "MDS_BTC" -> "BTC")
+        current_position = str(raw_state).replace("MDS_", "").replace("MRS_", "")
+    else:
+        current_position = str(raw_state)
     
     try:
         last_update = df.index[-1].strftime('%Y-%m-%d %H:%M')
     except:
         last_update = str(df.index[-1])[:16]
+    
+    # Calculate YTD return
+    ytd_start = df.index[0]
+    ytd_return = sys_ret  # Using net return for Year to Date
 
-    # --- HEADER ---
+    # --- TOP STATUS ---
     st.markdown(f"""
-    <div class="header-container">
-        <div class="title-section">
-            <div class="system-tag">ADAPTIVE QUANTITATIVE ENGINE V2.0</div>
-            <h1 class="main-title">TWO-PHASE ADAPTIVE SYSTEM</h1>
+    <div class="top-status">
+        <div class="live-badge">
+            <div class="live-dot"></div>
+            <span>LIVE SYSTEM</span>
         </div>
-        <div class="status-bar">
-            <div class="status-dot"></div>
-            <span class="status-text">LIVE EXECUTION</span>
-            <span class="timestamp">{last_update} UTC</span>
-        </div>
+        <div class="last-updated">Last Updated: {last_update} UTC</div>
     </div>
     """, unsafe_allow_html=True)
 
-    # --- METRICS ---
-    st.markdown(f"""
-    <div class="metrics-container">
-        <div class="metric-card">
-            <span class="metric-label">Net Profit</span>
-            <div class="metric-value positive">{sys_ret:,.0f}%</div>
-            <div class="metric-subtext">vs BTC {btc_ret:+,.0f}%</div>
-        </div>
-        <div class="metric-card">
-            <span class="metric-label">Sharpe Ratio</span>
-            <div class="metric-value neutral">{sys_shrp:.2f}</div>
-            <div class="metric-subtext">Risk Adjusted</div>
-        </div>
-        <div class="metric-card">
-            <span class="metric-label">Sortino Ratio</span>
-            <div class="metric-value neutral">{sys_sort:.2f}</div>
-            <div class="metric-subtext">Downside Protection</div>
-        </div>
-        <div class="metric-card">
-            <span class="metric-label">Omega Ratio</span>
-            <div class="metric-value neutral">{sys_omega:.2f}</div>
-            <div class="metric-subtext">Win/Loss Magnitude</div>
-        </div>
-        <div class="metric-card">
-            <span class="metric-label">Max Drawdown</span>
-            <div class="metric-value negative">{sys_dd:.1f}%</div>
-            <div class="metric-subtext">Peak to Valley</div>
-        </div>
-        <div class="metric-card signal-card">
-            <span class="metric-label">Current Signal</span>
-            <div class="signal-value {sig_class}">{raw_state}</div>
-            <div class="metric-subtext">{sys_desc} PHASE ACTIVE</div>
-        </div>
-    </div>
+    # --- TITLE ---
+    st.markdown("""
+    <h1 class="main-title">Two Phase <span class="highlight">Adaptive</span></h1>
     """, unsafe_allow_html=True)
 
     # --- CHART ---
-    st.markdown('<div class="chart-wrapper">', unsafe_allow_html=True)
+    st.markdown('<div class="chart-container">', unsafe_allow_html=True)
+    
+    # Add legend in top right
+    st.markdown(f"""
+    <div class="legend-container">
+        <div class="legend-item">
+            <div class="legend-dot system"></div>
+            <span>System <span class="legend-performance positive">+{sys_ret:.1f}%</span></span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-dot bitcoin"></div>
+            <span>Bitcoin <span class="legend-performance positive">+{btc_ret:.1f}%</span></span>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
     
     fig = go.Figure()
     dates = df.index
     vals = df['System_Equity']
+    btc_vals = df['BTC_Equity']
 
-    # Gradient fill
+    # System line
     fig.add_trace(go.Scatter(
-        x=dates, y=vals,
-        fill='tozeroy',
-        fillcolor='rgba(9, 188, 138, 0.08)',
-        line=dict(width=0),
-        showlegend=False,
-        hoverinfo='skip'
+        x=dates, y=vals, 
+        mode='lines',
+        name='System',
+        line=dict(color='#E91E8C', width=2.5),
+        hovertemplate='<b>System</b><br>%{y:.2f}x<extra></extra>'
     ))
 
-    # Glow effect
-    for i in range(1, 4):
-        width = 2.5 + (i * 0.5)
-        opacity = 0.12 - (i * 0.03)
-        fig.add_trace(go.Scatter(
-            x=dates, y=vals, mode='lines',
-            line=dict(color='#09BC8A', width=width), 
-            opacity=opacity, hoverinfo='skip', showlegend=False
-        ))
-
-    # Main line
+    # Bitcoin line
     fig.add_trace(go.Scatter(
-        x=dates, y=vals, mode='lines', name='TPAS',
-        line=dict(color='#09BC8A', width=3),
-        text=df['State'],
-        hovertemplate='<b style="color:#09BC8A">%{y:.2f}x</b><br>'+
-                      '<span style="color:#74B3CE">%{text}</span>'+
-                      '<extra></extra>'
+        x=dates, y=btc_vals,
+        mode='lines',
+        name='Bitcoin',
+        line=dict(color='#FFB4D1', width=2),
+        hovertemplate='<b>Bitcoin</b><br>%{y:.2f}x<extra></extra>'
     ))
-
-    # BTC
+    
+    # Pulsing dot at latest system point
     fig.add_trace(go.Scatter(
-        x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
-        line=dict(color='rgba(116, 179, 206, 0.25)', width=1.5, dash='dot'),
-        hovertemplate='<span style="color:#74B3CE">BTC %{y:.2f}x</span><extra></extra>'
+        x=[dates[-1]],
+        y=[vals.iloc[-1]],
+        mode='markers',
+        name='Current',
+        marker=dict(
+            color='#E91E8C',
+            size=10,
+            line=dict(color='white', width=2)
+        ),
+        hoverinfo='skip',
+        showlegend=False
     ))
 
     fig.update_layout(
-        height=480,
-        template="plotly_dark",
+        height=400,
+        template="plotly_white",
         paper_bgcolor='rgba(0,0,0,0)',
         plot_bgcolor='rgba(0,0,0,0)',
-        margin=dict(l=20, r=100, t=20, b=50),
+        margin=dict(l=40, r=40, t=60, b=40),
         hovermode="x unified",
         showlegend=False,
         
         xaxis=dict(
-            title=dict(
-                text="",
-                font=dict(family='Inter', size=10, color='rgba(116, 179, 206, 0.5)')
-            ),
             showgrid=True,
-            gridcolor='rgba(116, 179, 206, 0.06)',
+            gridcolor='rgba(233, 30, 140, 0.08)',
             gridwidth=1,
             zeroline=False,
-            color='rgba(116, 179, 206, 0.5)',
-            tickfont=dict(family='Fira Code', size=9)
+            color='#9B9B9B',
+            tickfont=dict(family='Inter', size=10)
         ),
         yaxis=dict(
-            title=dict(
-                text="",
-                font=dict(family='Inter', size=10, color='rgba(116, 179, 206, 0.5)')
-            ),
             type='log',
             showgrid=True,
-            gridcolor='rgba(116, 179, 206, 0.06)',
+            gridcolor='rgba(233, 30, 140, 0.08)',
             gridwidth=1,
             zeroline=False,
-            color='rgba(116, 179, 206, 0.5)',
-            tickfont=dict(family='Fira Code', size=9),
-            range=[np.log10(0.8), np.log10(vals.max() * 1.3)]
+            color='#9B9B9B',
+            tickfont=dict(family='Inter', size=10),
+            range=[np.log10(0.8), np.log10(max(vals.max(), btc_vals.max()) * 1.2)]
         )
-    )
-    
-    # Labels
-    last_x = dates[-1]
-    last_sys = vals.iloc[-1]
-    last_btc = df['BTC_Equity'].iloc[-1]
-    
-    fig.add_annotation(
-        x=last_x, y=last_sys,
-        text=f"<b>TPAS</b><br>{last_sys:.1f}x",
-        showarrow=False,
-        xanchor="left",
-        xshift=12,
-        font=dict(family="Manrope", size=13, color="#09BC8A"),
-        align="left"
-    )
-    
-    fig.add_annotation(
-        x=last_x, y=last_btc,
-        text=f"BTC<br>{last_btc:.1f}x",
-        showarrow=False,
-        xanchor="left",
-        xshift=12,
-        font=dict(family="Inter", size=11, color="rgba(116, 179, 206, 0.5)"),
-        align="left"
     )
     
     fig.update_layout(
         hoverlabel=dict(
-            bgcolor="rgba(15, 20, 25, 0.95)",
-            bordercolor="rgba(9, 188, 138, 0.3)",
+            bgcolor="white",
+            bordercolor="#E91E8C",
             font_family="Inter",
             font_size=11
         )
@@ -671,29 +487,44 @@ if not df.empty:
     
     st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
     st.markdown('</div>', unsafe_allow_html=True)
-    
-    # --- STATS ---
-    total_days = (df.index[-1] - df.index[0]).days
-    annual_return = (sys_ret / (total_days / 365)) if total_days > 0 else 0
-    win_rate = (df['System_Equity'].pct_change() > 0).mean() * 100
-    
+
+    # --- METRICS ROW ---
     st.markdown(f"""
-    <div class="stats-grid">
-        <div class="stat-box">
-            <div class="stat-number">{total_days:,}</div>
-            <div class="stat-desc">Trading Days</div>
+    <div class="metrics-row">
+        <div class="metric-box">
+            <div class="metric-label">Net Profit</div>
+            <div class="metric-value positive">+{sys_ret:.1f}%</div>
+            <div class="metric-subtext">Year to Date</div>
         </div>
-        <div class="stat-box">
-            <div class="stat-number">{annual_return:.1f}%</div>
-            <div class="stat-desc">Annual Return</div>
+        <div class="metric-box">
+            <div class="metric-label">Max Drawdown</div>
+            <div class="metric-value negative">{sys_dd:.1f}%</div>
+            <div class="metric-subtext">Conservative</div>
         </div>
-        <div class="stat-box">
-            <div class="stat-number">{win_rate:.1f}%</div>
-            <div class="stat-desc">Win Rate</div>
+        <div class="metric-box">
+            <div class="metric-label">Omega</div>
+            <div class="metric-value">{sys_omega:.2f}</div>
         </div>
-        <div class="stat-box">
-            <div class="stat-number">{df['System_Equity'].iloc[-1]:.1f}x</div>
-            <div class="stat-desc">Total Multiple</div>
+        <div class="metric-box">
+            <div class="metric-label">Sortino</div>
+            <div class="metric-value">{sys_sort:.2f}</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric-label">Sharpe</div>
+            <div class="metric-value">{sys_shrp:.2f}</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # --- ALLOCATION ---
+    st.markdown(f"""
+    <div class="allocation-container">
+        <div class="allocation-header">
+            <div class="allocation-title">Current Allocation</div>
+            <div class="risk-indicator">Risk ON</div>
+        </div>
+        <div class="allocation-bar">
+            <div class="allocation-label">{current_position} 100%</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
