@@ -266,6 +266,38 @@ else:
     except:
         last_update = str(df.index[-1])[:16]
 
+# --- DYNAMIC ALLOCATION LOGIC ---
+pos_upper = current_position.upper()
+
+if "BTC" in pos_upper:
+    risk_status = "RISK ON"
+    risk_color = "#22d3ee" # Cyan
+    bar_gradient = "linear-gradient(90deg, #2563eb, #22d3ee)" # Blue -> Cyan
+    alloc_legend_html = f'<span style="color: #22d3ee;">BTC 100%</span>'
+    shadow_color = "rgba(34, 211, 238, 0.5)"
+
+elif "ETH" in pos_upper:
+    risk_status = "RISK ON"
+    risk_color = "#c084fc" # Purple
+    bar_gradient = "linear-gradient(90deg, #7c3aed, #c084fc)" # Violet -> Purple
+    alloc_legend_html = f'<span style="color: #c084fc;">ETH 100%</span>'
+    shadow_color = "rgba(192, 132, 252, 0.5)"
+
+elif "SOL" in pos_upper:
+    risk_status = "RISK ON"
+    risk_color = "#34d399" # Emerald
+    bar_gradient = "linear-gradient(90deg, #059669, #34d399)" # Green -> Emerald
+    alloc_legend_html = f'<span style="color: #34d399;">SOL 100%</span>'
+    shadow_color = "rgba(52, 211, 153, 0.5)"
+
+else:
+    # Default to CASH (Risk Off)
+    risk_status = "RISK OFF"
+    risk_color = "#94a3b8" # Slate
+    bar_gradient = "linear-gradient(90deg, #334155, #64748b)" # Slate Gradient
+    alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
+    shadow_color = "rgba(148, 163, 184, 0.2)"
+
 # === LAYOUT STRUCTURE ===
 
 # 1. HEADER
@@ -353,11 +385,28 @@ fig.update_layout(
     template="plotly_dark",
     paper_bgcolor='rgba(0,0,0,0)',
     plot_bgcolor='rgba(0,0,0,0)',
-    margin=dict(l=0, r=0, t=20, b=0),
+    margin=dict(l=40, r=20, t=20, b=40),
     showlegend=False,
     hovermode="x unified",
-    xaxis=dict(showgrid=False, showline=False, showticklabels=False, zeroline=False),
-    yaxis=dict(showgrid=False, showline=False, showticklabels=False, zeroline=False),
+    xaxis=dict(
+        showgrid=True, 
+        gridcolor='rgba(255,255,255,0.05)',
+        showline=True, 
+        linewidth=1, 
+        linecolor='rgba(255,255,255,0.1)',
+        showticklabels=True,
+        tickfont=dict(color='#64748b', size=10)
+    ),
+    yaxis=dict(
+        type='log', 
+        showgrid=True, 
+        gridcolor='rgba(255,255,255,0.05)',
+        showline=True, 
+        linewidth=1, 
+        linecolor='rgba(255,255,255,0.1)',
+        showticklabels=True,
+        tickfont=dict(color='#64748b', size=10)
+    ),
 )
 
 # Render Chart
@@ -410,17 +459,13 @@ with c3:
     <div style="padding-left: 10px;">
         <div class="alloc-header">
             <span class="alloc-title">Current Allocation</span>
-            <span class="alloc-status">RISK ON</span>
+            <span class="alloc-status" style="color: {risk_color};">{risk_status}</span>
         </div>
         <div class="alloc-bar-bg">
-            <div class="layer-1"></div>
-            <div class="layer-2"></div>
-            <div class="layer-3"></div>
+            <div style="position: absolute; height: 100%; width: 100%; background: {bar_gradient}; border-radius: 999px; z-index: 3; box-shadow: 0 0 15px {shadow_color};"></div>
         </div>
         <div class="alloc-legend">
-            <span style="color: #60a5fa;">BTC 45%</span>
-            <span style="color: #c084fc;">ETH 30%</span>
-            <span style="color: #34d399; opacity: 0.6;">Cash 25%</span>
+            {alloc_legend_html}
         </div>
     </div>
     """, unsafe_allow_html=True)
