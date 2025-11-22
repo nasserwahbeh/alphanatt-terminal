@@ -125,7 +125,7 @@ last_date = raw_df.index[-1].strftime('%Y-%m-%d') if not raw_df.empty else "Load
 st.markdown(f"""
 <div class="header-container">
     <div style="max-width: 80%;">
-        <div class="long-desc">Global Liquidity Fair Value Analysis Via M2 Polynomial Regression</div>
+        <div class="long-desc">Macroeconomic Fair Value Analysis Via M2 Money Supply Polynomial Regression</div>
         <div class="main-title grad-palette-text" style="font-size: 64px;">Bitcoin Fair Value Model</div>
     </div>
     <div style="text-align:right;">
