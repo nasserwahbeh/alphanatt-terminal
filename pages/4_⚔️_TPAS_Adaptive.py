@@ -19,7 +19,7 @@ st.set_page_config(
 # --- LIQUID AETHER CSS ---
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     
     /* === GLOBAL & BACKGROUND === */
     .stApp {
@@ -60,36 +60,38 @@ st.markdown("""
     .header-container {
         display: flex;
         justify-content: space-between;
-        align-items: center; /* Vertically center the title and the right info */
+        align-items: center;
         width: 100%;
         padding-top: 1rem;
     }
 
     .main-title {
         font-size: 4rem;
-        font-weight: 100; /* Thin */
+        font-weight: 200;
         color: white;
         letter-spacing: -0.02em;
         line-height: 1;
         margin: 0;
+        text-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
     }
     .title-gradient {
-        font-weight: 500;
+        font-weight: 700;
         background: linear-gradient(to right, #67e8f9, #c084fc);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 0 15px rgba(34,211,238,0.3));
+        filter: drop-shadow(0 0 25px rgba(34,211,238,0.6));
     }
 
     .lorem-text {
         text-align: left;
-        color: #64748b;
-        font-size: 0.9rem;
-        font-weight: 400;
+        color: #e2e8f0;
+        font-size: 1rem;
+        font-weight: 500;
         letter-spacing: 0.05em;
         margin-top: 0.5rem;
         width: 100%;
-        opacity: 0.8;
+        opacity: 0.9;
+        text-shadow: 0 0 10px rgba(226, 232, 240, 0.3);
     }
 
     /* Top Right Info Block */
@@ -98,7 +100,6 @@ st.markdown("""
         flex-direction: column;
         align-items: flex-end;
         gap: 6px;
-        /* No top padding needed if aligned center/flex-end with a huge title */
     }
     
     /* Live Indicator with Ping */
@@ -107,15 +108,16 @@ st.markdown("""
         align-items: center;
         gap: 8px;
         font-size: 12px;
-        font-weight: 700;
+        font-weight: 800;
         letter-spacing: 0.1em;
         color: #22d3ee; /* Cyan-400 */
         text-transform: uppercase;
-        background: rgba(34, 211, 238, 0.1);
-        padding: 6px 12px;
+        background: rgba(34, 211, 238, 0.15);
+        padding: 8px 16px;
         border-radius: 99px;
-        border: 1px solid rgba(34, 211, 238, 0.2);
-        box-shadow: 0 0 15px rgba(34, 211, 238, 0.2);
+        border: 1px solid rgba(34, 211, 238, 0.4);
+        box-shadow: 0 0 20px rgba(34, 211, 238, 0.4);
+        text-shadow: 0 0 8px rgba(34, 211, 238, 0.8);
     }
     .ping-dot {
         position: relative;
@@ -123,6 +125,7 @@ st.markdown("""
         height: 8px;
         background: #22d3ee;
         border-radius: 50%;
+        box-shadow: 0 0 10px #22d3ee;
     }
     .ping-dot::after {
         content: ''; position: absolute; inset: -4px; border-radius: 50%;
@@ -131,9 +134,11 @@ st.markdown("""
     @keyframes ping { 75%, 100% { transform: scale(2); opacity: 0; } }
 
     .update-text {
-        font-size: 10px;
-        color: #64748b;
+        font-size: 11px;
+        font-weight: 600;
+        color: #94a3b8;
         font-family: monospace;
+        text-shadow: 0 0 5px rgba(148, 163, 184, 0.5);
     }
 
     /* === PILL METRICS (Bottom Left) === */
@@ -143,9 +148,9 @@ st.markdown("""
     }
     .floating-pill {
         flex: 1;
-        background: rgba(255, 255, 255, 0.02);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.05);
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 24px;
         padding: 20px;
         display: flex;
@@ -154,34 +159,35 @@ st.markdown("""
         justify-content: center;
         position: relative;
         overflow: hidden;
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
     }
     
     /* Custom Glow for Net Profit */
     .pill-glow-cyan {
-        box-shadow: 0 0 30px -5px rgba(34, 211, 238, 0.15);
-        border-color: rgba(34, 211, 238, 0.2);
+        box-shadow: 0 0 40px -5px rgba(34, 211, 238, 0.2);
+        border-color: rgba(34, 211, 238, 0.3);
     }
 
     .floating-pill::before {
         content: ''; position: absolute; inset: 0;
-        background: linear-gradient(to right, rgba(6,182,212,0.1), rgba(168,85,247,0.1));
+        background: linear-gradient(to right, rgba(6,182,212,0.15), rgba(168,85,247,0.15));
         opacity: 0; transition: opacity 0.5s; filter: blur(20px);
     }
     .floating-pill:hover::before { opacity: 1; }
     
-    /* Added text-shadow for glow effect */
+    /* High Intensity Text Styles */
     .pill-label { 
-        font-size: 10px; font-weight: 600; color: #94a3b8; 
-        letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; z-index: 1; 
-        text-shadow: 0 0 5px rgba(148, 163, 184, 0.3);
+        font-size: 11px; font-weight: 800; color: #cbd5e1; 
+        letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 6px; z-index: 1; 
+        text-shadow: 0 0 10px rgba(203, 213, 225, 0.4);
     }
     .pill-value { 
-        font-size: 2rem; font-weight: 300; color: white; z-index: 1; 
-        text-shadow: 0 0 15px rgba(255, 255, 255, 0.3);
+        font-size: 2.2rem; font-weight: 600; color: white; z-index: 1; 
+        text-shadow: 0 0 25px rgba(255, 255, 255, 0.6);
     }
     .pill-sub { 
-        font-size: 10px; color: #64748b; z-index: 1; margin-top: 4px; 
-        text-shadow: 0 0 5px rgba(100, 116, 139, 0.3);
+        font-size: 11px; font-weight: 600; color: #94a3b8; z-index: 1; margin-top: 4px; 
+        text-shadow: 0 0 8px rgba(148, 163, 184, 0.4);
     }
 
     /* === RATIOS (Bottom Middle) === */
@@ -191,47 +197,48 @@ st.markdown("""
         align-items: center;
         height: 100%;
         padding: 0 20px;
-        border-left: 1px dashed rgba(255,255,255,0.1);
-        border-right: 1px dashed rgba(255,255,255,0.1);
+        border-left: 1px dashed rgba(255,255,255,0.2);
+        border-right: 1px dashed rgba(255,255,255,0.2);
     }
     .ratio-item { text-align: center; }
     .ratio-val { 
-        font-size: 1.5rem; font-weight: 300; color: white; display: block;
-        text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+        font-size: 1.6rem; font-weight: 600; color: white; display: block;
+        text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
     }
     .ratio-lbl { 
-        font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em; 
-        text-shadow: 0 0 5px rgba(148, 163, 184, 0.3);
+        font-size: 11px; font-weight: 800; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.15em; 
+        text-shadow: 0 0 10px rgba(203, 213, 225, 0.4);
     }
 
     /* === ALLOCATION (Bottom Right) === */
     .allocation-container {
         padding: 20px;
         border-radius: 24px;
-        border: 1px solid rgba(255, 255, 255, 0.05);
-        background: rgba(255, 255, 255, 0.01);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.02);
         transition: all 0.3s ease;
     }
     
     .alloc-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
     .alloc-title { 
-        font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em; 
-        text-shadow: 0 0 5px rgba(148, 163, 184, 0.3);
+        font-size: 11px; font-weight: 800; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.15em; 
+        text-shadow: 0 0 10px rgba(203, 213, 225, 0.4);
     }
-    .alloc-status { font-size: 10px; font-family: monospace; font-weight: bold; }
+    .alloc-status { font-size: 11px; font-family: monospace; font-weight: 800; letter-spacing: 0.05em; }
     
     .alloc-bar-bg {
         height: 12px; width: 100%;
-        background: rgba(15, 23, 42, 0.5);
+        background: rgba(15, 23, 42, 0.6);
         border-radius: 999px;
         position: relative;
         overflow: hidden;
-        border: 1px solid rgba(255,255,255,0.05);
+        border: 1px solid rgba(255,255,255,0.1);
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
     }
     .alloc-legend { 
         display: flex; justify-content: space-between; margin-top: 8px; 
-        font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em;
-        text-shadow: 0 0 8px rgba(255, 255, 255, 0.2); 
+        font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+        text-shadow: 0 0 12px rgba(255, 255, 255, 0.3); 
     }
 </style>
 
@@ -321,36 +328,35 @@ risk_color = "#94a3b8"
 bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
 alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
 shadow_color = "rgba(148, 163, 184, 0.2)"
-alloc_box_shadow = "0 0 20px rgba(148, 163, 184, 0.1)" 
+alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)" 
 
 if "BTC" in pos_upper:
     risk_status = "RISK ON"
     risk_color = "#22d3ee" 
     bar_gradient = "linear-gradient(90deg, #2563eb, #22d3ee)"
     alloc_legend_html = f'<span style="color: #22d3ee;">BTC 100%</span>'
-    shadow_color = "rgba(34, 211, 238, 0.5)"
-    alloc_box_shadow = "0 0 30px rgba(34, 211, 238, 0.2), inset 0 0 20px rgba(34, 211, 238, 0.05)"
+    shadow_color = "rgba(34, 211, 238, 0.6)"
+    alloc_box_shadow = "0 0 40px rgba(34, 211, 238, 0.25), inset 0 0 20px rgba(34, 211, 238, 0.1)"
 
 elif "ETH" in pos_upper:
     risk_status = "RISK ON"
     risk_color = "#c084fc" 
     bar_gradient = "linear-gradient(90deg, #7c3aed, #c084fc)"
     alloc_legend_html = f'<span style="color: #c084fc;">ETH 100%</span>'
-    shadow_color = "rgba(192, 132, 252, 0.5)"
-    alloc_box_shadow = "0 0 30px rgba(192, 132, 252, 0.2), inset 0 0 20px rgba(192, 132, 252, 0.05)"
+    shadow_color = "rgba(192, 132, 252, 0.6)"
+    alloc_box_shadow = "0 0 40px rgba(192, 132, 252, 0.25), inset 0 0 20px rgba(192, 132, 252, 0.1)"
 
 elif "SOL" in pos_upper:
     risk_status = "RISK ON"
     risk_color = "#34d399" 
     bar_gradient = "linear-gradient(90deg, #059669, #34d399)"
     alloc_legend_html = f'<span style="color: #34d399;">SOL 100%</span>'
-    shadow_color = "rgba(52, 211, 153, 0.5)"
-    alloc_box_shadow = "0 0 30px rgba(52, 211, 153, 0.2), inset 0 0 20px rgba(52, 211, 153, 0.05)"
+    shadow_color = "rgba(52, 211, 153, 0.6)"
+    alloc_box_shadow = "0 0 40px rgba(52, 211, 153, 0.25), inset 0 0 20px rgba(52, 211, 153, 0.1)"
 
 # === LAYOUT STRUCTURE ===
 
 # 1. HEADER
-# Combine Title and Right Info into one flex row, then Lorem Ipsum below
 st.markdown(f"""
 <div style="width: 100%;">
     <div class="header-container">
@@ -372,7 +378,7 @@ st.markdown("---")
 # 2. MAIN CHART
 fig = go.Figure()
 
-# Bitcoin (Background) - No Fill
+# Bitcoin (Background)
 fig.add_trace(go.Scatter(
     x=dates, y=btc_vals,
     mode='lines',
@@ -381,16 +387,14 @@ fig.add_trace(go.Scatter(
     hoverinfo='y'
 ))
 
-# System (Foreground) - No Fill, Thinner Line
+# System (Foreground)
 fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
     name='System',
-    line=dict(color='#22d3ee', width=2), # Thinner line
+    line=dict(color='#22d3ee', width=2),
     hovertemplate='System: %{y:.2f}x<extra></extra>'
 ))
-
-# REMOVED THE PULSING DOT LOGIC HERE AS REQUESTED
 
 fig.update_layout(
     height=450,
@@ -405,30 +409,30 @@ fig.update_layout(
         xanchor="left",
         x=0.01,
         bgcolor="rgba(0,0,0,0)",
-        font=dict(color='#64748b')
+        font=dict(color='#cbd5e1', size=12, family="Inter") # Bolder legend text
     ),
     hovermode="x unified",
     xaxis=dict(
-        title=dict(text="Date", font=dict(color='#64748b', size=10)),
+        title=dict(text="Date", font=dict(color='#e2e8f0', size=12, family="Inter")), # Bolder title
         showgrid=True, 
-        gridcolor='rgba(255,255,255,0.05)',
+        gridcolor='rgba(255,255,255,0.08)', # Slightly more visible grid
         showline=True, 
         linewidth=1, 
-        linecolor='rgba(255,255,255,0.1)',
+        linecolor='rgba(255,255,255,0.2)',
         showticklabels=True,
-        tickfont=dict(color='#64748b', size=10)
+        tickfont=dict(color='#cbd5e1', size=11, family="Inter") # Bolder ticks
     ),
     yaxis=dict(
-        title=dict(text="Equity (Log)", font=dict(color='#64748b', size=10)),
+        title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")), # Bolder title
         type='log',
         range=[0, 4], 
         showgrid=True, 
-        gridcolor='rgba(255,255,255,0.05)',
+        gridcolor='rgba(255,255,255,0.08)',
         showline=True, 
         linewidth=1, 
-        linecolor='rgba(255,255,255,0.1)',
+        linecolor='rgba(255,255,255,0.2)',
         showticklabels=True,
-        tickfont=dict(color='#64748b', size=10)
+        tickfont=dict(color='#cbd5e1', size=11, family="Inter") # Bolder ticks
     ),
 )
 
@@ -449,7 +453,7 @@ with c1:
         </div>
         <div class="floating-pill">
             <div class="pill-label">Max Drawdown</div>
-            <div class="pill-value" style="color: #f472b6;">{sys_dd:.1f}%</div>
+            <div class="pill-value" style="color: #f472b6; text-shadow: 0 0 25px rgba(244, 114, 182, 0.5);">{sys_dd:.1f}%</div>
             <div class="pill-sub">Conservative</div>
         </div>
     </div>
@@ -474,15 +478,14 @@ with c2:
     """, unsafe_allow_html=True)
 
 with c3:
-    # Added text-shadow and dynamic box-shadow to allocation-container
     st.markdown(f"""
     <div class="allocation-container" style="box-shadow: {alloc_box_shadow};">
         <div class="alloc-header">
             <span class="alloc-title">Current Allocation</span>
-            <span class="alloc-status" style="color: {risk_color}; text-shadow: 0 0 10px {risk_color};">{risk_status}</span>
+            <span class="alloc-status" style="color: {risk_color}; text-shadow: 0 0 15px {risk_color};">{risk_status}</span>
         </div>
         <div class="alloc-bar-bg">
-            <div style="position: absolute; height: 100%; width: 100%; background: {bar_gradient}; border-radius: 999px; z-index: 3; box-shadow: 0 0 15px {shadow_color};"></div>
+            <div style="position: absolute; height: 100%; width: 100%; background: {bar_gradient}; border-radius: 999px; z-index: 3; box-shadow: 0 0 20px {shadow_color};"></div>
         </div>
         <div class="alloc-legend">
             {alloc_legend_html}
