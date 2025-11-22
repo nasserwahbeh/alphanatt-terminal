@@ -370,7 +370,8 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
+    <div class="lorem-text">A sophisticated cryptocurrency rotation system that dynamically allocates capital to the strongest trending major cryptocurrencies using multi-layered relative strength analysis and adaptive filtering techniques.
+</div>
 </div>
 """, unsafe_allow_html=True)
 
