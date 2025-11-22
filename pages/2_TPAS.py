@@ -392,8 +392,8 @@ fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
     name='System', 
-    line=dict(color='#ffffff', width=2),
-    showlegend=False, 
+    line=dict(color='#ffffff', width=1),
+    showlegend=True, 
     hoverinfo='all' 
 ))
 
@@ -406,7 +406,7 @@ fig.add_trace(go.Scatter(
     x=dates, y=sys_risk_on,
     mode='lines',
     name='Risk On', 
-    line=dict(color='#22d3ee', width=2),
+    line=dict(color='#22d3ee', width=1),
     showlegend=False,
     hoverinfo='skip'
 ))
@@ -425,7 +425,7 @@ for i in range(glow_steps):
     fig.add_trace(go.Scatter(
         x=dates, y=offset_vals,
         mode='lines',
-        line=dict(width=2, color=f'rgba(255, 255, 255, {alpha:.3f})'),
+        line=dict(width=1, color=f'rgba(255, 255, 255, {alpha:.3f})'),
         hoverinfo='skip',
         showlegend=False
     ))
@@ -439,7 +439,7 @@ for i in range(glow_steps):
     fig.add_trace(go.Scatter(
         x=dates, y=offset_vals,
         mode='lines',
-        line=dict(width=2, color=f'rgba(34, 211, 238, {alpha:.3f})'),
+        line=dict(width=1, color=f'rgba(34, 211, 238, {alpha:.3f})'),
         hoverinfo='skip',
         showlegend=False
     ))
