@@ -57,7 +57,34 @@ st.markdown("""
     
     /* SIGNAL COLORS */
     .sig-active { color: #00F0FF; text-shadow: 0 0 20px rgba(0, 240, 255, 0.3); }
-    .sig-cash { color: #FF0080; text-shadow: 0 0 20px rgba(255, 0, 128, 0.3); }
+    .sig-cash { color: #FFFFFF; text-shadow: 0 0 20px rgba(255, 255, 255, 0.3); }
+    .sig-gold { color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.3); }
+    
+    /* CENTERED SIGNAL CONTAINER */
+    .signal-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        margin-top: 40px;
+        margin-bottom: 20px;
+        text-align: center;
+    }
+    .signal-label {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 14px;
+        color: #666;
+        letter-spacing: 4px;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+    }
+    .signal-value {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 80px;
+        font-weight: 700;
+        letter-spacing: -2px;
+        line-height: 1;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -99,7 +126,14 @@ if not df.empty:
     curr_state = df['State'].iloc[-1]
     
     last_update = df.index[-1].strftime('%Y-%m-%d')
-    sig_class = "sig-cash" if curr_state in ["CASH", "WAIT"] else "sig-active"
+    
+    # Determine Signal Class
+    if curr_state == "GOLD":
+        sig_class = "sig-gold"
+    elif curr_state in ["CASH", "WAIT"]:
+        sig_class = "sig-cash"
+    else:
+        sig_class = "sig-active"
 
     # HEADER
     st.markdown(f"""
@@ -143,11 +177,12 @@ if not df.empty:
             <div class="metric-value grad-pink-text">{sys_dd:.1f}%</div>
             <div class="metric-sub">Peak to Valley</div>
         </div>
-        <div class="metric-card">
-            <div class="metric-label">Signal</div>
-            <div class="metric-value {sig_class}" style="font-size: 32px;">{curr_state}</div>
-            <div class="metric-sub">Current Allocation</div>
-        </div>
+    </div>
+    
+    <!-- CENTERED SIGNAL DISPLAY -->
+    <div class="signal-container">
+        <div class="signal-label">CURRENT SIGNAL</div>
+        <div class="signal-value {sig_class}">{curr_state}</div>
     </div>
     """, unsafe_allow_html=True)
 
