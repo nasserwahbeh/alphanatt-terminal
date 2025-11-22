@@ -60,10 +60,9 @@ st.markdown("""
     .header-container {
         display: flex;
         justify-content: space-between;
-        align-items: center; /* Centered vertically */
+        align-items: flex-start; /* Align to top */
         width: 100%;
-        margin-bottom: 1rem;
-        padding-top: 1rem;
+        margin-bottom: 0.5rem;
     }
 
     .main-title {
@@ -82,12 +81,23 @@ st.markdown("""
         filter: drop-shadow(0 0 15px rgba(34,211,238,0.3));
     }
 
+    /* Sub-header Text */
+    .sub-header-text {
+        text-align: right;
+        color: #64748b;
+        font-size: 0.9rem;
+        font-weight: 400;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.5rem;
+    }
+
     /* Top Right Info Block */
     .top-right-info {
         display: flex;
         flex-direction: column;
         align-items: flex-end;
         gap: 6px;
+        padding-top: 8px;
     }
     
     /* Live Indicator with Ping */
@@ -328,6 +338,13 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
+# New right-aligned text block
+col1, col2 = st.columns([3, 1])
+with col1:
+    pass # Empty column for spacing
+with col2:
+     st.markdown('<div class="sub-header-text">lorem ipsum lorem ipsum</div>', unsafe_allow_html=True)
+
 st.markdown("---") 
 
 # 2. MAIN CHART
@@ -351,56 +368,50 @@ fig.add_trace(go.Scatter(
     hovertemplate='System: %{y:.2f}x<extra></extra>'
 ))
 
-# The "Pulsing" Dot
+# The "Pulsing" Dot on Equity Curve
 last_date = dates[-1] if hasattr(dates, 'iloc') == False else dates.iloc[-1]
 last_val = sys_vals.iloc[-1] if hasattr(sys_vals, 'iloc') else sys_vals[-1]
-last_btc_val = btc_vals.iloc[-1] if hasattr(btc_vals, 'iloc') else btc_vals[-1]
 
-# Outer Halo (Translucent Blue)
+# 1. Large, translucent outer halo for glow
 fig.add_trace(go.Scatter(
     x=[last_date], y=[last_val],
     mode='markers',
-    marker=dict(color='rgba(34, 211, 238, 0.4)', size=25), # Halo
+    marker=dict(color='rgba(34, 211, 238, 0.2)', size=40),
     hoverinfo='skip',
     showlegend=False
 ))
-# Inner Solid Dot (Entirely Blue, No White)
+# 2. Smaller, brighter inner halo
 fig.add_trace(go.Scatter(
     x=[last_date], y=[last_val],
     mode='markers',
-    marker=dict(color='#22d3ee', size=8, line=dict(width=0)), # Solid Blue
+    marker=dict(color='rgba(34, 211, 238, 0.5)', size=20),
     hoverinfo='skip',
     showlegend=False
 ))
-
-# Add Text Annotations for lines
-fig.add_annotation(
-    x=last_date,
-    y=np.log10(last_val) if False else last_val, # Plotly log axis handles value automatically
-    text=" System",
-    xanchor="left",
-    yanchor="middle",
-    showarrow=False,
-    font=dict(family="Inter", size=12, color="#22d3ee")
-)
-
-fig.add_annotation(
-    x=last_date,
-    y=np.log10(last_btc_val) if False else last_btc_val,
-    text=" BTC Hodl",
-    xanchor="left",
-    yanchor="middle",
-    showarrow=False,
-    font=dict(family="Inter", size=12, color="rgba(168, 85, 247, 0.8)")
-)
+# 3. Solid central dot
+fig.add_trace(go.Scatter(
+    x=[last_date], y=[last_val],
+    mode='markers',
+    marker=dict(color='#22d3ee', size=8, line=dict(width=0)),
+    hoverinfo='skip',
+    showlegend=False
+))
 
 fig.update_layout(
     height=450,
     template="plotly_dark",
     paper_bgcolor='rgba(0,0,0,0)',
     plot_bgcolor='rgba(0,0,0,0)',
-    margin=dict(l=40, r=80, t=20, b=40), # Increased right margin for labels
-    showlegend=False,
+    margin=dict(l=40, r=20, t=20, b=40),
+    showlegend=True,
+    legend=dict(
+        yanchor="top",
+        y=0.99,
+        xanchor="left",
+        x=0.01,
+        bgcolor="rgba(0,0,0,0)",
+        font=dict(color='#64748b')
+    ),
     hovermode="x unified",
     xaxis=dict(
         title=dict(text="Date", font=dict(color='#64748b', size=10)),
@@ -414,7 +425,8 @@ fig.update_layout(
     ),
     yaxis=dict(
         title=dict(text="Equity (Log)", font=dict(color='#64748b', size=10)),
-        type='log', 
+        type='log',
+        range=[0, 4], # Fixed range: log10(1) to log10(10000)
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.05)',
         showline=True, 
