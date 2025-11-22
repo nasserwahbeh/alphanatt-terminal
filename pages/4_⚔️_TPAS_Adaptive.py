@@ -369,8 +369,7 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">A groundbreaking dual-strategy system that revolutionizes portfolio management through dynamic performance-based strategy selection
-</div>
+    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -385,7 +384,7 @@ fig.add_trace(go.Scatter(
     mode='lines',
     name='Bitcoin',
     line=dict(color='rgba(168, 85, 247, 0.5)', width=1.5, dash='dash'),
-    hoverinfo='y'
+    hovertemplate='BTC: %{y:.2f}<extra></extra>'
 ))
 
 # System (Foreground)
@@ -394,7 +393,7 @@ fig.add_trace(go.Scatter(
     mode='lines',
     name='System',
     line=dict(color='#22d3ee', width=2),
-    hovertemplate='System: %{y:.2f}x<extra></extra>'
+    hovertemplate='System: %{y:.2f}<extra></extra>'
 ))
 
 fig.update_layout(
