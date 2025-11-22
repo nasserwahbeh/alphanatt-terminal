@@ -60,9 +60,10 @@ st.markdown("""
     .header-container {
         display: flex;
         justify-content: space-between;
-        align-items: flex-start; /* Align to top */
+        align-items: center; /* Centered vertically */
         width: 100%;
         margin-bottom: 1rem;
+        padding-top: 1rem;
     }
 
     .main-title {
@@ -87,8 +88,6 @@ st.markdown("""
         flex-direction: column;
         align-items: flex-end;
         gap: 6px;
-        /* Slight visual adjustment to align pill with font cap height */
-        padding-top: 8px; 
     }
     
     /* Live Indicator with Ping */
@@ -188,7 +187,7 @@ st.markdown("""
     
     .alloc-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
     .alloc-title { font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em; }
-    .alloc-status { font-size: 10px; color: #22d3ee; font-family: monospace; }
+    .alloc-status { font-size: 10px; font-family: monospace; font-weight: bold; }
     
     .alloc-bar-bg {
         height: 12px; width: 100%;
@@ -287,7 +286,7 @@ risk_color = "#94a3b8"
 bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
 alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
 shadow_color = "rgba(148, 163, 184, 0.2)"
-alloc_box_shadow = "0 0 0 transparent" # No glow by default
+alloc_box_shadow = "0 0 20px rgba(148, 163, 184, 0.1)" 
 
 if "BTC" in pos_upper:
     risk_status = "RISK ON"
@@ -295,7 +294,7 @@ if "BTC" in pos_upper:
     bar_gradient = "linear-gradient(90deg, #2563eb, #22d3ee)"
     alloc_legend_html = f'<span style="color: #22d3ee;">BTC 100%</span>'
     shadow_color = "rgba(34, 211, 238, 0.5)"
-    alloc_box_shadow = "0 0 30px -5px rgba(34, 211, 238, 0.15)"
+    alloc_box_shadow = "0 0 30px rgba(34, 211, 238, 0.2), inset 0 0 20px rgba(34, 211, 238, 0.05)"
 
 elif "ETH" in pos_upper:
     risk_status = "RISK ON"
@@ -303,7 +302,7 @@ elif "ETH" in pos_upper:
     bar_gradient = "linear-gradient(90deg, #7c3aed, #c084fc)"
     alloc_legend_html = f'<span style="color: #c084fc;">ETH 100%</span>'
     shadow_color = "rgba(192, 132, 252, 0.5)"
-    alloc_box_shadow = "0 0 30px -5px rgba(192, 132, 252, 0.15)"
+    alloc_box_shadow = "0 0 30px rgba(192, 132, 252, 0.2), inset 0 0 20px rgba(192, 132, 252, 0.05)"
 
 elif "SOL" in pos_upper:
     risk_status = "RISK ON"
@@ -311,12 +310,11 @@ elif "SOL" in pos_upper:
     bar_gradient = "linear-gradient(90deg, #059669, #34d399)"
     alloc_legend_html = f'<span style="color: #34d399;">SOL 100%</span>'
     shadow_color = "rgba(52, 211, 153, 0.5)"
-    alloc_box_shadow = "0 0 30px -5px rgba(52, 211, 153, 0.15)"
+    alloc_box_shadow = "0 0 30px rgba(52, 211, 153, 0.2), inset 0 0 20px rgba(52, 211, 153, 0.05)"
 
 # === LAYOUT STRUCTURE ===
 
 # 1. HEADER
-# Using a wrapper div to control flex alignment perfectly between Title and Top-Right Info
 st.markdown(f"""
 <div class="header-container">
     <h1 class="main-title"><span class="title-gradient">Two-Phase</span> Adaptive System</h1>
@@ -335,39 +333,28 @@ st.markdown("---")
 # 2. MAIN CHART
 fig = go.Figure()
 
-# Bitcoin (Background)
+# Bitcoin (Background) - No Fill
 fig.add_trace(go.Scatter(
     x=dates, y=btc_vals,
     mode='lines',
     name='Bitcoin',
-    line=dict(color='rgba(168, 85, 247, 0)', width=0),
-    fill='tozeroy',
-    fillcolor='rgba(168, 85, 247, 0.15)',
-    hoverinfo='skip'
-))
-# Faint BTC line
-fig.add_trace(go.Scatter(
-    x=dates, y=btc_vals,
-    mode='lines',
-    name='Bitcoin',
-    line=dict(color='rgba(168, 85, 247, 0.4)', width=1.5, dash='dash'),
+    line=dict(color='rgba(168, 85, 247, 0.5)', width=1.5, dash='dash'),
     hoverinfo='y'
 ))
 
-# System (Foreground)
+# System (Foreground) - No Fill, Thinner Line
 fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
     name='System',
-    line=dict(color='#22d3ee', width=3),
-    fill='tozeroy',
-    fillcolor='rgba(34, 211, 238, 0.1)',
+    line=dict(color='#22d3ee', width=2), # Thinner line
     hovertemplate='System: %{y:.2f}x<extra></extra>'
 ))
 
 # The "Pulsing" Dot
 last_date = dates[-1] if hasattr(dates, 'iloc') == False else dates.iloc[-1]
 last_val = sys_vals.iloc[-1] if hasattr(sys_vals, 'iloc') else sys_vals[-1]
+last_btc_val = btc_vals.iloc[-1] if hasattr(btc_vals, 'iloc') else btc_vals[-1]
 
 # Outer Halo (Translucent Blue)
 fig.add_trace(go.Scatter(
@@ -386,12 +373,33 @@ fig.add_trace(go.Scatter(
     showlegend=False
 ))
 
+# Add Text Annotations for lines
+fig.add_annotation(
+    x=last_date,
+    y=np.log10(last_val) if False else last_val, # Plotly log axis handles value automatically
+    text=" System",
+    xanchor="left",
+    yanchor="middle",
+    showarrow=False,
+    font=dict(family="Inter", size=12, color="#22d3ee")
+)
+
+fig.add_annotation(
+    x=last_date,
+    y=np.log10(last_btc_val) if False else last_btc_val,
+    text=" BTC Hodl",
+    xanchor="left",
+    yanchor="middle",
+    showarrow=False,
+    font=dict(family="Inter", size=12, color="rgba(168, 85, 247, 0.8)")
+)
+
 fig.update_layout(
     height=450,
     template="plotly_dark",
     paper_bgcolor='rgba(0,0,0,0)',
     plot_bgcolor='rgba(0,0,0,0)',
-    margin=dict(l=40, r=20, t=20, b=40),
+    margin=dict(l=40, r=80, t=20, b=40), # Increased right margin for labels
     showlegend=False,
     hovermode="x unified",
     xaxis=dict(
@@ -459,12 +467,12 @@ with c2:
     """, unsafe_allow_html=True)
 
 with c3:
-    # Added dynamic box-shadow to allocation-container
+    # Added text-shadow and dynamic box-shadow to allocation-container
     st.markdown(f"""
     <div class="allocation-container" style="box-shadow: {alloc_box_shadow};">
         <div class="alloc-header">
             <span class="alloc-title">Current Allocation</span>
-            <span class="alloc-status" style="color: {risk_color};">{risk_status}</span>
+            <span class="alloc-status" style="color: {risk_color}; text-shadow: 0 0 10px {risk_color};">{risk_status}</span>
         </div>
         <div class="alloc-bar-bg">
             <div style="position: absolute; height: 100%; width: 100%; background: {bar_gradient}; border-radius: 999px; z-index: 3; box-shadow: 0 0 15px {shadow_color};"></div>
