@@ -41,9 +41,10 @@ st.markdown("""
         filter: blur(120px);
         opacity: 0.4;
     }
-    .blob-1 { top: -20%; left: 10%; width: 600px; height: 600px; background: rgba(0, 240, 255, 0.15); animation: pulse 8s infinite alternate; }
-    .blob-2 { bottom: -10%; right: 10%; width: 500px; height: 500px; background: rgba(255, 215, 0, 0.1); animation: pulse 12s infinite alternate; }
-    .blob-3 { top: 40%; left: 40%; width: 300px; height: 300px; background: rgba(255, 0, 85, 0.05); }
+    /* Reverted blobs to TPAS colors (Cyan/Purple) */
+    .blob-1 { top: -20%; left: 10%; width: 600px; height: 600px; background: rgba(37, 99, 235, 0.15); animation: pulse 8s infinite alternate; }
+    .blob-2 { bottom: -10%; right: 10%; width: 500px; height: 500px; background: rgba(147, 51, 234, 0.15); animation: pulse 12s infinite alternate; }
+    .blob-3 { top: 40%; left: 40%; width: 300px; height: 300px; background: rgba(6, 182, 212, 0.05); }
 
     @keyframes pulse {
         0% { opacity: 0.3; transform: scale(1); }
@@ -74,12 +75,14 @@ st.markdown("""
         margin: 0;
         text-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
     }
+    
+    /* UPDATED: Matching TPAS Gradient (Cyan -> Purple) */
     .title-gradient {
         font-weight: 700;
-        background: linear-gradient(to right, #00F0FF, #FFD700);
+        background: linear-gradient(to right, #67e8f9, #c084fc);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 0 25px rgba(0, 240, 255, 0.6));
+        filter: drop-shadow(0 0 25px rgba(34,211,238,0.6));
     }
 
     .lorem-text {
@@ -110,26 +113,26 @@ st.markdown("""
         font-size: 12px;
         font-weight: 800;
         letter-spacing: 0.1em;
-        color: #00F0FF;
+        color: #22d3ee; /* Cyan-400 */
         text-transform: uppercase;
-        background: rgba(0, 240, 255, 0.15);
+        background: rgba(34, 211, 238, 0.15);
         padding: 8px 16px;
         border-radius: 99px;
-        border: 1px solid rgba(0, 240, 255, 0.4);
-        box-shadow: 0 0 20px rgba(0, 240, 255, 0.4);
-        text-shadow: 0 0 8px rgba(0, 240, 255, 0.8);
+        border: 1px solid rgba(34, 211, 238, 0.4);
+        box-shadow: 0 0 20px rgba(34, 211, 238, 0.4);
+        text-shadow: 0 0 8px rgba(34, 211, 238, 0.8);
     }
     .ping-dot {
         position: relative;
         width: 8px;
         height: 8px;
-        background: #00F0FF;
+        background: #22d3ee;
         border-radius: 50%;
-        box-shadow: 0 0 10px #00F0FF;
+        box-shadow: 0 0 10px #22d3ee;
     }
     .ping-dot::after {
         content: ''; position: absolute; inset: -4px; border-radius: 50%;
-        background: #00F0FF; opacity: 0.4; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+        background: #22d3ee; opacity: 0.4; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
     }
     @keyframes ping { 75%, 100% { transform: scale(2); opacity: 0; } }
 
@@ -164,13 +167,13 @@ st.markdown("""
     
     /* Custom Glow for Net Profit */
     .pill-glow-cyan {
-        box-shadow: 0 0 40px -5px rgba(0, 240, 255, 0.2);
-        border-color: rgba(0, 240, 255, 0.3);
+        box-shadow: 0 0 40px -5px rgba(34, 211, 238, 0.2);
+        border-color: rgba(34, 211, 238, 0.3);
     }
 
     .floating-pill::before {
         content: ''; position: absolute; inset: 0;
-        background: linear-gradient(to right, rgba(0, 240, 255, 0.15), rgba(255, 215, 0, 0.15));
+        background: linear-gradient(to right, rgba(6,182,212,0.15), rgba(168,85,247,0.15));
         opacity: 0; transition: opacity 0.5s; filter: blur(20px);
     }
     .floating-pill:hover::before { opacity: 1; }
@@ -367,7 +370,8 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
+    <div class="lorem-text">A sophisticated cryptocurrency rotation system that dynamically allocates capital to the strongest trending major cryptocurrencies using multi-layered relative strength analysis and adaptive filtering techniques.
+</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -390,7 +394,7 @@ fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
     name='System',
-    line=dict(color='#00F0FF', width=2), # Using EMRS Cyan
+    line=dict(color='#22d3ee', width=2), # Reverted to TPAS Cyan
     hovertemplate='System: %{y:.2f}<extra></extra>'
 ))
 
