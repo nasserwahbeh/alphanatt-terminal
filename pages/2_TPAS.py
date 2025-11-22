@@ -24,7 +24,8 @@ st.markdown("""
     /* === GLOBAL & BACKGROUND === */
     .stApp {
         /* Lighter Dark Background with Gradient */
-        background: linear-gradient(to bottom, #030712 0%, #0f172a 60%, #334155 100%);
+        /* Fades less to white, stays darker for longer */
+        background: linear-gradient(to bottom, #030712 0%, #0f172a 80%, #334155 100%);
         font-family: 'Inter', sans-serif;
         color: #e2e8f0;
     }
@@ -410,9 +411,9 @@ fig.add_trace(go.Scatter(
     hoverinfo='skip'
 ))
 
-# --- UPDATED GLOW EFFECT (Much Lower Alpha to avoid solid block) ---
-glow_steps = 20 # More steps for smoothness
-glow_step_size = 0.005 # Tighter spread
+# --- UPDATED GLOW EFFECT (Spaced out lines) ---
+glow_steps = 20
+glow_step_size = 0.015 # Increased spacing for distinct lines
 
 # 1. White Glow (Continuous)
 for i in range(glow_steps):
