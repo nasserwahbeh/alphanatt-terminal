@@ -369,7 +369,8 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
+    <div class="lorem-text">A groundbreaking dual-strategy system that revolutionizes portfolio management through dynamic performance-based strategy selection
+</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -426,6 +427,7 @@ fig.update_layout(
         title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")), # Bolder title
         type='log',
         range=[0, 4], 
+        tickvals=[1, 10, 100, 1000, 10000],
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.08)',
         showline=True, 
