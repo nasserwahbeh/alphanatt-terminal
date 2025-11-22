@@ -359,7 +359,7 @@ if not raw_df.empty:
     c1, c2, c3, c4, c5 = st.columns(5)
     
     with c1:
-        st.markdown(f"""<div class="floating-pill"><div class="pill-label">Bitcoin Price</div><div class="pill-value">${latest['close']:,.0f}</div><div class="pill-sub">Current Market</div></div>""", unsafe_allow_html=True)
+        st.markdown(f"""<div class="floating-pill"><div class="pill-label">Bitcoin Price</div><div class="pill-value">${latest['close']:,.0f}</div><div class="pill-sub">Last Daily Close</div></div>""", unsafe_allow_html=True)
     with c2:
         st.markdown(f"""<div class="floating-pill"><div class="pill-label">Fair Value</div><div class="pill-value">${latest['fair_value']:,.0f}</div><div class="pill-sub">M2 Implied</div></div>""", unsafe_allow_html=True)
     with c3:

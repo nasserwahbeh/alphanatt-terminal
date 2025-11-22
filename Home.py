@@ -1,9 +1,9 @@
 import streamlit as st
 import sys
 import os
+import textwrap
 
 # --- PATH SETUP ---
-# Ensure we can import from utils if running from root or pages
 sys.path.append(os.path.abspath(os.path.dirname(__file__)))
 from utils import inject_custom_css
 
@@ -19,7 +19,8 @@ st.set_page_config(
 inject_custom_css()
 
 # --- LANDING PAGE CONTENT ---
-st.markdown("""
+# We use textwrap.dedent to prevent the indented HTML from being interpreted as a code block
+st.markdown(textwrap.dedent("""
 <style>
     /* Local overrides for the landing page specific typography */
     .landing-container {
@@ -96,4 +97,4 @@ st.markdown("""
         SELECT A MODULE FROM THE SIDEBAR
     </div>
 </div>
-""", unsafe_allow_html=True)
+"""), unsafe_allow_html=True)
