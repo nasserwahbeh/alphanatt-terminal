@@ -370,8 +370,7 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">A sophisticated cryptocurrency rotation system that dynamically allocates capital to the strongest trending major cryptocurrencies using multi-layered relative strength analysis and adaptive filtering techniques.
-</div>
+    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -427,8 +426,7 @@ fig.update_layout(
     yaxis=dict(
         title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")),
         type='log',
-        range=[0, 4], 
-        tickvals=[1, 10, 100, 1000, 10000],
+        dtick=1, # Autoscaling with powers of 10 ticks
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.08)',
         showline=True, 
