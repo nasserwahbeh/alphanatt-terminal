@@ -403,7 +403,6 @@ fig.add_trace(go.Scatter(
 ))
 
 # System - Risk On Overlay (Blue, masks Cash periods)
-# Create Mask: True if Risk On (Not Cash/Wait)
 is_risk_on = ~states.astype(str).str.contains("CASH|WAIT", case=False, na=False)
 sys_risk_on = sys_vals.copy()
 # Set Cash periods to NaN so they don't draw, revealing the White base line
@@ -414,6 +413,8 @@ fig.add_trace(go.Scatter(
     mode='lines',
     name='System',
     line=dict(color='#22d3ee', width=2),
+    fill='tozeroy', # Fill to axis to create the glow
+    fillcolor='rgba(34, 211, 238, 0.05)', # Very light, transparent fill for the glow
     hovertemplate='System: %{y:.2f}<extra></extra>'
 ))
 
