@@ -19,7 +19,7 @@ st.set_page_config(
 
 inject_custom_css()
 
-# --- OPTIMIZED QUANTUM-FINANCE UI ---
+# --- REFINED QUANTUM-FINANCE UI ---
 st.markdown("""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap');
@@ -43,7 +43,6 @@ st.markdown("""
         overflow-x: hidden;
     }
     
-    /* Remove default Streamlit padding */
     .block-container {
         padding-top: 1rem !important;
         padding-bottom: 1rem !important;
@@ -70,7 +69,6 @@ st.markdown("""
         50% { transform: translate(3%, -3%) scale(1.05); }
     }
     
-    /* Subtle grid */
     .main::after {
         content: '';
         position: fixed;
@@ -88,12 +86,12 @@ st.markdown("""
         z-index: 1;
     }
     
-    /* === COMPACT HEADER === */
+    /* === HEADER === */
     .quantum-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 2rem;
+        margin-bottom: 1.5rem;
         gap: 2rem;
     }
     
@@ -115,11 +113,12 @@ st.markdown("""
         backdrop-filter: blur(20px);
         display: inline-block;
         margin-bottom: 0.75rem;
+        box-shadow: 0 0 20px rgba(76, 201, 240, 0.15);
     }
     
     .main-title-quantum {
         font-family: 'Space Grotesk', sans-serif;
-        font-size: clamp(36px, 4vw, 56px);
+        font-size: clamp(42px, 5vw, 68px);
         font-weight: 700;
         line-height: 1;
         letter-spacing: -1px;
@@ -134,6 +133,7 @@ st.markdown("""
         background-clip: text;
         animation: gradient-flow 6s ease infinite;
         margin: 0;
+        filter: drop-shadow(0 0 30px rgba(76, 201, 240, 0.3));
     }
     
     @keyframes gradient-flow {
@@ -161,6 +161,7 @@ st.markdown("""
         font-weight: 500;
         color: var(--pink);
         letter-spacing: 1px;
+        box-shadow: 0 0 25px rgba(247, 37, 133, 0.25);
     }
     
     .pulse-dot {
@@ -185,16 +186,17 @@ st.markdown("""
     .timestamp {
         font-family: 'JetBrains Mono', monospace;
         font-size: 9px;
-        color: rgba(255, 255, 255, 0.3);
+        color: rgba(255, 255, 255, 0.35);
         letter-spacing: 0.5px;
+        text-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
     }
     
-    /* === COMPACT METRICS GRID === */
+    /* === METRICS GRID === */
     .metrics-grid {
         display: grid;
         grid-template-columns: repeat(6, 1fr);
         gap: 14px;
-        margin: 2rem 0;
+        margin: 1.5rem 0;
     }
     
     .metric-module {
@@ -208,6 +210,7 @@ st.markdown("""
         position: relative;
         overflow: hidden;
         transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
     }
     
     .metric-module::before {
@@ -238,7 +241,8 @@ st.markdown("""
         border-color: rgba(76, 201, 240, 0.3);
         box-shadow: 
             0 12px 40px rgba(0, 0, 0, 0.4),
-            0 6px 20px rgba(76, 201, 240, 0.2);
+            0 6px 20px rgba(76, 201, 240, 0.3),
+            0 0 30px rgba(76, 201, 240, 0.2);
     }
     
     .metric-label-quantum {
@@ -250,6 +254,7 @@ st.markdown("""
         letter-spacing: 1px;
         margin-bottom: 10px;
         display: block;
+        text-shadow: 0 0 15px rgba(255, 255, 255, 0.1);
     }
     
     .metric-value-quantum {
@@ -265,26 +270,28 @@ st.markdown("""
         background: linear-gradient(135deg, var(--cyan), var(--blue));
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 0 20px rgba(76, 201, 240, 0.4));
+        filter: drop-shadow(0 0 25px rgba(76, 201, 240, 0.5));
     }
     
     .metric-value-quantum.risk {
         color: rgba(255, 255, 255, 0.95);
+        text-shadow: 0 0 20px rgba(255, 255, 255, 0.15);
     }
     
     .metric-value-quantum.loss {
         background: linear-gradient(135deg, var(--pink), var(--purple));
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 0 20px rgba(247, 37, 133, 0.4));
+        filter: drop-shadow(0 0 25px rgba(247, 37, 133, 0.5));
     }
     
     .metric-delta {
         font-family: 'Inter', sans-serif;
         font-size: 11px;
         font-weight: 400;
-        color: rgba(255, 255, 255, 0.35);
+        color: rgba(255, 255, 255, 0.4);
         margin-top: 6px;
+        text-shadow: 0 0 10px rgba(255, 255, 255, 0.08);
     }
     
     /* === SIGNAL CARD === */
@@ -296,6 +303,9 @@ st.markdown("""
             rgba(247, 37, 133, 0.12) 100%);
         border: 1px solid rgba(114, 9, 183, 0.3);
         position: relative;
+        box-shadow: 
+            0 4px 20px rgba(0, 0, 0, 0.3),
+            0 0 40px rgba(114, 9, 183, 0.2);
     }
     
     .signal-module::after {
@@ -334,15 +344,15 @@ st.markdown("""
     
     .signal-value.momentum { 
         color: var(--cyan); 
-        text-shadow: 0 0 30px rgba(76, 201, 240, 0.7);
+        text-shadow: 0 0 35px rgba(76, 201, 240, 0.8);
     }
     .signal-value.tactical { 
         color: var(--purple); 
-        text-shadow: 0 0 30px rgba(114, 9, 183, 0.7);
+        text-shadow: 0 0 35px rgba(114, 9, 183, 0.8);
     }
     .signal-value.neutral { 
         color: var(--blue); 
-        text-shadow: 0 0 30px rgba(67, 97, 238, 0.7);
+        text-shadow: 0 0 35px rgba(67, 97, 238, 0.8);
     }
     
     .signal-desc {
@@ -351,11 +361,12 @@ st.markdown("""
         font-weight: 500;
         text-transform: uppercase;
         letter-spacing: 1.5px;
-        color: rgba(255, 255, 255, 0.45);
+        color: rgba(255, 255, 255, 0.5);
         margin-top: 8px;
+        text-shadow: 0 0 15px rgba(255, 255, 255, 0.1);
     }
     
-    /* === OPTIMIZED CHART === */
+    /* === CHART === */
     .chart-container {
         background: linear-gradient(135deg, 
             rgba(255, 255, 255, 0.025) 0%,
@@ -364,9 +375,12 @@ st.markdown("""
         border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 20px;
         padding: 24px 20px;
-        margin: 2rem 0;
+        margin: 1.5rem 0 1rem 0;
         position: relative;
         overflow: hidden;
+        box-shadow: 
+            0 8px 32px rgba(0, 0, 0, 0.3),
+            0 0 40px rgba(76, 201, 240, 0.05);
     }
     
     .chart-container::before {
@@ -391,7 +405,7 @@ st.markdown("""
         100% { transform: rotate(360deg); }
     }
     
-    /* === COMPACT STATS STRIP === */
+    /* === STATS STRIP === */
     .stats-strip {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
@@ -403,7 +417,10 @@ st.markdown("""
         backdrop-filter: blur(30px);
         border: 1px solid rgba(255, 255, 255, 0.06);
         border-radius: 16px;
-        margin-top: 2rem;
+        margin-top: 1rem;
+        box-shadow: 
+            0 4px 20px rgba(0, 0, 0, 0.3),
+            0 0 30px rgba(76, 201, 240, 0.05);
     }
     
     .stat-item {
@@ -416,6 +433,7 @@ st.markdown("""
     .stat-item:hover {
         background: rgba(255, 255, 255, 0.03);
         transform: scale(1.03);
+        box-shadow: 0 0 20px rgba(76, 201, 240, 0.15);
     }
     
     .stat-value {
@@ -425,6 +443,7 @@ st.markdown("""
         color: rgba(255, 255, 255, 0.95);
         margin-bottom: 6px;
         letter-spacing: -0.5px;
+        text-shadow: 0 0 20px rgba(255, 255, 255, 0.15);
     }
     
     .stat-label {
@@ -433,7 +452,8 @@ st.markdown("""
         font-weight: 500;
         text-transform: uppercase;
         letter-spacing: 1px;
-        color: rgba(76, 201, 240, 0.6);
+        color: rgba(76, 201, 240, 0.7);
+        text-shadow: 0 0 15px rgba(76, 201, 240, 0.2);
     }
     
     /* === RESPONSIVE === */
@@ -577,7 +597,7 @@ if not df.empty:
     except:
         last_update = str(df.index[-1])[:16]
 
-    # --- COMPACT HEADER ---
+    # --- HEADER ---
     st.markdown(f"""
     <div class="quantum-header">
         <div class="header-left">
@@ -594,7 +614,7 @@ if not df.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # --- COMPACT METRICS ---
+    # --- METRICS ---
     st.markdown(f"""
     <div class="metrics-grid">
         <div class="metric-module">
@@ -630,7 +650,7 @@ if not df.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # --- OPTIMIZED CHART ---
+    # --- CHART (NO OVAL SEPARATOR) ---
     st.markdown('<div class="chart-container">', unsafe_allow_html=True)
     
     fig = go.Figure()
@@ -676,7 +696,7 @@ if not df.empty:
         hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span><extra></extra>'
     ))
 
-    # Layout with better y-axis range
+    # Layout
     fig.update_layout(
         height=480,
         template="plotly_dark",
@@ -689,28 +709,28 @@ if not df.empty:
         xaxis=dict(
             title=dict(
                 text="TIME HORIZON",
-                font=dict(family='Inter', size=10, color='rgba(255, 255, 255, 0.4)')
+                font=dict(family='Inter', size=10, color='rgba(255, 255, 255, 0.5)')
             ),
             showgrid=True,
             gridcolor='rgba(255, 255, 255, 0.05)',
             gridwidth=1,
             zeroline=False,
-            color='rgba(255, 255, 255, 0.4)',
+            color='rgba(255, 255, 255, 0.5)',
             tickfont=dict(family='JetBrains Mono', size=9)
         ),
         yaxis=dict(
             title=dict(
                 text="EQUITY MULTIPLE",
-                font=dict(family='Inter', size=10, color='rgba(255, 255, 255, 0.4)')
+                font=dict(family='Inter', size=10, color='rgba(255, 255, 255, 0.5)')
             ),
             type='log',
             showgrid=True,
             gridcolor='rgba(255, 255, 255, 0.05)',
             gridwidth=1,
             zeroline=False,
-            color='rgba(255, 255, 255, 0.4)',
+            color='rgba(255, 255, 255, 0.5)',
             tickfont=dict(family='JetBrains Mono', size=9),
-            range=[np.log10(0.8), np.log10(vals.max() * 1.3)]  # Better y-axis range
+            range=[np.log10(0.8), np.log10(vals.max() * 1.3)]
         )
     )
     
@@ -751,7 +771,7 @@ if not df.empty:
     st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
     st.markdown('</div>', unsafe_allow_html=True)
     
-    # --- COMPACT STATS ---
+    # --- STATS (directly below chart with reduced gap) ---
     total_days = (df.index[-1] - df.index[0]).days
     annual_return = (sys_ret / (total_days / 365)) if total_days > 0 else 0
     win_rate = (df['System_Equity'].pct_change() > 0).mean() * 100
