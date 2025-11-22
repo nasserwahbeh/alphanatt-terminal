@@ -5,5 +5,4 @@ yfinance
 pandas_ta
 plotly
 tqdm
-scipy
 scikit-learn
