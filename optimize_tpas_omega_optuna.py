@@ -195,7 +195,7 @@ def objective(trial):
     atr_mult = trial.suggest_float('atr_mult', 0.1, 5.0)
     sw_s = trial.suggest_int('sw_s', 1, 20)
     sw_l = trial.suggest_int('sw_l', 21, 100)
-    
+
     # Calculate metrics
     metrics = calculate_metrics(rsi_len, rsi_ema, dema_len, median_len, atr_mult, sw_s, sw_l)
     

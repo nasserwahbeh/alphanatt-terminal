@@ -71,6 +71,7 @@ def get_data():
 def run_regression_model(df, lead_days=60, window=1000):
     # Prepare Lagged Gold (Predictor)
     # We want to predict BTC(t) using GOLD(t-lead)
+    df = df.copy() # Avoid modifying original cached df
     df['GOLD_LAG'] = df['GOLD'].shift(lead_days)
     
     # We need a valid dataset for regression (dropping NaNs from shift)
@@ -81,7 +82,7 @@ def run_regression_model(df, lead_days=60, window=1000):
     
     # Calculate rolling statistics
     # We use the aligned data where both BTC and GOLD_LAG exist
-    valid_df = df.dropna(subset=['BTC', 'GOLD_LAG'])
+    valid_df = df.dropna(subset=['BTC', 'GOLD_LAG']).copy()
     
     rolling_cov = valid_df['GOLD_LAG'].rolling(window=window).cov(valid_df['BTC'])
     rolling_var = valid_df['GOLD_LAG'].rolling(window=window).var()
@@ -91,6 +92,9 @@ def run_regression_model(df, lead_days=60, window=1000):
     # Coefficients
     beta = rolling_cov / rolling_var
     alpha = rolling_mean_y - beta * rolling_mean_x
+    
+    valid_df['beta'] = beta
+    valid_df['alpha'] = alpha
     
     # Calculate Fair Value (In-Sample)
     # FairValue(t) = alpha(t) + beta(t) * GOLD_LAG(t)
@@ -108,6 +112,7 @@ def run_regression_model(df, lead_days=60, window=1000):
     valid_df['std_error'] = np.sqrt(mse * (window-1) / (window-2))
     
     # Merge back to original df
+    # We use a left join to keep all original rows, but populate regression data where available
     df = df.join(valid_df[['fair_value', 'std_error', 'r2', 'beta', 'alpha']], rsuffix='_reg')
     
     # --- PROJECTION (FUTURE) ---
@@ -115,47 +120,49 @@ def run_regression_model(df, lead_days=60, window=1000):
     # For t > Today, FairValue(t) = alpha(Today) + beta(Today) * GOLD(t-lead)
     # Since t-lead is <= Today, GOLD(t-lead) is known!
     
-    last_params = valid_df.iloc[-1]
-    last_alpha = last_params['alpha']
-    last_beta = last_params['beta']
-    last_std = last_params['std_error']
-    
-    # Create future dates
-    last_date = df.index[-1]
-    future_dates = pd.date_range(start=last_date + pd.Timedelta(days=1), periods=lead_days)
-    
-    # Get the Gold prices that correspond to these future dates (i.e., Gold from lead_days ago to today)
-    # For Future(t+1), we need GOLD(t+1 - lead).
-    # If we are at T (today), T+1 - lead = T - (lead-1).
-    # Basically we need the last 'lead_days' of Gold prices.
-    recent_gold = df['GOLD'].iloc[-lead_days:]
-    
-    future_fair = last_alpha + last_beta * recent_gold.values
-    
-    # Create extension dataframe
-    future_df = pd.DataFrame(index=future_dates)
-    future_df['fair_value'] = future_fair
-    future_df['std_error'] = last_std
-    future_df['upper_1'] = future_df['fair_value'] + last_std
-    future_df['lower_1'] = future_df['fair_value'] - last_std
-    future_df['upper_2'] = future_df['fair_value'] + 2 * last_std
-    future_df['lower_2'] = future_df['fair_value'] - 2 * last_std
-    future_df['is_projection'] = True
-    
-    # Add bands to historical df
-    df['upper_1'] = df['fair_value'] + df['std_error']
-    df['lower_1'] = df['fair_value'] - df['std_error']
-    df['upper_2'] = df['fair_value'] + 2 * df['std_error']
-    df['lower_2'] = df['fair_value'] - 2 * df['std_error']
-    df['is_projection'] = False
-    
-    # Calculate Z-Score for historical
-    df['z_score'] = (df['BTC'] - df['fair_value']) / df['std_error']
-    
-    # Combine
-    full_df = pd.concat([df, future_df])
-    
-    return full_df
+    if not valid_df.empty:
+        last_params = valid_df.iloc[-1]
+        last_alpha = last_params['alpha']
+        last_beta = last_params['beta']
+        last_std = last_params['std_error']
+        
+        # Create future dates
+        last_date = df.index[-1]
+        future_dates = pd.date_range(start=last_date + pd.Timedelta(days=1), periods=lead_days)
+        
+        # Get the Gold prices that correspond to these future dates (i.e., Gold from lead_days ago to today)
+        # For Future(t+1), we need GOLD(t+1 - lead).
+        # If we are at T (today), T+1 - lead = T - (lead-1).
+        # Basically we need the last 'lead_days' of Gold prices.
+        recent_gold = df['GOLD'].iloc[-lead_days:]
+        
+        future_fair = last_alpha + last_beta * recent_gold.values
+        
+        # Create extension dataframe
+        future_df = pd.DataFrame(index=future_dates)
+        future_df['fair_value'] = future_fair
+        future_df['std_error'] = last_std
+        future_df['upper_1'] = future_df['fair_value'] + last_std
+        future_df['lower_1'] = future_df['fair_value'] - last_std
+        future_df['upper_2'] = future_df['fair_value'] + 2 * last_std
+        future_df['lower_2'] = future_df['fair_value'] - 2 * last_std
+        future_df['is_projection'] = True
+        
+        # Add bands to historical df
+        df['upper_1'] = df['fair_value'] + df['std_error']
+        df['lower_1'] = df['fair_value'] - df['std_error']
+        df['upper_2'] = df['fair_value'] + 2 * df['std_error']
+        df['lower_2'] = df['fair_value'] - 2 * df['std_error']
+        df['is_projection'] = False
+        
+        # Calculate Z-Score for historical
+        df['z_score'] = (df['BTC'] - df['fair_value']) / df['std_error']
+        
+        # Combine
+        full_df = pd.concat([df, future_df])
+        return full_df
+    else:
+        return df
 
 # --- UI HEADER ---
 with st.sidebar:
