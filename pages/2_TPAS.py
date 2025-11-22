@@ -24,9 +24,9 @@ st.markdown("""
     /* === GLOBAL & BACKGROUND === */
     .stApp {
         /* EXTREMELY SUBTLE Gradient */
-        /* Starts at #030712 and shifts very slightly to #060b1a */
+        /* Starts at #030712 and shifts very slightly to #080e1f */
         /* This prevents the "fading to white" look completely */
-        background: linear-gradient(to bottom, #030712 0%, #040816 50%, #060b1a 100%);
+        background: linear-gradient(to bottom, #030712 0%, #040816 50%, #080e1f 100%);
         font-family: 'Inter', sans-serif;
         color: #e2e8f0;
     }
