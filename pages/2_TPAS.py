@@ -23,11 +23,19 @@ st.markdown("""
     
     /* === GLOBAL & BACKGROUND === */
     .stApp {
-        /* Smoother, less aggressive gradient */
-        /* From deep dark blue to a lighter slate grey, avoiding pure white */
-        background: linear-gradient(to bottom, #030712 0%, #0f172a 60%, #334155 100%);
+        /* Subtle Diagonal Gradient 
+           Start: #030712 (Your original dark blue/black)
+           End: #0f172a (Slate 900 - very slightly lighter/bluer, but still deep dark)
+           Angle: 135deg (Top-Left to Bottom-Right)
+        */
+        background: linear-gradient(135deg, #030712 0%, #0f172a 100%);
         font-family: 'Inter', sans-serif;
-        color: #e2e8f0; /* Ensure text is readable on lighter bottom */
+        color: #e2e8f0;
+    }
+
+    /* Force Streamlit Header to be transparent so it matches the top page color */
+    header[data-testid="stHeader"] {
+        background-color: transparent !important;
     }
 
     /* Atmospheric Glows (Fixed Background) */
