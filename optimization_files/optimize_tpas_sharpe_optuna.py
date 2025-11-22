@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 import pandas_ta as ta
-from bayes_opt import BayesianOptimization
+import optuna
 import warnings
 
 warnings.filterwarnings("ignore")
@@ -86,14 +86,8 @@ def get_strategy_returns(signals, price_df):
     
     return pd.Series(strat_rets, index=asset_rets.index)
 
-def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, sw_s, sw_l):
-    # Note: Removed std_len as it was unused
-    
-    # Cast params
-    rsi_len, rsi_ema = int(rsi_len), int(rsi_ema)
-    dema_len, median_len = int(dema_len), int(median_len)
-    sw_s, sw_l = int(sw_s), int(sw_l)
-    
+def calculate_metrics(rsi_len, rsi_ema, dema_len, median_len, atr_mult, sw_s, sw_l):
+    """Calculate full metrics including omega, sharpe, drawdown, and profit."""
     try:
         # --- MRS LOGIC ---
         btc_trend = ta.sma(aligned['BTC'], length=200)
@@ -147,52 +141,111 @@ def run_strategy(rsi_len, rsi_ema, dema_len, median_len, atr_mult, sw_s, sw_l):
         final_rets = get_strategy_returns(combined_signals, aligned)
         final_eq = (1 + final_rets).cumprod()
         
-        # --- SCORING ---
+        # --- CALCULATE METRICS ---
         view = final_eq[final_eq.index >= OPTIMIZE_FROM]
         
         # Rebase to 1.0 at the start of the optimization period
-        # This matches the Dashboard's logic
         if not view.empty and view.iloc[0] > 0:
             view = view / view.iloc[0]
-            
-        final_equity = view.iloc[-1]
         
-        if final_equity < 0.01: return 0.0
-        return final_equity
-
+        # Net Profit
+        net_profit = (view.iloc[-1] - 1) * 100 if not view.empty else 0.0
+        
+        # Daily returns for metrics
+        daily_rets = final_rets[final_rets.index >= OPTIMIZE_FROM]
+        
+        # Sharpe Ratio
+        sharpe = (daily_rets.mean() / daily_rets.std()) * np.sqrt(365) if daily_rets.std() != 0 else 0.0
+        
+        # Omega Ratio
+        pos_sum = daily_rets[daily_rets > 0].sum()
+        neg_sum = abs(daily_rets[daily_rets < 0].sum())
+        omega = pos_sum / neg_sum if neg_sum != 0 else 0.0
+        
+        # Maximum Drawdown
+        running_max = view.cummax()
+        drawdown = (view - running_max) / running_max
+        max_drawdown = abs(drawdown.min())
+        
+        return {
+            'net_profit': net_profit,
+            'sharpe': sharpe,
+            'omega': omega,
+            'max_drawdown': max_drawdown
+        }
     except Exception as e:
-        return 0.0
+        return {
+            'net_profit': 0.0,
+            'sharpe': 0.0,
+            'omega': 0.0,
+            'max_drawdown': 1.0
+        }
 
 # ==========================================
-# 3. RUN
+# 3. OPTUNA OBJECTIVE FUNCTION
 # ==========================================
-pbounds = {
-    'rsi_len': (1, 100),
-    'rsi_ema': (1, 30),
-    'dema_len': (1, 100),
-    'median_len': (1, 100),
-    'atr_mult': (0.1, 5.0),
-    # 'std_len': (1, 100), # Removed unused param
-    'sw_s': (1, 10),
-    'sw_l': (11, 100)
-}
 
-optimizer = BayesianOptimization(
-    f=run_strategy,
-    pbounds=pbounds,
-    random_state=42,
-    verbose=2
+def objective(trial):
+    """Optuna objective function: maximize Omega ratio."""
+    # Suggest parameters - integers for most, float for atr_mult
+    rsi_len = trial.suggest_int('rsi_len', 1, 100)
+    rsi_ema = trial.suggest_int('rsi_ema', 1, 30)
+    dema_len = trial.suggest_int('dema_len', 1, 100)
+    median_len = trial.suggest_int('median_len', 1, 100)
+    atr_mult = trial.suggest_float('atr_mult', 0.1, 5.0)
+    sw_s = trial.suggest_int('sw_s', 1, 20)
+    sw_l = trial.suggest_int('sw_l', 21, 100)
+
+    # Calculate metrics
+    metrics = calculate_metrics(rsi_len, rsi_ema, dema_len, median_len, atr_mult, sw_s, sw_l)
+    
+    return metrics['sharpe']
+
+# ==========================================
+# 4. RUN OPTIMIZATION
+# ==========================================
+
+print("--- Optimizing TPAS for MAXIMUM SHARPE RATIO (Optuna TPE) ---")
+
+# Create study
+study = optuna.create_study(
+    direction='maximize',
+    sampler=optuna.samplers.TPESampler(seed=42)
 )
 
-print("--- Optimizing TPAS for MAXIMUM PROFIT (Vectorized) ---")
-# Increase iterations slightly as it's faster now? 
-# Or keep same to show speedup.
-optimizer.maximize(init_points=20, n_iter=100)
+# Optimize
+study.optimize(objective, n_trials=10000, show_progress_bar=True)
+
+# ==========================================
+# 5. DISPLAY RESULTS
+# ==========================================
+
 print("\n" + "="*50)
-best = optimizer.max
-print(f"BEST RESULT FOUND (Target: {best['target']:.4f})")
+print("OPTIMIZATION COMPLETE")
+print("="*50)
+
+# Get best trial
+best_trial = study.best_trial
+
+# Calculate full metrics for best parameters
+best_metrics = calculate_metrics(**best_trial.params)
+
+print(f"\nBest Sharpe Ratio: {best_trial.value:.2f}")
+print("="*50)
+print("Performance Metrics:")
+print(f"  Omega Ratio:   {best_metrics['omega']:.2f}")
+print(f"  Sharpe Ratio:  {best_metrics['sharpe']:.2f}")
+print(f"  Max Drawdown:  {best_metrics['max_drawdown']*100:.2f}%")
+print(f"  Net Profit:    {best_metrics['net_profit']:.2f}%")
 print("="*50)
 print("Optimized Parameters:")
-for param, value in sorted(best['params'].items()):
-    print(f"{param:>15}: {value:.4f}")
+print(f"     rsi_len: {best_trial.params['rsi_len']}")
+print(f"     rsi_ema: {best_trial.params['rsi_ema']}")
+print(f"    dema_len: {best_trial.params['dema_len']}")
+print(f"  median_len: {best_trial.params['median_len']}")
+print(f"    atr_mult: {best_trial.params['atr_mult']:.4f}")
+print(f"        sw_s: {best_trial.params['sw_s']}")
+print(f"        sw_l: {best_trial.params['sw_l']}")
 print("="*50)
+print(f"\nTotal trials run: {len(study.trials)}")
+print(f"Best trial number: {best_trial.number}")
