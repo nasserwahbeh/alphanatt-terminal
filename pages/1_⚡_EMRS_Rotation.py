@@ -11,174 +11,191 @@ from utils import inject_custom_css
 
 # --- PAGE CONFIG ---
 st.set_page_config(
-    page_title="EMRS | AlphaNatt",
+    page_title="EMRS | COMMAND",
     page_icon="⚡",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
 inject_custom_css()
 
-# --- ULTRAMODERN CSS THEME ---
+# --- HYPER-ADVANCED CSS THEME ---
 st.markdown("""
 <style>
     /* --- VARIABLES --- */
     :root {
-        --glass-bg: rgba(15, 20, 35, 0.65);
-        --glass-border: 1px solid rgba(255, 255, 255, 0.08);
-        --neon-cyan: #00F0FF;
-        --neon-gold: #FFD700;
-        --neon-pink: #FF0080;
-        --text-primary: #E0E0E0;
-        --text-secondary: #9090A0;
+        --bg-dark: #050505;
+        --panel-bg: rgba(10, 12, 16, 0.85);
+        --border-color: rgba(255, 255, 255, 0.1);
+        --tech-cyan: #00F0FF;
+        --tech-gold: #FFD700;
+        --tech-red: #FF2A6D;
+        --font-mono: 'JetBrains Mono', 'Courier New', monospace;
         --font-display: 'Space Grotesk', sans-serif;
-        --font-body: 'Inter', sans-serif;
     }
 
-    /* --- GLOBAL ANIMATED BACKGROUND --- */
+    /* --- GLOBAL ATMOSPHERE --- */
     .stApp {
-        background: radial-gradient(circle at 50% 0%, #1a1a2e 0%, #000000 100%);
+        background-color: var(--bg-dark);
+        background-image: 
+            linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+        background-size: 40px 40px;
         background-attachment: fixed;
     }
     
-    /* --- ANIMATIONS --- */
-    @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(20px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-    
-    @keyframes pulse-glow {
-        0% { box-shadow: 0 0 15px var(--glow-color); }
-        50% { box-shadow: 0 0 30px var(--glow-color); }
-        100% { box-shadow: 0 0 15px var(--glow-color); }
+    /* Scanline Effect */
+    .stApp::before {
+        content: " ";
+        display: block;
+        position: fixed;
+        top: 0; left: 0; bottom: 0; right: 0;
+        background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+        z-index: 9999;
+        background-size: 100% 2px, 3px 100%;
+        pointer-events: none;
     }
 
-    /* --- LAYOUT CONTAINERS --- */
-    .dashboard-container {
-        max_width: 1600px;
+    /* --- LAYOUT GRID --- */
+    .command-grid {
+        display: grid;
+        grid-template-columns: 280px 1fr 280px; /* Left Panel, Center, Right Panel */
+        grid-template-rows: auto auto 1fr;
+        gap: 15px;
+        max-width: 1800px;
         margin: 0 auto;
         padding: 20px;
-        animation: fadeInUp 0.8s ease-out;
+        height: 95vh;
     }
 
     /* --- HEADER --- */
-    .header-section {
+    .header-bar {
+        grid-column: 1 / -1;
         display: flex;
         justify-content: space-between;
-        align-items: flex-end;
-        margin-bottom: 40px;
-        padding-bottom: 20px;
-        border-bottom: 1px solid rgba(255,255,255,0.1);
+        align-items: center;
+        border-bottom: 1px solid var(--tech-cyan);
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        background: linear-gradient(90deg, rgba(0,240,255,0.1), transparent);
     }
-    .main-title {
+    .sys-title {
         font-family: var(--font-display);
-        font-size: 48px;
+        font-size: 24px;
         font-weight: 700;
-        letter-spacing: -2px;
-        background: linear-gradient(90deg, #fff, #aaa);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        line-height: 1;
+        color: #fff;
+        letter-spacing: 2px;
     }
-    .sub-title {
-        font-family: var(--font-display);
+    .sys-status {
+        font-family: var(--font-mono);
         font-size: 12px;
-        letter-spacing: 4px;
-        color: var(--neon-cyan);
-        margin-bottom: 5px;
-        text-transform: uppercase;
+        color: var(--tech-cyan);
     }
 
-    /* --- METRICS GRID --- */
-    .metrics-grid {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 20px;
-        margin-bottom: 40px;
+    /* --- DATA PLATES (METRICS) --- */
+    .data-plate {
+        background: var(--panel-bg);
+        border: 1px solid var(--border-color);
+        padding: 15px;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        clip-path: polygon(
+            0 0, 
+            100% 0, 
+            100% calc(100% - 10px), 
+            calc(100% - 10px) 100%, 
+            0 100%
+        );
     }
-    
-    .glass-card {
-        background: var(--glass-bg);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border: var(--glass-border);
-        border-radius: 16px;
-        padding: 20px;
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    .data-plate::before {
+        content: '';
+        position: absolute;
+        top: 0; left: 0;
+        width: 3px; height: 100%;
+        background: var(--border-color);
     }
-    .glass-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-        border-color: rgba(255,255,255,0.2);
-    }
-    
-    .metric-label {
-        font-family: var(--font-display);
-        font-size: 11px;
-        color: var(--text-secondary);
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        margin-bottom: 5px;
-    }
-    .metric-value {
-        font-family: var(--font-display);
-        font-size: 28px;
-        font-weight: 600;
-        color: var(--text-primary);
-        letter-spacing: -1px;
-    }
-    .metric-sub {
-        font-family: var(--font-body);
-        font-size: 11px;
+    .plate-label {
+        font-family: var(--font-mono);
+        font-size: 10px;
         color: #666;
-        margin-top: 5px;
+        text-transform: uppercase;
+        margin-bottom: 5px;
+    }
+    .plate-value {
+        font-family: var(--font-mono);
+        font-size: 24px;
+        color: #fff;
+        font-weight: 700;
+    }
+    .plate-sub {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: #888;
+        text-align: right;
     }
 
-    /* --- SIGNAL CONTAINER --- */
-    .signal-wrapper {
+    /* --- REACTOR CORE (SIGNAL) --- */
+    .reactor-container {
+        grid-column: 2 / 3;
+        grid-row: 2 / 3;
         display: flex;
         justify-content: center;
-        margin-bottom: 40px;
-    }
-    .signal-glass {
-        background: rgba(0,0,0,0.4);
-        backdrop-filter: blur(20px);
-        border: 1px solid rgba(255,255,255,0.1);
-        border-radius: 24px;
-        padding: 30px 80px;
-        text-align: center;
-        position: relative;
-        overflow: hidden;
-        transition: all 0.5s ease;
-    }
-    
-    /* Dynamic Glows */
-    .glow-gold { --glow-color: rgba(255, 215, 0, 0.2); animation: pulse-glow 3s infinite; border-color: rgba(255, 215, 0, 0.4); }
-    .glow-cash { --glow-color: rgba(255, 255, 255, 0.15); animation: pulse-glow 3s infinite; border-color: rgba(255, 255, 255, 0.4); }
-    .glow-active { --glow-color: rgba(0, 240, 255, 0.2); animation: pulse-glow 3s infinite; border-color: rgba(0, 240, 255, 0.4); }
-
-    .sig-val {
-        font-family: var(--font-display);
-        font-size: 72px;
-        font-weight: 800;
-        letter-spacing: -2px;
-        line-height: 1;
-        background: linear-gradient(180deg, #fff, #888);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-    .sig-val.gold { background: linear-gradient(180deg, #FFD700, #FFAA00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .sig-val.active { background: linear-gradient(180deg, #00F0FF, #0080FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    
-    /* --- CHART CONTAINER --- */
-    .chart-glass {
-        background: var(--glass-bg);
-        backdrop-filter: blur(10px);
-        border: var(--glass-border);
-        border-radius: 20px;
+        align-items: center;
         padding: 20px;
-        box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        background: radial-gradient(circle, rgba(0,0,0,0.8) 0%, transparent 70%);
+        border: 1px solid rgba(255,255,255,0.05);
+        position: relative;
     }
+    
+    /* Rotating Ring Animation */
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    .reactor-ring {
+        position: absolute;
+        width: 220px; height: 220px;
+        border: 1px dashed rgba(255,255,255,0.1);
+        border-radius: 50%;
+        animation: spin 20s linear infinite;
+    }
+    
+    .signal-core {
+        text-align: center;
+        z-index: 2;
+    }
+    .sig-text {
+        font-family: var(--font-display);
+        font-size: 64px;
+        font-weight: 800;
+        line-height: 1;
+        text-shadow: 0 0 20px currentColor;
+    }
+    
+    /* --- CHART HUD --- */
+    .chart-hud {
+        grid-column: 1 / -1;
+        grid-row: 3 / 4;
+        background: var(--panel-bg);
+        border: 1px solid var(--border-color);
+        position: relative;
+        padding: 10px;
+    }
+    .hud-corner {
+        position: absolute;
+        width: 20px; height: 20px;
+        border: 2px solid var(--tech-cyan);
+        opacity: 0.5;
+    }
+    .tl { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+    .tr { top: -1px; right: -1px; border-left: 0; border-bottom: 0; }
+    .bl { bottom: -1px; left: -1px; border-right: 0; border-top: 0; }
+    .br { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+
+    /* --- COLOR UTILS --- */
+    .cyan { color: var(--tech-cyan); }
+    .gold { color: var(--tech-gold); }
+    .white { color: #fff; }
+    .red { color: var(--tech-red); }
 
 </style>
 """, unsafe_allow_html=True)
@@ -219,125 +236,112 @@ if not df.empty:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
     curr_state = df['State'].iloc[-1]
-    last_update = df.index[-1].strftime('%Y-%m-%d')
+    last_update = df.index[-1].strftime('%Y-%m-%d %H:%M')
     
     # Determine Styles
     if curr_state == "GOLD":
-        glow_class = "glow-gold"
-        text_class = "gold"
+        sig_color = "gold"
+        sig_glow = "rgba(255, 215, 0, 0.5)"
     elif curr_state in ["CASH", "WAIT"]:
-        glow_class = "glow-cash"
-        text_class = "" # Default white gradient
+        sig_color = "white"
+        sig_glow = "rgba(255, 255, 255, 0.5)"
     else:
-        glow_class = "glow-active"
-        text_class = "active"
+        sig_color = "cyan"
+        sig_glow = "rgba(0, 240, 255, 0.5)"
 
-    # --- DASHBOARD LAYOUT ---
-    st.markdown('<div class="dashboard-container">', unsafe_allow_html=True)
+    # --- COMMAND CENTER LAYOUT ---
+    st.markdown('<div class="command-grid">', unsafe_allow_html=True)
 
     # 1. HEADER
     st.markdown(f"""
-    <div class="header-section">
-        <div>
-            <div class="sub-title">QUANTITATIVE STRATEGY</div>
-            <div class="main-title">EXTENDED MAJORS ROTATION</div>
-        </div>
-        <div style="text-align:right;">
-            <div class="live-pill" style="border:1px solid #333; padding:5px 10px; border-radius:20px; font-size:10px; color:#888; letter-spacing:1px;">
-                <span style="color:#0f0;">●</span> LIVE EXECUTION
-            </div>
-            <div style="font-family:'Space Grotesk'; font-size:10px; color:#555; margin-top:5px;">UPDATED: {last_update}</div>
+    <div class="header-bar">
+        <div class="sys-title">EMRS // TACTICAL COMMAND</div>
+        <div class="sys-status">
+            SYSTEM STATUS: <span style="color:#0f0">NOMINAL</span> | 
+            LAST SYNC: {last_update} | 
+            MODE: <span style="color:var(--tech-cyan)">LIVE</span>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # 2. METRICS GRID
+    # 2. LEFT PANEL (METRICS A)
     st.markdown(f"""
-    <div class="metrics-grid">
-        <div class="glass-card">
-            <div class="metric-label">Net Profit</div>
-            <div class="metric-value" style="color:#00F0FF;">{sys_ret:,.0f}%</div>
-            <div class="metric-sub">vs BTC {btc_ret:,.0f}%</div>
+    <div style="grid-column: 1/2; grid-row: 2/3; display:flex; flex-direction:column; gap:10px;">
+        <div class="data-plate" style="border-left: 3px solid var(--tech-cyan);">
+            <div class="plate-label">NET PROFIT</div>
+            <div class="plate-value cyan">{sys_ret:,.0f}%</div>
+            <div class="plate-sub">BTC: {btc_ret:,.0f}%</div>
         </div>
-        <div class="glass-card">
-            <div class="metric-label">Sharpe</div>
-            <div class="metric-value">{sys_shrp:.2f}</div>
-            <div class="metric-sub">Risk Adjusted</div>
-        </div>
-        <div class="glass-card">
-            <div class="metric-label">Sortino</div>
-            <div class="metric-value">{sys_sort:.2f}</div>
-            <div class="metric-sub">Downside Prot.</div>
-        </div>
-        <div class="glass-card">
-            <div class="metric-label">Omega</div>
-            <div class="metric-value">{sys_omega:.2f}</div>
-            <div class="metric-sub">Win/Loss Mag</div>
-        </div>
-        <div class="glass-card">
-            <div class="metric-label">Max Drawdown</div>
-            <div class="metric-value" style="color:#FF0080;">{sys_dd:.1f}%</div>
-            <div class="metric-sub">Peak to Valley</div>
+        <div class="data-plate">
+            <div class="plate-label">SHARPE RATIO</div>
+            <div class="plate-value">{sys_shrp:.2f}</div>
+            <div class="plate-sub">RISK ADJ</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # 3. SIGNAL DISPLAY
+    # 3. CENTER PANEL (REACTOR CORE SIGNAL)
     st.markdown(f"""
-    <div class="signal-wrapper">
-        <div class="signal-glass {glow_class}">
-            <div class="metric-label" style="margin-bottom:10px; opacity:0.7;">CURRENT SIGNAL</div>
-            <div class="sig-val {text_class}">{curr_state}</div>
+    <div class="reactor-container">
+        <div class="reactor-ring" style="border-color:{sig_glow}"></div>
+        <div class="signal-core">
+            <div style="font-family:var(--font-mono); font-size:10px; letter-spacing:4px; margin-bottom:10px; color:#888;">ACTIVE SIGNAL</div>
+            <div class="sig-text {sig_color}">{curr_state}</div>
+            <div style="font-family:var(--font-mono); font-size:10px; color:{sig_glow}; margin-top:10px;">CONFIDENCE: HIGH</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # 4. CHART
-    st.markdown('<div class="chart-glass">', unsafe_allow_html=True)
+    # 4. RIGHT PANEL (METRICS B)
+    st.markdown(f"""
+    <div style="grid-column: 3/4; grid-row: 2/3; display:flex; flex-direction:column; gap:10px;">
+        <div class="data-plate" style="border-left: 3px solid var(--tech-red);">
+            <div class="plate-label">MAX DRAWDOWN</div>
+            <div class="plate-value red">{sys_dd:.1f}%</div>
+            <div class="plate-sub">PEAK-VALLEY</div>
+        </div>
+        <div class="data-plate">
+            <div class="plate-label">OMEGA RATIO</div>
+            <div class="plate-value">{sys_omega:.2f}</div>
+            <div class="plate-sub">WIN/LOSS</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # 5. BOTTOM PANEL (CHART HUD)
+    st.markdown('<div class="chart-hud">', unsafe_allow_html=True)
+    st.markdown('<div class="hud-corner tl"></div><div class="hud-corner tr"></div><div class="hud-corner bl"></div><div class="hud-corner br"></div>', unsafe_allow_html=True)
     
     fig = go.Figure()
     dates = df.index
     vals = df['System_Equity']
 
-    # Glow Lines
-    for i in range(1, 10):
-        width = 1 + (i * 0.5)
-        opacity = 0.05 - (i * 0.005)
-        fig.add_trace(go.Scatter(
-            x=dates, y=vals, mode='lines',
-            line=dict(color='#5e35b1', width=width), 
-            opacity=opacity, hoverinfo='skip'
-        ))
+    # Grid Lines (Technical Look)
+    fig.update_layout(
+        height=500, template="plotly_dark",
+        paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
+        margin=dict(l=10, r=10, t=10, b=10),
+        hovermode="x unified", showlegend=False,
+        xaxis=dict(showgrid=True, gridcolor='rgba(255,255,255,0.05)', zeroline=False, color='#666'),
+        yaxis=dict(type='log', showgrid=True, gridcolor='rgba(255,255,255,0.05)', zeroline=False, color='#666')
+    )
 
-    # Main Line
+    # System Line (Glowing)
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='System',
         line=dict(color='#00F0FF', width=2),
         text=df['State'],
-        hovertemplate='<b>System: %{y:.2f}x</b><br><span style="color:#888">Signal:</span> %{text}<extra></extra>'
+        hovertemplate='<span style="font-family:monospace">SYS: %{y:.2f}x | SIG: %{text}</span><extra></extra>'
     ))
-
-    # BTC Line
+    
+    # BTC Line (Subtle)
     fig.add_trace(go.Scatter(
         x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
-        line=dict(color='#444', width=1, dash='dot'),
-        hovertemplate='BTC: %{y:.2f}x<extra></extra>'
+        line=dict(color='#333', width=1),
+        hovertemplate='<span style="font-family:monospace; color:#666">BTC: %{y:.2f}x</span><extra></extra>'
     ))
 
-    fig.update_layout(
-        height=600, template="plotly_dark",
-        paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
-        margin=dict(l=0, r=0, t=20, b=20),
-        hovermode="x unified", showlegend=False,
-        xaxis=dict(showgrid=False, zeroline=False, color='#555'),
-        yaxis=dict(type='log', showgrid=True, gridcolor='rgba(255,255,255,0.05)', zeroline=False, color='#555')
-    )
-    
-    # Annotations
-    last_x = dates[-1]
-    last_sys = vals.iloc[-1]
-    fig.add_annotation(x=last_x, y=np.log10(last_sys), xref="x", yref="y", text=" SYSTEM", showarrow=False, xanchor="left", xshift=10, font=dict(family="Space Grotesk", size=12, color="#00F0FF"))
-
     st.plotly_chart(fig, use_container_width=True)
-    
-    st.markdown('</div></div>', unsafe_allow_html=True) # Close chart-glass and dashboard-container
+    st.markdown('</div>', unsafe_allow_html=True) # Close chart-hud
+
+    st.markdown('</div>', unsafe_allow_html=True) # Close command-grid

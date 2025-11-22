@@ -21,39 +21,28 @@ ASSETS = {
 }
 
 # ==========================================
-# 2. DATA LOADING (Run Once)
+# 2. DATA LOADING
 # ==========================================
 print("--- 1. Downloading Data ---")
 tickers = list(ASSETS.values())
+
 try:
-    # Bulk download
     df_all = yf.download(tickers, start=DOWNLOAD_START, progress=False, threads=True)
     
-    # Handle MultiIndex if present
     if isinstance(df_all.columns, pd.MultiIndex):
         try:
             df_close = df_all['Close']
         except KeyError:
-            try:
-                df_close = df_all['Adj Close']
-            except KeyError:
-                df_close = pd.DataFrame()
-    else:
-        if 'Close' in df_all.columns:
-            df_close = df_all['Close']
-        elif 'Adj Close' in df_all.columns:
             df_close = df_all['Adj Close']
-        else:
-            df_close = df_all
+    else:
+        df_close = df_all['Close'] if 'Close' in df_all.columns else df_all['Adj Close']
 
     if df_close.empty:
         raise ValueError("No data downloaded")
 
-    # Rename columns
     ticker_to_name = {v: k for k, v in ASSETS.items()}
     df_close = df_close.rename(columns=ticker_to_name)
     
-    # Ensure columns exist
     for name in ASSETS.keys():
         if name not in df_close.columns:
             df_close[name] = np.nan
@@ -62,35 +51,43 @@ except Exception as e:
     print(f"Download failed: {e}")
     df_close = pd.DataFrame()
 
-# Prepare aligned data
+# CRITICAL: Use ffill only. No bfill (avoids look-ahead).
 aligned = df_close.ffill()
 aligned = aligned[aligned.index >= DOWNLOAD_START]
 crypto_cols = [c for c in aligned.columns if c != "GOLD" and c in ASSETS]
 market_index = aligned[crypto_cols].mean(axis=1, skipna=True)
 
 # ==========================================
-# 3. HELPER FUNCTIONS (Parameterized)
+# 3. HELPER FUNCTIONS
 # ==========================================
 
 def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
     prices = close_series.values
     n = len(prices)
+    
     L0, L1, L2, L3 = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
     L0_a, L1_a, L2_a, L3_a = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
     estimate = np.zeros(n)
     final_filter = np.zeros(n)
-    error_cov = 1.0
     
     rolling_std = close_series.rolling(adaptive_len).std().values
     with np.errstate(divide='ignore', invalid='ignore'):
         volatility = np.nan_to_num(rolling_std / prices)
+    
+    error_cov = 1.0
 
     for i in range(1, n):
         p = prices[i]
+        if np.isnan(p):
+            L0[i], L1[i], L2[i], L3[i] = L0[i-1], L1[i-1], L2[i-1], L3[i-1]
+            final_filter[i] = final_filter[i-1]
+            continue
+
         L0[i] = (1 - gamma) * p + gamma * L0[i-1]
         L1[i] = -gamma * L0[i] + L0[i-1] + gamma * L1[i-1]
         L2[i] = -gamma * L1[i] + L1[i-1] + gamma * L2[i-1]
         L3[i] = -gamma * L2[i] + L2[i-1] + gamma * L3[i-1]
+        
         lag = (L0[i] + 2*L1[i] + 2*L2[i] + L3[i]) / 6
         
         prev_est = estimate[i-1] if i > 1 else lag
@@ -99,8 +96,10 @@ def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
         estimate[i] = prev_est + kg * (lag - prev_est)
         error_cov = (1 - kg) * pred_err
         
+        # Bounded Gamma (0.01 to 0.99)
         ad_gamma = gamma * (1 + volatility[i] * 10)
-        ad_gamma = min(0.99, max(0.1, ad_gamma))
+        ad_gamma = min(0.99, max(0.01, ad_gamma))
+        
         L0_a[i] = (1 - ad_gamma) * p + ad_gamma * L0_a[i-1]
         L1_a[i] = -ad_gamma * L0_a[i] + L0_a[i-1] + ad_gamma * L1_a[i-1]
         L2_a[i] = -ad_gamma * L1_a[i] + L1_a[i-1] + ad_gamma * L2_a[i-1]
@@ -137,15 +136,12 @@ def calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smooth
     
     highest = adj_momentum.rolling(lookback).max()
     lowest = adj_momentum.rolling(lookback).min()
-    
-    div = highest - lowest
-    div = div.replace(0, 1)
+    div = (highest - lowest).replace(0, 1)
     
     normalized = ((adj_momentum - lowest) / div - 0.5) * 200
     normalized = normalized.fillna(0)
     
-    oscillator = ta.ema(normalized, length=smoothing)
-    return oscillator
+    return ta.ema(normalized, length=smoothing)
 
 def get_binary_trend(series, hurst_len, momentum_len, lookback, smoothing):
     osc = calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smoothing)
@@ -157,120 +153,101 @@ def get_binary_trend(series, hurst_len, momentum_len, lookback, smoothing):
 
 def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma, lag_adaptive):
     try:
-        # --- Indicators ---
+        # Indicators
         market_laguerre = calc_laguerre_adaptive(market_index, lag_gamma, lag_adaptive)
         market_risk_on = (market_laguerre > 0)
         
         asset_trends = {}
         for col in crypto_cols:
-            temp = aligned[col].fillna(method='bfill') 
-            asset_trends[col] = get_binary_trend(temp, hurst_length, momentum_length, lookback, smoothing)
+            asset_trends[col] = get_binary_trend(aligned[col], hurst_length, momentum_length, lookback, smoothing)
             
-        if "GOLD" in aligned.columns:
-            gold_laguerre = calc_laguerre_adaptive(aligned["GOLD"].fillna(method='bfill'), lag_gamma, lag_adaptive)
-        else:
-            gold_laguerre = pd.Series(0, index=aligned.index)
+        gold_laguerre = calc_laguerre_adaptive(aligned["GOLD"], lag_gamma, lag_adaptive) if "GOLD" in aligned.columns else pd.Series(0, index=aligned.index)
             
-        # --- Pair Scores ---
+        # Pair Scores
         pair_scores = {asset: pd.Series(0.0, index=aligned.index) for asset in crypto_cols}
-        
         for asset_a in crypto_cols:
             for asset_b in crypto_cols:
                 if asset_a == asset_b: continue
-                ratio = aligned[asset_a] / aligned[asset_b]
+                with np.errstate(divide='ignore', invalid='ignore'):
+                    ratio = aligned[asset_a] / aligned[asset_b]
                 score_series = calculate_hurst_oscillator(ratio, hurst_length, momentum_length, lookback, smoothing)
                 pair_scores[asset_a] = pair_scores[asset_a].add(score_series.fillna(0), fill_value=0)
                 
         scores_df = pd.DataFrame(pair_scores)
         
-        # --- Simulation Loop ---
+        # Loop
         dates = aligned.index
         system_equity = [1.0]
         prev_equity = 1.0
         prev_holdings = []
-        
-        BUFFER = lookback + hurst_length + 20
+        BUFFER = max(lookback, hurst_length, lag_adaptive) + 50
         
         market_risk_on_np = market_risk_on.values
         gold_laguerre_np = gold_laguerre.values
-        
         price_map = {col: aligned[col].values for col in aligned.columns}
         trend_map = {col: asset_trends[col].values for col in crypto_cols}
         score_map = {col: scores_df[col].values for col in crypto_cols}
         
         for i in range(1, len(dates)):
-            if i < BUFFER:
-                system_equity.append(1.0)
-                continue
-                
-            current_valid_assets = []
-            for a in crypto_cols:
-                p_now = price_map[a][i]
-                p_prev = price_map[a][i-50] if i >= 50 else np.nan
-                if not np.isnan(p_now) and not np.isnan(p_prev):
-                    current_valid_assets.append(a)
-            
-            if len(current_valid_assets) < 2:
-                system_equity.append(prev_equity)
-                continue
-                
-            current_scores = {a: score_map[a][i] for a in current_valid_assets}
-            
-            if current_scores:
-                sorted_assets = sorted(current_scores.keys(), key=lambda x: current_scores[x], reverse=True)
-                candidates = sorted_assets[1:]
-            else:
-                candidates = []
-
-            risk_on = market_risk_on_np[i]
-            gold_val = price_map["GOLD"][i] if "GOLD" in price_map else np.nan
-            gold_exists = not np.isnan(gold_val)
-            gold_up = (gold_laguerre_np[i] == 1) if gold_exists else False
-            
-            selected = []
-            
-            if risk_on and len(candidates) > 0:
-                for asset in candidates:
-                    if trend_map[asset][i] == 1:
-                        selected = [asset]
-                        break
-            elif True and gold_up:
-                selected = ["GOLD"]
-            
-            # DEBUG PRINT (Only for first run, first few days)
-            # if i % 100 == 0 and i < BUFFER + 500: 
-            #     print(f"Day {i}: RiskOn={risk_on}, GoldUp={gold_up}, Candidates={len(candidates)}, Selected={selected}")
-            #     if len(candidates) > 0:
-            #          print(f"  Top Candidate: {candidates[0]}, Trend={trend_map[candidates[0]][i]}")
-            
+            # Return calc
             daily_ret = 0.0
             if prev_holdings:
                 asset = prev_holdings[0]
                 curr_p = price_map[asset][i]
                 prev_p = price_map[asset][i-1]
-                daily_ret = (curr_p - prev_p) / prev_p
+                if not np.isnan(curr_p) and not np.isnan(prev_p) and prev_p != 0:
+                    daily_ret = (curr_p - prev_p) / prev_p
             
             prev_equity *= (1 + daily_ret)
             system_equity.append(prev_equity)
+
+            if i < BUFFER:
+                prev_holdings = []
+                continue
+                
+            # Selection
+            current_valid = [a for a in crypto_cols if not np.isnan(price_map[a][i])]
+            if len(current_valid) < 2:
+                prev_holdings = []
+                continue
+                
+            current_scores = {a: score_map[a][i] for a in current_valid}
+            candidates = sorted(current_scores.keys(), key=lambda x: current_scores[x], reverse=True)[1:] if current_scores else []
+
+            risk_on = market_risk_on_np[i]
+            gold_val = price_map["GOLD"][i] if "GOLD" in price_map else np.nan
+            gold_up = (gold_laguerre_np[i] == 1) if not np.isnan(gold_val) else False
+            
+            selected = []
+            if risk_on and candidates:
+                for asset in candidates:
+                    if trend_map[asset][i] == 1:
+                        selected = [asset]
+                        break
+            elif gold_up:
+                selected = ["GOLD"]
+            
             prev_holdings = selected
             
-        # --- Metrics ---
+        # Metrics
         equity_curve = pd.Series(system_equity, index=dates)
         view = equity_curve[equity_curve.index >= OPTIMIZE_FROM]
         
-        if not view.empty and view.iloc[0] > 0:
-            view = view / view.iloc[0]
-            
+        if view.empty or view.iloc[0] <= 0:
+            return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'max_drawdown': 1.0}
+
+        view = view / view.iloc[0]
         daily_rets = view.pct_change().dropna()
         
-        # Omega Ratio
         pos_sum = daily_rets[daily_rets > 0].sum()
         neg_sum = abs(daily_rets[daily_rets < 0].sum())
+        
+        # Calculate Omega
         omega = pos_sum / neg_sum if neg_sum != 0 else 0.0
         
-        # Other metrics for reporting
-        net_profit = (view.iloc[-1] - 1) * 100 if not view.empty else 0.0
-        sharpe = (daily_rets.mean() / daily_rets.std()) * np.sqrt(365) if daily_rets.std() != 0 else 0.0
+        net_profit = (view.iloc[-1] - 1) * 100
+        std_dev = daily_rets.std()
+        sharpe = (daily_rets.mean() / std_dev) * np.sqrt(365) if std_dev > 1e-9 else 0.0
         running_max = view.cummax()
         drawdown = (view - running_max) / running_max
         max_drawdown = abs(drawdown.min())
@@ -283,7 +260,6 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         }
         
     except Exception as e:
-        # print(f"Error: {e}")
         return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'max_drawdown': 1.0}
 
 # ==========================================
@@ -291,14 +267,18 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
 # ==========================================
 
 def objective(trial):
-    hurst_length = trial.suggest_int('hurst_length', 1, 100)
-    momentum_length = trial.suggest_int('momentum_length', 1, 100)
-    lookback = trial.suggest_int('lookback', 1, 100)
-    smoothing = trial.suggest_int('smoothing', 1, 20)
-    lag_gamma = trial.suggest_float('lag_gamma', 0.1, 10)
-    lag_adaptive = trial.suggest_int('lag_adaptive', 1, 100)
+    hurst_length = trial.suggest_int('hurst_length', 5, 60)
+    momentum_length = trial.suggest_int('momentum_length', 5, 60)
+    lookback = trial.suggest_int('lookback', 10, 100)
+    smoothing = trial.suggest_int('smoothing', 1, 15)
+    
+    # Corrected Gamma range
+    lag_gamma = trial.suggest_float('lag_gamma', 0.1, 0.95) 
+    lag_adaptive = trial.suggest_int('lag_adaptive', 5, 100)
     
     metrics = run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma, lag_adaptive)
+    
+    # OPTIMIZE FOR OMEGA (HIGHER IS BETTER)
     return metrics['omega']
 
 # ==========================================
@@ -306,10 +286,11 @@ def objective(trial):
 # ==========================================
 
 if __name__ == "__main__":
-    print("--- Optimizing EMRS for MAXIMUM OMEGA RATIO (Optuna TPE) ---")
+    print("--- Optimizing EMRS for MAXIMUM OMEGA RATIO ---")
     
+    # DIRECTION IS NOW MAXIMIZE
     study = optuna.create_study(direction='maximize', sampler=optuna.samplers.TPESampler(seed=42))
-    study.optimize(objective, n_trials=1000, show_progress_bar=True) # 100 trials for demo/speed
+    study.optimize(objective, n_trials=100, show_progress_bar=True)
     
     print("\n" + "="*50)
     print("OPTIMIZATION COMPLETE")
@@ -321,10 +302,10 @@ if __name__ == "__main__":
     print(f"\nBest Omega Ratio: {best_trial.value:.2f}")
     print("="*50)
     print("Performance Metrics:")
-    print(f"  Omega Ratio:   {best_metrics['omega']:.2f}")
-    print(f"  Sharpe Ratio:  {best_metrics['sharpe']:.2f}")
-    print(f"  Max Drawdown:  {best_metrics['max_drawdown']*100:.2f}%")
-    print(f"  Net Profit:    {best_metrics['net_profit']:.2f}%")
+    print(f"  Omega Ratio:    {best_metrics['omega']:.2f}")
+    print(f"  Sharpe Ratio:   {best_metrics['sharpe']:.2f}")
+    print(f"  Max Drawdown:   {best_metrics['max_drawdown']*100:.2f}%")
+    print(f"  Net Profit:     {best_metrics['net_profit']:.2f}%")
     print("="*50)
     print("Optimized Parameters:")
     for k, v in best_trial.params.items():
