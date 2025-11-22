@@ -19,521 +19,427 @@ st.set_page_config(
 
 inject_custom_css()
 
-# --- DEEP BLUE SEA UI ---
+# --- MISTY FOREST UI - CLEAN & MODERN ---
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Fira+Code:wght@300;400;500&display=swap');
     
-    /* === COLOR PALETTE - Deep Blue Sea === */
+    /* === MISTY FOREST PALETTE === */
     :root {
-        --midnight-navy: #0B132B;
-        --misty-blue: #1C2541;
-        --teal-surf: #3A506B;
-        --cool-seafoam: #5BC0BE;
-        --cyan-wave: #6FFFE9;
-        --bg-dark: #050508;
+        --fog-blue: #74B3CE;
+        --sage-mist: #508991;
+        --deep-teal: #172A3A;
+        --forest-dark: #004346;
+        --emerald: #09BC8A;
+        --bg-dark: #0A0E14;
+        --card-bg: #0F1419;
     }
     
-    /* === GLOBAL RESET === */
+    /* === GLOBAL === */
     .main { 
         background: var(--bg-dark);
         min-height: 100vh;
-        padding: 1.5rem 2.5rem !important;
-        position: relative;
-        overflow-x: hidden;
+        padding: 2rem 3rem !important;
     }
     
     .block-container {
-        padding-top: 1rem !important;
-        padding-bottom: 1rem !important;
+        padding-top: 1.5rem !important;
+        padding-bottom: 2rem !important;
         max-width: 100% !important;
     }
     
-    /* === ANIMATED BACKGROUND === */
+    /* Ambient atmosphere */
     .main::before {
         content: '';
         position: fixed;
         top: -50%; left: -50%;
         width: 200%; height: 200%;
         background: 
-            radial-gradient(circle at 15% 15%, rgba(28, 37, 65, 0.4) 0%, transparent 40%),
-            radial-gradient(circle at 85% 85%, rgba(58, 80, 107, 0.3) 0%, transparent 40%),
-            radial-gradient(circle at 50% 50%, rgba(91, 192, 190, 0.15) 0%, transparent 50%);
-        animation: mesh-move 25s ease-in-out infinite;
+            radial-gradient(circle at 20% 30%, rgba(116, 179, 206, 0.06) 0%, transparent 50%),
+            radial-gradient(circle at 80% 70%, rgba(0, 67, 70, 0.08) 0%, transparent 50%),
+            radial-gradient(circle at 50% 50%, rgba(9, 188, 138, 0.03) 0%, transparent 60%);
         pointer-events: none;
         z-index: 0;
     }
     
-    @keyframes mesh-move {
-        0%, 100% { transform: translate(0, 0) scale(1); }
-        50% { transform: translate(3%, -3%) scale(1.05); }
-    }
-    
-    .main::after {
-        content: '';
-        position: fixed;
-        top: 0; left: 0; right: 0; bottom: 0;
-        background-image: 
-            linear-gradient(rgba(111, 255, 233, 0.02) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(111, 255, 233, 0.02) 1px, transparent 1px);
-        background-size: 60px 60px;
-        pointer-events: none;
-        z-index: 0;
-    }
-    
-    .main > div {
-        position: relative;
-        z-index: 1;
-    }
+    .main > div { position: relative; z-index: 1; }
     
     /* === HEADER === */
-    .quantum-header {
+    .header-container {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 1.5rem;
-        gap: 2rem;
+        margin-bottom: 2rem;
+        padding-bottom: 1.5rem;
+        border-bottom: 1px solid rgba(116, 179, 206, 0.08);
     }
     
-    .header-left {
-        flex: 1;
+    .title-section {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
     }
     
-    .system-badge {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 9px;
+    .system-tag {
+        font-family: 'Fira Code', monospace;
+        font-size: 10px;
         font-weight: 400;
-        letter-spacing: 2px;
+        letter-spacing: 1.5px;
         text-transform: uppercase;
-        color: var(--cyan-wave);
-        padding: 6px 12px;
-        background: linear-gradient(135deg, rgba(111, 255, 233, 0.15), rgba(91, 192, 190, 0.1));
-        border: 1px solid rgba(111, 255, 233, 0.3);
+        color: var(--emerald);
+        padding: 6px 14px;
+        background: rgba(9, 188, 138, 0.08);
+        border: 1px solid rgba(9, 188, 138, 0.2);
         border-radius: 6px;
-        backdrop-filter: blur(20px);
         display: inline-block;
-        margin-bottom: 0.75rem;
-        box-shadow: 0 0 20px rgba(111, 255, 233, 0.2);
+        width: fit-content;
     }
     
-    .main-title-quantum {
-        font-family: 'Space Grotesk', sans-serif;
-        font-size: clamp(42px, 5vw, 68px);
-        font-weight: 700;
-        line-height: 1;
-        letter-spacing: -1px;
-        background: linear-gradient(90deg, 
-            var(--cyan-wave) 0%, 
-            var(--cool-seafoam) 35%, 
-            var(--teal-surf) 70%,
-            var(--misty-blue) 100%);
+    .main-title {
+        font-family: 'Manrope', sans-serif;
+        font-size: clamp(36px, 4.5vw, 64px);
+        font-weight: 800;
+        line-height: 1.1;
+        letter-spacing: -1.5px;
+        background: linear-gradient(120deg, 
+            var(--emerald) 0%, 
+            var(--fog-blue) 50%,
+            var(--sage-mist) 100%);
         background-size: 200% auto;
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        background-clip: text;
-        animation: gradient-flow 8s ease infinite;
+        animation: title-shimmer 8s ease infinite;
         margin: 0;
-        filter: drop-shadow(0 0 30px rgba(111, 255, 233, 0.3));
     }
     
-    @keyframes gradient-flow {
+    @keyframes title-shimmer {
         0%, 100% { background-position: 0% 50%; }
         50% { background-position: 100% 50%; }
     }
     
-    .status-module {
+    .status-bar {
         display: flex;
         align-items: center;
-        gap: 1rem;
-    }
-    
-    .live-indicator {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 16px;
-        background: linear-gradient(135deg, rgba(91, 192, 190, 0.2), rgba(58, 80, 107, 0.2));
-        border: 1px solid rgba(91, 192, 190, 0.4);
-        border-radius: 50px;
+        gap: 12px;
+        padding: 10px 18px;
+        background: rgba(0, 67, 70, 0.3);
+        border: 1px solid rgba(9, 188, 138, 0.2);
+        border-radius: 100px;
         backdrop-filter: blur(20px);
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 10px;
-        font-weight: 500;
-        color: var(--cool-seafoam);
-        letter-spacing: 1px;
-        box-shadow: 0 0 25px rgba(91, 192, 190, 0.3);
     }
     
-    .pulse-dot {
-        width: 7px; 
-        height: 7px;
-        background: linear-gradient(135deg, var(--cool-seafoam), var(--cyan-wave));
+    .status-dot {
+        width: 8px;
+        height: 8px;
+        background: var(--emerald);
         border-radius: 50%;
-        animation: pulse-glow 2s ease-in-out infinite;
+        box-shadow: 0 0 0 0 rgba(9, 188, 138, 0.7);
+        animation: pulse-ring 2.5s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
     }
     
-    @keyframes pulse-glow {
-        0%, 100% { 
-            transform: scale(1);
-            box-shadow: 0 0 0 0 rgba(91, 192, 190, 0.7); 
-        }
-        50% { 
-            transform: scale(1.1);
-            box-shadow: 0 0 0 6px rgba(91, 192, 190, 0); 
-        }
+    @keyframes pulse-ring {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(9, 188, 138, 0.7); }
+        50% { box-shadow: 0 0 0 8px rgba(9, 188, 138, 0); }
+    }
+    
+    .status-text {
+        font-family: 'Fira Code', monospace;
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--emerald);
+        letter-spacing: 0.5px;
     }
     
     .timestamp {
-        font-family: 'JetBrains Mono', monospace;
+        font-family: 'Fira Code', monospace;
         font-size: 9px;
-        color: rgba(255, 255, 255, 0.35);
-        letter-spacing: 0.5px;
-        text-shadow: 0 0 10px rgba(111, 255, 233, 0.1);
+        color: rgba(116, 179, 206, 0.4);
+        margin-left: 8px;
+        padding-left: 12px;
+        border-left: 1px solid rgba(116, 179, 206, 0.15);
     }
     
-    /* === METRICS GRID === */
-    .metrics-grid {
+    /* === METRICS === */
+    .metrics-container {
         display: grid;
-        grid-template-columns: repeat(6, 1fr);
-        gap: 14px;
-        margin: 1.5rem 0;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 16px;
+        margin: 2rem 0;
     }
     
-    .metric-module {
+    .metric-card {
         background: linear-gradient(135deg, 
-            rgba(28, 37, 65, 0.4) 0%, 
-            rgba(11, 19, 43, 0.3) 100%);
-        backdrop-filter: blur(30px) saturate(1.5);
-        border: 1px solid rgba(91, 192, 190, 0.2);
+            rgba(15, 20, 25, 0.9) 0%,
+            rgba(23, 42, 58, 0.3) 100%);
+        border: 1px solid rgba(116, 179, 206, 0.12);
         border-radius: 16px;
-        padding: 18px 16px;
+        padding: 22px 20px;
         position: relative;
         overflow: hidden;
-        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
     }
     
-    .metric-module::before {
+    .metric-card::before {
         content: '';
         position: absolute;
-        top: 0; left: 0; right: 0; bottom: 0;
-        border-radius: 16px;
-        padding: 1px;
-        background: linear-gradient(135deg, 
-            rgba(111, 255, 233, 0), 
-            rgba(91, 192, 190, 0.5), 
-            rgba(58, 80, 107, 0));
-        -webkit-mask: 
-            linear-gradient(#fff 0 0) content-box, 
-            linear-gradient(#fff 0 0);
-        -webkit-mask-composite: xor;
-        mask-composite: exclude;
+        top: 0; left: 0;
+        width: 100%; height: 2px;
+        background: linear-gradient(90deg, 
+            transparent,
+            var(--emerald),
+            transparent);
         opacity: 0;
-        transition: opacity 0.3s ease;
+        transition: opacity 0.35s ease;
     }
     
-    .metric-module:hover::before {
+    .metric-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(9, 188, 138, 0.3);
+        box-shadow: 
+            0 12px 28px rgba(0, 0, 0, 0.4),
+            0 0 40px rgba(9, 188, 138, 0.1);
+    }
+    
+    .metric-card:hover::before {
         opacity: 1;
     }
     
-    .metric-module:hover {
-        transform: translateY(-4px);
-        border-color: rgba(111, 255, 233, 0.4);
-        box-shadow: 
-            0 12px 40px rgba(0, 0, 0, 0.4),
-            0 6px 20px rgba(91, 192, 190, 0.4),
-            0 0 30px rgba(111, 255, 233, 0.2);
-    }
-    
-    .metric-label-quantum {
+    .metric-label {
         font-family: 'Inter', sans-serif;
         font-size: 10px;
-        font-weight: 500;
-        color: rgba(111, 255, 233, 0.7);
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        margin-bottom: 10px;
-        display: block;
-        text-shadow: 0 0 15px rgba(111, 255, 233, 0.15);
-    }
-    
-    .metric-value-quantum {
-        font-family: 'Space Grotesk', sans-serif;
-        font-size: 32px;
         font-weight: 600;
+        color: rgba(116, 179, 206, 0.6);
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        margin-bottom: 12px;
+        display: block;
+    }
+    
+    .metric-value {
+        font-family: 'Manrope', sans-serif;
+        font-size: 36px;
+        font-weight: 700;
         line-height: 1;
-        margin: 6px 0;
-        letter-spacing: -0.5px;
+        margin: 8px 0;
+        letter-spacing: -1px;
     }
     
-    .metric-value-quantum.profit {
-        background: linear-gradient(135deg, var(--cyan-wave), var(--cool-seafoam));
+    .metric-value.positive {
+        background: linear-gradient(135deg, var(--emerald), var(--fog-blue));
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 0 25px rgba(111, 255, 233, 0.5));
+        filter: drop-shadow(0 2px 8px rgba(9, 188, 138, 0.3));
     }
     
-    .metric-value-quantum.risk {
+    .metric-value.neutral {
         color: rgba(255, 255, 255, 0.95);
-        text-shadow: 0 0 20px rgba(91, 192, 190, 0.2);
     }
     
-    .metric-value-quantum.loss {
-        background: linear-gradient(135deg, var(--teal-surf), var(--misty-blue));
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 0 25px rgba(58, 80, 107, 0.6));
+    .metric-value.negative {
+        color: rgba(116, 179, 206, 0.8);
     }
     
-    .metric-delta {
+    .metric-subtext {
         font-family: 'Inter', sans-serif;
         font-size: 11px;
         font-weight: 400;
-        color: rgba(255, 255, 255, 0.4);
-        margin-top: 6px;
-        text-shadow: 0 0 10px rgba(111, 255, 233, 0.08);
+        color: rgba(255, 255, 255, 0.35);
+        margin-top: 8px;
     }
     
     /* === SIGNAL CARD === */
-    .signal-module {
+    .signal-card {
         grid-column: span 2;
         background: linear-gradient(135deg,
-            rgba(28, 37, 65, 0.5) 0%,
-            rgba(58, 80, 107, 0.3) 50%,
-            rgba(91, 192, 190, 0.2) 100%);
-        border: 1px solid rgba(111, 255, 233, 0.3);
+            rgba(0, 67, 70, 0.4) 0%,
+            rgba(23, 42, 58, 0.3) 50%,
+            rgba(15, 20, 25, 0.9) 100%);
+        border: 1px solid rgba(9, 188, 138, 0.25);
         position: relative;
-        box-shadow: 
-            0 4px 20px rgba(0, 0, 0, 0.3),
-            0 0 40px rgba(91, 192, 190, 0.25);
     }
     
-    .signal-module::after {
+    .signal-card::after {
         content: '';
         position: absolute;
-        top: -50%; left: -50%;
-        width: 200%; height: 200%;
-        background: conic-gradient(
-            from 0deg,
-            transparent,
-            rgba(111, 255, 233, 0.4) 90deg,
-            transparent 180deg,
-            rgba(91, 192, 190, 0.4) 270deg,
-            transparent
-        );
-        animation: rotate-border 8s linear infinite;
-        opacity: 0.5;
+        inset: -1px;
+        background: linear-gradient(45deg,
+            transparent 30%,
+            rgba(9, 188, 138, 0.15) 50%,
+            transparent 70%);
+        border-radius: 16px;
+        opacity: 0;
+        transition: opacity 0.5s ease;
+        pointer-events: none;
     }
     
-    @keyframes rotate-border {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
+    .signal-card:hover::after {
+        opacity: 1;
+        animation: shimmer 2s ease infinite;
     }
     
-    .signal-module > * {
-        position: relative;
-        z-index: 1;
+    @keyframes shimmer {
+        0% { background-position: -200% center; }
+        100% { background-position: 200% center; }
     }
     
     .signal-value {
-        font-family: 'Space Grotesk', sans-serif;
-        font-size: 40px;
+        font-family: 'Manrope', sans-serif;
+        font-size: 44px;
+        font-weight: 800;
+        letter-spacing: 0;
+    }
+    
+    .signal-value.momentum {
+        color: var(--emerald);
+        text-shadow: 0 0 30px rgba(9, 188, 138, 0.5);
+    }
+    
+    .signal-value.tactical {
+        color: var(--fog-blue);
+        text-shadow: 0 0 30px rgba(116, 179, 206, 0.5);
+    }
+    
+    .signal-value.neutral {
+        color: var(--sage-mist);
+        text-shadow: 0 0 30px rgba(80, 137, 145, 0.5);
+    }
+    
+    /* === CHART === */
+    .chart-wrapper {
+        background: linear-gradient(135deg,
+            rgba(15, 20, 25, 0.95) 0%,
+            rgba(23, 42, 58, 0.4) 100%);
+        border: 1px solid rgba(116, 179, 206, 0.12);
+        border-radius: 20px;
+        padding: 28px 24px;
+        margin: 2rem 0 1.5rem 0;
+        box-shadow: 
+            0 8px 32px rgba(0, 0, 0, 0.3),
+            inset 0 1px 0 rgba(116, 179, 206, 0.05);
+    }
+    
+    /* === STATS === */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        padding: 24px;
+        background: linear-gradient(135deg,
+            rgba(23, 42, 58, 0.3),
+            rgba(15, 20, 25, 0.8));
+        border: 1px solid rgba(116, 179, 206, 0.1);
+        border-radius: 16px;
+        margin-top: 1.5rem;
+    }
+    
+    .stat-box {
+        text-align: center;
+        padding: 16px 12px;
+        background: rgba(0, 67, 70, 0.15);
+        border-radius: 12px;
+        border: 1px solid rgba(9, 188, 138, 0.08);
+        transition: all 0.3s ease;
+    }
+    
+    .stat-box:hover {
+        background: rgba(0, 67, 70, 0.25);
+        border-color: rgba(9, 188, 138, 0.2);
+        transform: translateY(-2px);
+    }
+    
+    .stat-number {
+        font-family: 'Manrope', sans-serif;
+        font-size: 26px;
         font-weight: 700;
-        letter-spacing: 0.5px;
+        color: rgba(255, 255, 255, 0.95);
+        letter-spacing: -0.5px;
     }
     
-    .signal-value.momentum { 
-        color: var(--cyan-wave); 
-        text-shadow: 0 0 35px rgba(111, 255, 233, 0.8);
-    }
-    .signal-value.tactical { 
-        color: var(--cool-seafoam); 
-        text-shadow: 0 0 35px rgba(91, 192, 190, 0.8);
-    }
-    .signal-value.neutral { 
-        color: var(--teal-surf); 
-        text-shadow: 0 0 35px rgba(58, 80, 107, 0.8);
-    }
-    
-    .signal-desc {
+    .stat-desc {
         font-family: 'Inter', sans-serif;
         font-size: 10px;
         font-weight: 500;
         text-transform: uppercase;
-        letter-spacing: 1.5px;
-        color: rgba(111, 255, 233, 0.6);
-        margin-top: 8px;
-        text-shadow: 0 0 15px rgba(111, 255, 233, 0.15);
-    }
-    
-    /* === CHART === */
-    .chart-container {
-        background: linear-gradient(135deg, 
-            rgba(28, 37, 65, 0.3) 0%,
-            rgba(11, 19, 43, 0.2) 100%);
-        backdrop-filter: blur(25px);
-        border: 1px solid rgba(91, 192, 190, 0.2);
-        border-radius: 20px;
-        padding: 24px 20px;
-        margin: 1.5rem 0 1rem 0;
-        position: relative;
-        overflow: hidden;
-        box-shadow: 
-            0 8px 32px rgba(0, 0, 0, 0.3),
-            0 0 40px rgba(91, 192, 190, 0.08);
-    }
-    
-    .chart-container::before {
-        content: '';
-        position: absolute;
-        top: -100%; left: -100%;
-        width: 300%; height: 300%;
-        background: conic-gradient(
-            from 0deg at 50% 50%,
-            transparent,
-            rgba(111, 255, 233, 0.03) 90deg,
-            transparent 180deg,
-            rgba(91, 192, 190, 0.03) 270deg,
-            transparent
-        );
-        animation: rotate-slow 50s linear infinite;
-        pointer-events: none;
-    }
-    
-    @keyframes rotate-slow {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-    }
-    
-    /* === STATS STRIP === */
-    .stats-strip {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 16px;
-        padding: 20px;
-        background: linear-gradient(135deg, 
-            rgba(28, 37, 65, 0.4),
-            rgba(11, 19, 43, 0.3));
-        backdrop-filter: blur(30px);
-        border: 1px solid rgba(91, 192, 190, 0.15);
-        border-radius: 16px;
-        margin-top: 1rem;
-        box-shadow: 
-            0 4px 20px rgba(0, 0, 0, 0.3),
-            0 0 30px rgba(91, 192, 190, 0.08);
-    }
-    
-    .stat-item {
-        text-align: center;
-        padding: 8px;
-        border-radius: 10px;
-        transition: all 0.3s ease;
-    }
-    
-    .stat-item:hover {
-        background: rgba(91, 192, 190, 0.08);
-        transform: scale(1.03);
-        box-shadow: 0 0 20px rgba(111, 255, 233, 0.2);
-    }
-    
-    .stat-value {
-        font-family: 'Space Grotesk', sans-serif;
-        font-size: 24px;
-        font-weight: 600;
-        color: rgba(255, 255, 255, 0.95);
-        margin-bottom: 6px;
-        letter-spacing: -0.5px;
-        text-shadow: 0 0 20px rgba(111, 255, 233, 0.15);
-    }
-    
-    .stat-label {
-        font-family: 'Inter', sans-serif;
-        font-size: 9px;
-        font-weight: 500;
-        text-transform: uppercase;
         letter-spacing: 1px;
-        color: rgba(111, 255, 233, 0.7);
-        text-shadow: 0 0 15px rgba(111, 255, 233, 0.2);
+        color: rgba(116, 179, 206, 0.6);
+        margin-top: 6px;
     }
     
     /* === RESPONSIVE === */
     @media (max-width: 1400px) {
-        .metrics-grid {
+        .metrics-container {
             grid-template-columns: repeat(3, 1fr);
         }
     }
     
     @media (max-width: 900px) {
-        .metrics-grid {
+        .metrics-container {
             grid-template-columns: repeat(2, 1fr);
         }
-        .signal-module {
+        .signal-card {
             grid-column: span 1;
         }
     }
     
     @media (max-width: 600px) {
         .main {
-            padding: 1rem !important;
+            padding: 1.5rem !important;
         }
-        
-        .quantum-header {
+        .header-container {
             flex-direction: column;
             align-items: flex-start;
+            gap: 1rem;
         }
-        
-        .status-module {
-            flex-direction: column;
-            align-items: flex-start;
-        }
-        
-        .metrics-grid {
+        .metrics-container {
             grid-template-columns: 1fr;
+        }
+        .stats-grid {
+            grid-template-columns: repeat(2, 1fr);
         }
     }
     
     /* === ANIMATIONS === */
-    @keyframes fade-in-up {
-        0% { 
-            opacity: 0; 
-            transform: translateY(20px);
+    @keyframes slide-up {
+        from {
+            opacity: 0;
+            transform: translateY(24px);
         }
-        100% { 
-            opacity: 1; 
+        to {
+            opacity: 1;
             transform: translateY(0);
         }
     }
     
-    .metric-module, .chart-container, .stats-strip {
-        animation: fade-in-up 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    .metric-card, .chart-wrapper, .stats-grid {
+        animation: slide-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     }
     
-    .metric-module:nth-child(1) { animation-delay: 0.05s; }
-    .metric-module:nth-child(2) { animation-delay: 0.08s; }
-    .metric-module:nth-child(3) { animation-delay: 0.11s; }
-    .metric-module:nth-child(4) { animation-delay: 0.14s; }
-    .metric-module:nth-child(5) { animation-delay: 0.17s; }
-    .metric-module:nth-child(6) { animation-delay: 0.2s; }
-    .chart-container { animation-delay: 0.23s; }
-    .stats-strip { animation-delay: 0.26s; }
+    .metric-card:nth-child(1) { animation-delay: 0.05s; }
+    .metric-card:nth-child(2) { animation-delay: 0.1s; }
+    .metric-card:nth-child(3) { animation-delay: 0.15s; }
+    .metric-card:nth-child(4) { animation-delay: 0.2s; }
+    .metric-card:nth-child(5) { animation-delay: 0.25s; }
+    .metric-card:nth-child(6) { animation-delay: 0.3s; }
+    .chart-wrapper { animation-delay: 0.35s; }
+    .stats-grid { animation-delay: 0.4s; }
     
     /* === SCROLLBAR === */
     ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
+        width: 10px;
+        height: 10px;
     }
     
     ::-webkit-scrollbar-track {
-        background: rgba(11, 19, 43, 0.3);
+        background: rgba(23, 42, 58, 0.3);
     }
     
     ::-webkit-scrollbar-thumb {
-        background: linear-gradient(180deg, rgba(111, 255, 233, 0.4), rgba(91, 192, 190, 0.4));
+        background: linear-gradient(180deg, var(--emerald), var(--sage-mist));
         border-radius: 10px;
     }
     
     ::-webkit-scrollbar-thumb:hover {
-        background: linear-gradient(180deg, rgba(111, 255, 233, 0.6), rgba(91, 192, 190, 0.6));
+        background: linear-gradient(180deg, var(--fog-blue), var(--emerald));
     }
 </style>
 """, unsafe_allow_html=True)
@@ -599,59 +505,57 @@ if not df.empty:
 
     # --- HEADER ---
     st.markdown(f"""
-    <div class="quantum-header">
-        <div class="header-left">
-            <div class="system-badge">Adaptive Quantitative Engine v2.0</div>
-            <h1 class="main-title-quantum">TWO-PHASE ADAPTIVE SYSTEM</h1>
+    <div class="header-container">
+        <div class="title-section">
+            <div class="system-tag">ADAPTIVE QUANTITATIVE ENGINE V2.0</div>
+            <h1 class="main-title">TWO-PHASE ADAPTIVE SYSTEM</h1>
         </div>
-        <div class="status-module">
-            <div class="live-indicator">
-                <div class="pulse-dot"></div>
-                <span>LIVE EXECUTION</span>
-            </div>
-            <div class="timestamp">UPDATED: {last_update} UTC</div>
+        <div class="status-bar">
+            <div class="status-dot"></div>
+            <span class="status-text">LIVE EXECUTION</span>
+            <span class="timestamp">{last_update} UTC</span>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
     # --- METRICS ---
     st.markdown(f"""
-    <div class="metrics-grid">
-        <div class="metric-module">
-            <span class="metric-label-quantum">Net Profit</span>
-            <div class="metric-value-quantum profit">{sys_ret:,.0f}%</div>
-            <div class="metric-delta">vs BTC {btc_ret:+,.0f}%</div>
+    <div class="metrics-container">
+        <div class="metric-card">
+            <span class="metric-label">Net Profit</span>
+            <div class="metric-value positive">{sys_ret:,.0f}%</div>
+            <div class="metric-subtext">vs BTC {btc_ret:+,.0f}%</div>
         </div>
-        <div class="metric-module">
-            <span class="metric-label-quantum">Sharpe Ratio</span>
-            <div class="metric-value-quantum risk">{sys_shrp:.2f}</div>
-            <div class="metric-delta">Risk Adjusted</div>
+        <div class="metric-card">
+            <span class="metric-label">Sharpe Ratio</span>
+            <div class="metric-value neutral">{sys_shrp:.2f}</div>
+            <div class="metric-subtext">Risk Adjusted</div>
         </div>
-        <div class="metric-module">
-            <span class="metric-label-quantum">Sortino Ratio</span>
-            <div class="metric-value-quantum risk">{sys_sort:.2f}</div>
-            <div class="metric-delta">Downside Protection</div>
+        <div class="metric-card">
+            <span class="metric-label">Sortino Ratio</span>
+            <div class="metric-value neutral">{sys_sort:.2f}</div>
+            <div class="metric-subtext">Downside Protection</div>
         </div>
-        <div class="metric-module">
-            <span class="metric-label-quantum">Omega Ratio</span>
-            <div class="metric-value-quantum risk">{sys_omega:.2f}</div>
-            <div class="metric-delta">Win/Loss Magnitude</div>
+        <div class="metric-card">
+            <span class="metric-label">Omega Ratio</span>
+            <div class="metric-value neutral">{sys_omega:.2f}</div>
+            <div class="metric-subtext">Win/Loss Magnitude</div>
         </div>
-        <div class="metric-module">
-            <span class="metric-label-quantum">Max Drawdown</span>
-            <div class="metric-value-quantum loss">{sys_dd:.1f}%</div>
-            <div class="metric-delta">Peak to Valley</div>
+        <div class="metric-card">
+            <span class="metric-label">Max Drawdown</span>
+            <div class="metric-value negative">{sys_dd:.1f}%</div>
+            <div class="metric-subtext">Peak to Valley</div>
         </div>
-        <div class="metric-module signal-module">
-            <span class="metric-label-quantum">Current Signal</span>
+        <div class="metric-card signal-card">
+            <span class="metric-label">Current Signal</span>
             <div class="signal-value {sig_class}">{raw_state}</div>
-            <div class="signal-desc">{sys_desc} PHASE ACTIVE</div>
+            <div class="metric-subtext">{sys_desc} PHASE ACTIVE</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
     # --- CHART ---
-    st.markdown('<div class="chart-container">', unsafe_allow_html=True)
+    st.markdown('<div class="chart-wrapper">', unsafe_allow_html=True)
     
     fig = go.Figure()
     dates = df.index
@@ -661,80 +565,77 @@ if not df.empty:
     fig.add_trace(go.Scatter(
         x=dates, y=vals,
         fill='tozeroy',
-        fillcolor='rgba(111, 255, 233, 0.12)',
+        fillcolor='rgba(9, 188, 138, 0.08)',
         line=dict(width=0),
         showlegend=False,
         hoverinfo='skip'
     ))
 
-    # Glow layers
-    for i in range(1, 5):
-        width = 2 + (i * 0.7)
-        opacity = 0.15 - (i * 0.03)
-        if opacity <= 0: break
+    # Glow effect
+    for i in range(1, 4):
+        width = 2.5 + (i * 0.5)
+        opacity = 0.12 - (i * 0.03)
         fig.add_trace(go.Scatter(
             x=dates, y=vals, mode='lines',
-            line=dict(color='#6FFFE9', width=width), 
+            line=dict(color='#09BC8A', width=width), 
             opacity=opacity, hoverinfo='skip', showlegend=False
         ))
 
-    # Core line
+    # Main line
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='TPAS',
-        line=dict(color='#6FFFE9', width=3),
+        line=dict(color='#09BC8A', width=3),
         text=df['State'],
-        hovertemplate='<b style="color:#6FFFE9">TPAS: %{y:.2f}x</b><br>'+
-                      '<span style="color:#888">Signal:</span> '+
-                      '<span style="color:#fff">%{text}</span>'+
+        hovertemplate='<b style="color:#09BC8A">%{y:.2f}x</b><br>'+
+                      '<span style="color:#74B3CE">%{text}</span>'+
                       '<extra></extra>'
     ))
 
-    # BTC benchmark
+    # BTC
     fig.add_trace(go.Scatter(
         x=dates, y=df['BTC_Equity'], mode='lines', name='BTC',
-        line=dict(color='rgba(255, 255, 255, 0.25)', width=1.5, dash='dot'),
-        hovertemplate='<span style="color:#666">BTC: %{y:.2f}x</span><extra></extra>'
+        line=dict(color='rgba(116, 179, 206, 0.25)', width=1.5, dash='dot'),
+        hovertemplate='<span style="color:#74B3CE">BTC %{y:.2f}x</span><extra></extra>'
     ))
 
-    # Layout
     fig.update_layout(
         height=480,
         template="plotly_dark",
         paper_bgcolor='rgba(0,0,0,0)',
         plot_bgcolor='rgba(0,0,0,0)',
-        margin=dict(l=15, r=90, t=20, b=50),
+        margin=dict(l=20, r=100, t=20, b=50),
         hovermode="x unified",
         showlegend=False,
         
         xaxis=dict(
             title=dict(
-                text="TIME HORIZON",
-                font=dict(family='Inter', size=10, color='rgba(111, 255, 233, 0.6)')
+                text="",
+                font=dict(family='Inter', size=10, color='rgba(116, 179, 206, 0.5)')
             ),
             showgrid=True,
-            gridcolor='rgba(91, 192, 190, 0.08)',
+            gridcolor='rgba(116, 179, 206, 0.06)',
             gridwidth=1,
             zeroline=False,
-            color='rgba(111, 255, 233, 0.5)',
-            tickfont=dict(family='JetBrains Mono', size=9)
+            color='rgba(116, 179, 206, 0.5)',
+            tickfont=dict(family='Fira Code', size=9)
         ),
         yaxis=dict(
             title=dict(
-                text="EQUITY MULTIPLE",
-                font=dict(family='Inter', size=10, color='rgba(111, 255, 233, 0.6)')
+                text="",
+                font=dict(family='Inter', size=10, color='rgba(116, 179, 206, 0.5)')
             ),
             type='log',
             showgrid=True,
-            gridcolor='rgba(91, 192, 190, 0.08)',
+            gridcolor='rgba(116, 179, 206, 0.06)',
             gridwidth=1,
             zeroline=False,
-            color='rgba(111, 255, 233, 0.5)',
-            tickfont=dict(family='JetBrains Mono', size=9),
+            color='rgba(116, 179, 206, 0.5)',
+            tickfont=dict(family='Fira Code', size=9),
             range=[np.log10(0.8), np.log10(vals.max() * 1.3)]
         )
     )
     
-    # End labels
+    # Labels
     last_x = dates[-1]
     last_sys = vals.iloc[-1]
     last_btc = df['BTC_Equity'].iloc[-1]
@@ -744,8 +645,8 @@ if not df.empty:
         text=f"<b>TPAS</b><br>{last_sys:.1f}x",
         showarrow=False,
         xanchor="left",
-        xshift=10,
-        font=dict(family="Space Grotesk", size=13, color="#6FFFE9"),
+        xshift=12,
+        font=dict(family="Manrope", size=13, color="#09BC8A"),
         align="left"
     )
     
@@ -754,15 +655,15 @@ if not df.empty:
         text=f"BTC<br>{last_btc:.1f}x",
         showarrow=False,
         xanchor="left",
-        xshift=10,
-        font=dict(family="Inter", size=11, color="rgba(255, 255, 255, 0.4)"),
+        xshift=12,
+        font=dict(family="Inter", size=11, color="rgba(116, 179, 206, 0.5)"),
         align="left"
     )
     
     fig.update_layout(
         hoverlabel=dict(
-            bgcolor="rgba(11, 19, 43, 0.95)",
-            bordercolor="rgba(111, 255, 233, 0.4)",
+            bgcolor="rgba(15, 20, 25, 0.95)",
+            bordercolor="rgba(9, 188, 138, 0.3)",
             font_family="Inter",
             font_size=11
         )
@@ -777,22 +678,22 @@ if not df.empty:
     win_rate = (df['System_Equity'].pct_change() > 0).mean() * 100
     
     st.markdown(f"""
-    <div class="stats-strip">
-        <div class="stat-item">
-            <div class="stat-value">{total_days:,}</div>
-            <div class="stat-label">Trading Days</div>
+    <div class="stats-grid">
+        <div class="stat-box">
+            <div class="stat-number">{total_days:,}</div>
+            <div class="stat-desc">Trading Days</div>
         </div>
-        <div class="stat-item">
-            <div class="stat-value">{annual_return:.1f}%</div>
-            <div class="stat-label">Annual Return</div>
+        <div class="stat-box">
+            <div class="stat-number">{annual_return:.1f}%</div>
+            <div class="stat-desc">Annual Return</div>
         </div>
-        <div class="stat-item">
-            <div class="stat-value">{win_rate:.1f}%</div>
-            <div class="stat-label">Win Rate</div>
+        <div class="stat-box">
+            <div class="stat-number">{win_rate:.1f}%</div>
+            <div class="stat-desc">Win Rate</div>
         </div>
-        <div class="stat-item">
-            <div class="stat-value">{df['System_Equity'].iloc[-1]:.1f}x</div>
-            <div class="stat-label">Total Multiple</div>
+        <div class="stat-box">
+            <div class="stat-number">{df['System_Equity'].iloc[-1]:.1f}x</div>
+            <div class="stat-desc">Total Multiple</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
