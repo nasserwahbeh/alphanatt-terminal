@@ -60,9 +60,9 @@ st.markdown("""
     .header-container {
         display: flex;
         justify-content: space-between;
-        align-items: flex-start; /* Align to top */
+        align-items: center; /* Vertically center the title and the right info */
         width: 100%;
-        margin-bottom: 0.5rem;
+        padding-top: 1rem;
     }
 
     .main-title {
@@ -81,14 +81,15 @@ st.markdown("""
         filter: drop-shadow(0 0 15px rgba(34,211,238,0.3));
     }
 
-    /* Sub-header Text */
-    .sub-header-text {
-        text-align: right;
+    .lorem-text {
+        text-align: left;
         color: #64748b;
         font-size: 0.9rem;
         font-weight: 400;
         letter-spacing: 0.05em;
-        margin-bottom: 0.5rem;
+        margin-top: 0.5rem;
+        width: 100%;
+        opacity: 0.8;
     }
 
     /* Top Right Info Block */
@@ -97,7 +98,7 @@ st.markdown("""
         flex-direction: column;
         align-items: flex-end;
         gap: 6px;
-        padding-top: 8px;
+        /* No top padding needed if aligned center/flex-end with a huge title */
     }
     
     /* Live Indicator with Ping */
@@ -168,9 +169,20 @@ st.markdown("""
     }
     .floating-pill:hover::before { opacity: 1; }
     
-    .pill-label { font-size: 10px; font-weight: 600; color: #94a3b8; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; z-index: 1; }
-    .pill-value { font-size: 2rem; font-weight: 300; color: white; z-index: 1; }
-    .pill-sub { font-size: 10px; color: #64748b; z-index: 1; margin-top: 4px; }
+    /* Added text-shadow for glow effect */
+    .pill-label { 
+        font-size: 10px; font-weight: 600; color: #94a3b8; 
+        letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; z-index: 1; 
+        text-shadow: 0 0 5px rgba(148, 163, 184, 0.3);
+    }
+    .pill-value { 
+        font-size: 2rem; font-weight: 300; color: white; z-index: 1; 
+        text-shadow: 0 0 15px rgba(255, 255, 255, 0.3);
+    }
+    .pill-sub { 
+        font-size: 10px; color: #64748b; z-index: 1; margin-top: 4px; 
+        text-shadow: 0 0 5px rgba(100, 116, 139, 0.3);
+    }
 
     /* === RATIOS (Bottom Middle) === */
     .ratios-container {
@@ -183,8 +195,14 @@ st.markdown("""
         border-right: 1px dashed rgba(255,255,255,0.1);
     }
     .ratio-item { text-align: center; }
-    .ratio-val { font-size: 1.5rem; font-weight: 300; color: white; display: block;}
-    .ratio-lbl { font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em; }
+    .ratio-val { 
+        font-size: 1.5rem; font-weight: 300; color: white; display: block;
+        text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+    }
+    .ratio-lbl { 
+        font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em; 
+        text-shadow: 0 0 5px rgba(148, 163, 184, 0.3);
+    }
 
     /* === ALLOCATION (Bottom Right) === */
     .allocation-container {
@@ -196,7 +214,10 @@ st.markdown("""
     }
     
     .alloc-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
-    .alloc-title { font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em; }
+    .alloc-title { 
+        font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em; 
+        text-shadow: 0 0 5px rgba(148, 163, 184, 0.3);
+    }
     .alloc-status { font-size: 10px; font-family: monospace; font-weight: bold; }
     
     .alloc-bar-bg {
@@ -207,7 +228,11 @@ st.markdown("""
         overflow: hidden;
         border: 1px solid rgba(255,255,255,0.05);
     }
-    .alloc-legend { display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+    .alloc-legend { 
+        display: flex; justify-content: space-between; margin-top: 8px; 
+        font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em;
+        text-shadow: 0 0 8px rgba(255, 255, 255, 0.2); 
+    }
 </style>
 
 <!-- Background Blobs -->
@@ -325,25 +350,22 @@ elif "SOL" in pos_upper:
 # === LAYOUT STRUCTURE ===
 
 # 1. HEADER
+# Combine Title and Right Info into one flex row, then Lorem Ipsum below
 st.markdown(f"""
-<div class="header-container">
-    <h1 class="main-title"><span class="title-gradient">Two-Phase</span> Adaptive System</h1>
-    <div class="top-right-info">
-        <div class="live-indicator">
-            <div class="ping-dot"></div>
-            <span>Live Model</span>
+<div style="width: 100%;">
+    <div class="header-container">
+        <h1 class="main-title"><span class="title-gradient">Two-Phase</span> Adaptive System</h1>
+        <div class="top-right-info">
+            <div class="live-indicator">
+                <div class="ping-dot"></div>
+                <span>Live Model</span>
+            </div>
+            <div class="update-text">Upd: {last_update} UTC</div>
         </div>
-        <div class="update-text">Upd: {last_update} UTC</div>
     </div>
+    <div class="lorem-text">lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum</div>
 </div>
 """, unsafe_allow_html=True)
-
-# New right-aligned text block
-col1, col2 = st.columns([3, 1])
-with col1:
-    pass # Empty column for spacing
-with col2:
-     st.markdown('<div class="sub-header-text">lorem ipsum lorem ipsum</div>', unsafe_allow_html=True)
 
 st.markdown("---") 
 
@@ -368,34 +390,7 @@ fig.add_trace(go.Scatter(
     hovertemplate='System: %{y:.2f}x<extra></extra>'
 ))
 
-# The "Pulsing" Dot on Equity Curve
-last_date = dates[-1] if hasattr(dates, 'iloc') == False else dates.iloc[-1]
-last_val = sys_vals.iloc[-1] if hasattr(sys_vals, 'iloc') else sys_vals[-1]
-
-# 1. Large, translucent outer halo for glow
-fig.add_trace(go.Scatter(
-    x=[last_date], y=[last_val],
-    mode='markers',
-    marker=dict(color='rgba(34, 211, 238, 0.2)', size=40),
-    hoverinfo='skip',
-    showlegend=False
-))
-# 2. Smaller, brighter inner halo
-fig.add_trace(go.Scatter(
-    x=[last_date], y=[last_val],
-    mode='markers',
-    marker=dict(color='rgba(34, 211, 238, 0.5)', size=20),
-    hoverinfo='skip',
-    showlegend=False
-))
-# 3. Solid central dot
-fig.add_trace(go.Scatter(
-    x=[last_date], y=[last_val],
-    mode='markers',
-    marker=dict(color='#22d3ee', size=8, line=dict(width=0)),
-    hoverinfo='skip',
-    showlegend=False
-))
+# REMOVED THE PULSING DOT LOGIC HERE AS REQUESTED
 
 fig.update_layout(
     height=450,
@@ -426,7 +421,7 @@ fig.update_layout(
     yaxis=dict(
         title=dict(text="Equity (Log)", font=dict(color='#64748b', size=10)),
         type='log',
-        range=[0, 4], # Fixed range: log10(1) to log10(10000)
+        range=[0, 4], 
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.05)',
         showline=True, 
