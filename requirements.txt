@@ -1,8 +1,8 @@
 streamlit
 pandas
-numpy<2.0.0
+numpy
 yfinance
-git+https://github.com/twopirllc/pandas-ta.git@development
+https://github.com/twopirllc/pandas-ta/archive/refs/heads/main.zip
 plotly
 tqdm
 scikit-learn
