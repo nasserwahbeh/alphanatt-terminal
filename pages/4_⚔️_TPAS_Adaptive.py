@@ -19,19 +19,19 @@ st.set_page_config(
 
 inject_custom_css()
 
-# --- REFINED QUANTUM-FINANCE UI ---
+# --- DEEP BLUE SEA UI ---
 st.markdown("""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap');
     
-    /* === COLOR PALETTE === */
+    /* === COLOR PALETTE - Deep Blue Sea === */
     :root {
-        --pink: #F72585;
-        --purple: #7209B7;
-        --dark-purple: #3A0CA3;
-        --blue: #4361EE;
-        --cyan: #4CC9F0;
-        --bg-dark: #0A0A0F;
+        --midnight-navy: #0B132B;
+        --misty-blue: #1C2541;
+        --teal-surf: #3A506B;
+        --cool-seafoam: #5BC0BE;
+        --cyan-wave: #6FFFE9;
+        --bg-dark: #050508;
     }
     
     /* === GLOBAL RESET === */
@@ -56,9 +56,9 @@ st.markdown("""
         top: -50%; left: -50%;
         width: 200%; height: 200%;
         background: 
-            radial-gradient(circle at 15% 15%, rgba(247, 37, 133, 0.08) 0%, transparent 40%),
-            radial-gradient(circle at 85% 85%, rgba(58, 12, 163, 0.08) 0%, transparent 40%),
-            radial-gradient(circle at 50% 50%, rgba(76, 201, 240, 0.04) 0%, transparent 50%);
+            radial-gradient(circle at 15% 15%, rgba(28, 37, 65, 0.4) 0%, transparent 40%),
+            radial-gradient(circle at 85% 85%, rgba(58, 80, 107, 0.3) 0%, transparent 40%),
+            radial-gradient(circle at 50% 50%, rgba(91, 192, 190, 0.15) 0%, transparent 50%);
         animation: mesh-move 25s ease-in-out infinite;
         pointer-events: none;
         z-index: 0;
@@ -74,8 +74,8 @@ st.markdown("""
         position: fixed;
         top: 0; left: 0; right: 0; bottom: 0;
         background-image: 
-            linear-gradient(rgba(255, 255, 255, 0.008) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255, 255, 255, 0.008) 1px, transparent 1px);
+            linear-gradient(rgba(111, 255, 233, 0.02) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(111, 255, 233, 0.02) 1px, transparent 1px);
         background-size: 60px 60px;
         pointer-events: none;
         z-index: 0;
@@ -105,15 +105,15 @@ st.markdown("""
         font-weight: 400;
         letter-spacing: 2px;
         text-transform: uppercase;
-        color: var(--cyan);
+        color: var(--cyan-wave);
         padding: 6px 12px;
-        background: linear-gradient(135deg, rgba(76, 201, 240, 0.12), rgba(67, 97, 238, 0.08));
-        border: 1px solid rgba(76, 201, 240, 0.25);
+        background: linear-gradient(135deg, rgba(111, 255, 233, 0.15), rgba(91, 192, 190, 0.1));
+        border: 1px solid rgba(111, 255, 233, 0.3);
         border-radius: 6px;
         backdrop-filter: blur(20px);
         display: inline-block;
         margin-bottom: 0.75rem;
-        box-shadow: 0 0 20px rgba(76, 201, 240, 0.15);
+        box-shadow: 0 0 20px rgba(111, 255, 233, 0.2);
     }
     
     .main-title-quantum {
@@ -123,17 +123,17 @@ st.markdown("""
         line-height: 1;
         letter-spacing: -1px;
         background: linear-gradient(90deg, 
-            var(--cyan) 0%, 
-            var(--blue) 30%, 
-            var(--purple) 70%,
-            var(--pink) 100%);
+            var(--cyan-wave) 0%, 
+            var(--cool-seafoam) 35%, 
+            var(--teal-surf) 70%,
+            var(--misty-blue) 100%);
         background-size: 200% auto;
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
-        animation: gradient-flow 6s ease infinite;
+        animation: gradient-flow 8s ease infinite;
         margin: 0;
-        filter: drop-shadow(0 0 30px rgba(76, 201, 240, 0.3));
+        filter: drop-shadow(0 0 30px rgba(111, 255, 233, 0.3));
     }
     
     @keyframes gradient-flow {
@@ -152,22 +152,22 @@ st.markdown("""
         align-items: center;
         gap: 8px;
         padding: 8px 16px;
-        background: linear-gradient(135deg, rgba(247, 37, 133, 0.15), rgba(114, 9, 183, 0.15));
-        border: 1px solid rgba(247, 37, 133, 0.3);
+        background: linear-gradient(135deg, rgba(91, 192, 190, 0.2), rgba(58, 80, 107, 0.2));
+        border: 1px solid rgba(91, 192, 190, 0.4);
         border-radius: 50px;
         backdrop-filter: blur(20px);
         font-family: 'JetBrains Mono', monospace;
         font-size: 10px;
         font-weight: 500;
-        color: var(--pink);
+        color: var(--cool-seafoam);
         letter-spacing: 1px;
-        box-shadow: 0 0 25px rgba(247, 37, 133, 0.25);
+        box-shadow: 0 0 25px rgba(91, 192, 190, 0.3);
     }
     
     .pulse-dot {
         width: 7px; 
         height: 7px;
-        background: linear-gradient(135deg, var(--pink), var(--purple));
+        background: linear-gradient(135deg, var(--cool-seafoam), var(--cyan-wave));
         border-radius: 50%;
         animation: pulse-glow 2s ease-in-out infinite;
     }
@@ -175,11 +175,11 @@ st.markdown("""
     @keyframes pulse-glow {
         0%, 100% { 
             transform: scale(1);
-            box-shadow: 0 0 0 0 rgba(247, 37, 133, 0.7); 
+            box-shadow: 0 0 0 0 rgba(91, 192, 190, 0.7); 
         }
         50% { 
             transform: scale(1.1);
-            box-shadow: 0 0 0 6px rgba(247, 37, 133, 0); 
+            box-shadow: 0 0 0 6px rgba(91, 192, 190, 0); 
         }
     }
     
@@ -188,7 +188,7 @@ st.markdown("""
         font-size: 9px;
         color: rgba(255, 255, 255, 0.35);
         letter-spacing: 0.5px;
-        text-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
+        text-shadow: 0 0 10px rgba(111, 255, 233, 0.1);
     }
     
     /* === METRICS GRID === */
@@ -201,16 +201,16 @@ st.markdown("""
     
     .metric-module {
         background: linear-gradient(135deg, 
-            rgba(255, 255, 255, 0.04) 0%, 
-            rgba(255, 255, 255, 0.01) 100%);
+            rgba(28, 37, 65, 0.4) 0%, 
+            rgba(11, 19, 43, 0.3) 100%);
         backdrop-filter: blur(30px) saturate(1.5);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(91, 192, 190, 0.2);
         border-radius: 16px;
         padding: 18px 16px;
         position: relative;
         overflow: hidden;
         transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
     }
     
     .metric-module::before {
@@ -220,9 +220,9 @@ st.markdown("""
         border-radius: 16px;
         padding: 1px;
         background: linear-gradient(135deg, 
-            rgba(76, 201, 240, 0), 
-            rgba(67, 97, 238, 0.4), 
-            rgba(247, 37, 133, 0));
+            rgba(111, 255, 233, 0), 
+            rgba(91, 192, 190, 0.5), 
+            rgba(58, 80, 107, 0));
         -webkit-mask: 
             linear-gradient(#fff 0 0) content-box, 
             linear-gradient(#fff 0 0);
@@ -238,23 +238,23 @@ st.markdown("""
     
     .metric-module:hover {
         transform: translateY(-4px);
-        border-color: rgba(76, 201, 240, 0.3);
+        border-color: rgba(111, 255, 233, 0.4);
         box-shadow: 
             0 12px 40px rgba(0, 0, 0, 0.4),
-            0 6px 20px rgba(76, 201, 240, 0.3),
-            0 0 30px rgba(76, 201, 240, 0.2);
+            0 6px 20px rgba(91, 192, 190, 0.4),
+            0 0 30px rgba(111, 255, 233, 0.2);
     }
     
     .metric-label-quantum {
         font-family: 'Inter', sans-serif;
         font-size: 10px;
         font-weight: 500;
-        color: rgba(255, 255, 255, 0.5);
+        color: rgba(111, 255, 233, 0.7);
         text-transform: uppercase;
         letter-spacing: 1px;
         margin-bottom: 10px;
         display: block;
-        text-shadow: 0 0 15px rgba(255, 255, 255, 0.1);
+        text-shadow: 0 0 15px rgba(111, 255, 233, 0.15);
     }
     
     .metric-value-quantum {
@@ -267,22 +267,22 @@ st.markdown("""
     }
     
     .metric-value-quantum.profit {
-        background: linear-gradient(135deg, var(--cyan), var(--blue));
+        background: linear-gradient(135deg, var(--cyan-wave), var(--cool-seafoam));
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 0 25px rgba(76, 201, 240, 0.5));
+        filter: drop-shadow(0 0 25px rgba(111, 255, 233, 0.5));
     }
     
     .metric-value-quantum.risk {
         color: rgba(255, 255, 255, 0.95);
-        text-shadow: 0 0 20px rgba(255, 255, 255, 0.15);
+        text-shadow: 0 0 20px rgba(91, 192, 190, 0.2);
     }
     
     .metric-value-quantum.loss {
-        background: linear-gradient(135deg, var(--pink), var(--purple));
+        background: linear-gradient(135deg, var(--teal-surf), var(--misty-blue));
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 0 25px rgba(247, 37, 133, 0.5));
+        filter: drop-shadow(0 0 25px rgba(58, 80, 107, 0.6));
     }
     
     .metric-delta {
@@ -291,21 +291,21 @@ st.markdown("""
         font-weight: 400;
         color: rgba(255, 255, 255, 0.4);
         margin-top: 6px;
-        text-shadow: 0 0 10px rgba(255, 255, 255, 0.08);
+        text-shadow: 0 0 10px rgba(111, 255, 233, 0.08);
     }
     
     /* === SIGNAL CARD === */
     .signal-module {
         grid-column: span 2;
         background: linear-gradient(135deg,
-            rgba(114, 9, 183, 0.15) 0%,
-            rgba(76, 201, 240, 0.08) 50%,
-            rgba(247, 37, 133, 0.12) 100%);
-        border: 1px solid rgba(114, 9, 183, 0.3);
+            rgba(28, 37, 65, 0.5) 0%,
+            rgba(58, 80, 107, 0.3) 50%,
+            rgba(91, 192, 190, 0.2) 100%);
+        border: 1px solid rgba(111, 255, 233, 0.3);
         position: relative;
         box-shadow: 
             0 4px 20px rgba(0, 0, 0, 0.3),
-            0 0 40px rgba(114, 9, 183, 0.2);
+            0 0 40px rgba(91, 192, 190, 0.25);
     }
     
     .signal-module::after {
@@ -316,13 +316,13 @@ st.markdown("""
         background: conic-gradient(
             from 0deg,
             transparent,
-            rgba(76, 201, 240, 0.3) 90deg,
+            rgba(111, 255, 233, 0.4) 90deg,
             transparent 180deg,
-            rgba(247, 37, 133, 0.3) 270deg,
+            rgba(91, 192, 190, 0.4) 270deg,
             transparent
         );
         animation: rotate-border 8s linear infinite;
-        opacity: 0.4;
+        opacity: 0.5;
     }
     
     @keyframes rotate-border {
@@ -343,16 +343,16 @@ st.markdown("""
     }
     
     .signal-value.momentum { 
-        color: var(--cyan); 
-        text-shadow: 0 0 35px rgba(76, 201, 240, 0.8);
+        color: var(--cyan-wave); 
+        text-shadow: 0 0 35px rgba(111, 255, 233, 0.8);
     }
     .signal-value.tactical { 
-        color: var(--purple); 
-        text-shadow: 0 0 35px rgba(114, 9, 183, 0.8);
+        color: var(--cool-seafoam); 
+        text-shadow: 0 0 35px rgba(91, 192, 190, 0.8);
     }
     .signal-value.neutral { 
-        color: var(--blue); 
-        text-shadow: 0 0 35px rgba(67, 97, 238, 0.8);
+        color: var(--teal-surf); 
+        text-shadow: 0 0 35px rgba(58, 80, 107, 0.8);
     }
     
     .signal-desc {
@@ -361,18 +361,18 @@ st.markdown("""
         font-weight: 500;
         text-transform: uppercase;
         letter-spacing: 1.5px;
-        color: rgba(255, 255, 255, 0.5);
+        color: rgba(111, 255, 233, 0.6);
         margin-top: 8px;
-        text-shadow: 0 0 15px rgba(255, 255, 255, 0.1);
+        text-shadow: 0 0 15px rgba(111, 255, 233, 0.15);
     }
     
     /* === CHART === */
     .chart-container {
         background: linear-gradient(135deg, 
-            rgba(255, 255, 255, 0.025) 0%,
-            rgba(255, 255, 255, 0.01) 100%);
+            rgba(28, 37, 65, 0.3) 0%,
+            rgba(11, 19, 43, 0.2) 100%);
         backdrop-filter: blur(25px);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(91, 192, 190, 0.2);
         border-radius: 20px;
         padding: 24px 20px;
         margin: 1.5rem 0 1rem 0;
@@ -380,7 +380,7 @@ st.markdown("""
         overflow: hidden;
         box-shadow: 
             0 8px 32px rgba(0, 0, 0, 0.3),
-            0 0 40px rgba(76, 201, 240, 0.05);
+            0 0 40px rgba(91, 192, 190, 0.08);
     }
     
     .chart-container::before {
@@ -391,9 +391,9 @@ st.markdown("""
         background: conic-gradient(
             from 0deg at 50% 50%,
             transparent,
-            rgba(76, 201, 240, 0.02) 90deg,
+            rgba(111, 255, 233, 0.03) 90deg,
             transparent 180deg,
-            rgba(114, 9, 183, 0.02) 270deg,
+            rgba(91, 192, 190, 0.03) 270deg,
             transparent
         );
         animation: rotate-slow 50s linear infinite;
@@ -412,15 +412,15 @@ st.markdown("""
         gap: 16px;
         padding: 20px;
         background: linear-gradient(135deg, 
-            rgba(0, 0, 0, 0.4),
-            rgba(0, 0, 0, 0.2));
+            rgba(28, 37, 65, 0.4),
+            rgba(11, 19, 43, 0.3));
         backdrop-filter: blur(30px);
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(91, 192, 190, 0.15);
         border-radius: 16px;
         margin-top: 1rem;
         box-shadow: 
             0 4px 20px rgba(0, 0, 0, 0.3),
-            0 0 30px rgba(76, 201, 240, 0.05);
+            0 0 30px rgba(91, 192, 190, 0.08);
     }
     
     .stat-item {
@@ -431,9 +431,9 @@ st.markdown("""
     }
     
     .stat-item:hover {
-        background: rgba(255, 255, 255, 0.03);
+        background: rgba(91, 192, 190, 0.08);
         transform: scale(1.03);
-        box-shadow: 0 0 20px rgba(76, 201, 240, 0.15);
+        box-shadow: 0 0 20px rgba(111, 255, 233, 0.2);
     }
     
     .stat-value {
@@ -443,7 +443,7 @@ st.markdown("""
         color: rgba(255, 255, 255, 0.95);
         margin-bottom: 6px;
         letter-spacing: -0.5px;
-        text-shadow: 0 0 20px rgba(255, 255, 255, 0.15);
+        text-shadow: 0 0 20px rgba(111, 255, 233, 0.15);
     }
     
     .stat-label {
@@ -452,8 +452,8 @@ st.markdown("""
         font-weight: 500;
         text-transform: uppercase;
         letter-spacing: 1px;
-        color: rgba(76, 201, 240, 0.7);
-        text-shadow: 0 0 15px rgba(76, 201, 240, 0.2);
+        color: rgba(111, 255, 233, 0.7);
+        text-shadow: 0 0 15px rgba(111, 255, 233, 0.2);
     }
     
     /* === RESPONSIVE === */
@@ -524,16 +524,16 @@ st.markdown("""
     }
     
     ::-webkit-scrollbar-track {
-        background: rgba(255, 255, 255, 0.02);
+        background: rgba(11, 19, 43, 0.3);
     }
     
     ::-webkit-scrollbar-thumb {
-        background: linear-gradient(180deg, rgba(76, 201, 240, 0.4), rgba(114, 9, 183, 0.4));
+        background: linear-gradient(180deg, rgba(111, 255, 233, 0.4), rgba(91, 192, 190, 0.4));
         border-radius: 10px;
     }
     
     ::-webkit-scrollbar-thumb:hover {
-        background: linear-gradient(180deg, rgba(76, 201, 240, 0.6), rgba(114, 9, 183, 0.6));
+        background: linear-gradient(180deg, rgba(111, 255, 233, 0.6), rgba(91, 192, 190, 0.6));
     }
 </style>
 """, unsafe_allow_html=True)
@@ -650,7 +650,7 @@ if not df.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # --- CHART (NO OVAL SEPARATOR) ---
+    # --- CHART ---
     st.markdown('<div class="chart-container">', unsafe_allow_html=True)
     
     fig = go.Figure()
@@ -661,7 +661,7 @@ if not df.empty:
     fig.add_trace(go.Scatter(
         x=dates, y=vals,
         fill='tozeroy',
-        fillcolor='rgba(76, 201, 240, 0.1)',
+        fillcolor='rgba(111, 255, 233, 0.12)',
         line=dict(width=0),
         showlegend=False,
         hoverinfo='skip'
@@ -674,16 +674,16 @@ if not df.empty:
         if opacity <= 0: break
         fig.add_trace(go.Scatter(
             x=dates, y=vals, mode='lines',
-            line=dict(color='#4CC9F0', width=width), 
+            line=dict(color='#6FFFE9', width=width), 
             opacity=opacity, hoverinfo='skip', showlegend=False
         ))
 
     # Core line
     fig.add_trace(go.Scatter(
         x=dates, y=vals, mode='lines', name='TPAS',
-        line=dict(color='#4CC9F0', width=3),
+        line=dict(color='#6FFFE9', width=3),
         text=df['State'],
-        hovertemplate='<b style="color:#4CC9F0">TPAS: %{y:.2f}x</b><br>'+
+        hovertemplate='<b style="color:#6FFFE9">TPAS: %{y:.2f}x</b><br>'+
                       '<span style="color:#888">Signal:</span> '+
                       '<span style="color:#fff">%{text}</span>'+
                       '<extra></extra>'
@@ -709,26 +709,26 @@ if not df.empty:
         xaxis=dict(
             title=dict(
                 text="TIME HORIZON",
-                font=dict(family='Inter', size=10, color='rgba(255, 255, 255, 0.5)')
+                font=dict(family='Inter', size=10, color='rgba(111, 255, 233, 0.6)')
             ),
             showgrid=True,
-            gridcolor='rgba(255, 255, 255, 0.05)',
+            gridcolor='rgba(91, 192, 190, 0.08)',
             gridwidth=1,
             zeroline=False,
-            color='rgba(255, 255, 255, 0.5)',
+            color='rgba(111, 255, 233, 0.5)',
             tickfont=dict(family='JetBrains Mono', size=9)
         ),
         yaxis=dict(
             title=dict(
                 text="EQUITY MULTIPLE",
-                font=dict(family='Inter', size=10, color='rgba(255, 255, 255, 0.5)')
+                font=dict(family='Inter', size=10, color='rgba(111, 255, 233, 0.6)')
             ),
             type='log',
             showgrid=True,
-            gridcolor='rgba(255, 255, 255, 0.05)',
+            gridcolor='rgba(91, 192, 190, 0.08)',
             gridwidth=1,
             zeroline=False,
-            color='rgba(255, 255, 255, 0.5)',
+            color='rgba(111, 255, 233, 0.5)',
             tickfont=dict(family='JetBrains Mono', size=9),
             range=[np.log10(0.8), np.log10(vals.max() * 1.3)]
         )
@@ -745,7 +745,7 @@ if not df.empty:
         showarrow=False,
         xanchor="left",
         xshift=10,
-        font=dict(family="Space Grotesk", size=13, color="#4CC9F0"),
+        font=dict(family="Space Grotesk", size=13, color="#6FFFE9"),
         align="left"
     )
     
@@ -761,8 +761,8 @@ if not df.empty:
     
     fig.update_layout(
         hoverlabel=dict(
-            bgcolor="rgba(0, 0, 0, 0.95)",
-            bordercolor="rgba(76, 201, 240, 0.3)",
+            bgcolor="rgba(11, 19, 43, 0.95)",
+            bordercolor="rgba(111, 255, 233, 0.4)",
             font_family="Inter",
             font_size=11
         )
@@ -771,7 +771,7 @@ if not df.empty:
     st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
     st.markdown('</div>', unsafe_allow_html=True)
     
-    # --- STATS (directly below chart with reduced gap) ---
+    # --- STATS ---
     total_days = (df.index[-1] - df.index[0]).days
     annual_return = (sys_ret / (total_days / 365)) if total_days > 0 else 0
     win_rate = (df['System_Equity'].pct_change() > 0).mean() * 100
