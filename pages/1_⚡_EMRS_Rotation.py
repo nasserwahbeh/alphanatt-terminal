@@ -65,7 +65,7 @@ st.markdown("""
 CSV_FILE = "backtest_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=60)
 def load_data():
     try:
         # Load from parent directory

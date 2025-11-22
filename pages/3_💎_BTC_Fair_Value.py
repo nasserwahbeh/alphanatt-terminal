@@ -46,7 +46,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # --- HYBRID DATA ENGINE ---
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=60)
 def get_hybrid_data():
     # 1. Fetch M2 from Google Sheet
     sheet_url = "https://docs.google.com/spreadsheets/d/1QkEUXSVxPqBgEhNxtoKY7sra5yc1515WqydeFSg7ibQ/export?format=csv"
