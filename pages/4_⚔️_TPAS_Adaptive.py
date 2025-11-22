@@ -57,6 +57,14 @@ st.markdown("""
     .block-container { padding-top: 1rem !important; max-width: 1400px !important; }
 
     /* === HEADER STYLES === */
+    .header-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start; /* Align to top */
+        width: 100%;
+        margin-bottom: 1rem;
+    }
+
     .main-title {
         font-size: 4rem;
         font-weight: 100; /* Thin */
@@ -78,7 +86,9 @@ st.markdown("""
         display: flex;
         flex-direction: column;
         align-items: flex-end;
-        gap: 4px;
+        gap: 6px;
+        /* Slight visual adjustment to align pill with font cap height */
+        padding-top: 8px; 
     }
     
     /* Live Indicator with Ping */
@@ -114,7 +124,6 @@ st.markdown("""
         font-size: 10px;
         color: #64748b;
         font-family: monospace;
-        margin-top: 4px;
     }
 
     /* === PILL METRICS (Bottom Left) === */
@@ -176,7 +185,6 @@ st.markdown("""
         background: rgba(255, 255, 255, 0.01);
         transition: all 0.3s ease;
     }
-    /* Glow state will be injected dynamically via Python based on risk */
     
     .alloc-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
     .alloc-title { font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em; }
@@ -308,16 +316,10 @@ elif "SOL" in pos_upper:
 # === LAYOUT STRUCTURE ===
 
 # 1. HEADER
-col_h1, col_h2 = st.columns([3, 1])
-
-with col_h1:
-    st.markdown(f"""
+# Using a wrapper div to control flex alignment perfectly between Title and Top-Right Info
+st.markdown(f"""
+<div class="header-container">
     <h1 class="main-title"><span class="title-gradient">Two-Phase</span> Adaptive System</h1>
-    """, unsafe_allow_html=True)
-
-with col_h2:
-    # Live Model indicator top right + Last Updated below it
-    st.markdown(f"""
     <div class="top-right-info">
         <div class="live-indicator">
             <div class="ping-dot"></div>
@@ -325,7 +327,8 @@ with col_h2:
         </div>
         <div class="update-text">Upd: {last_update} UTC</div>
     </div>
-    """, unsafe_allow_html=True)
+</div>
+""", unsafe_allow_html=True)
 
 st.markdown("---") 
 
@@ -392,6 +395,7 @@ fig.update_layout(
     showlegend=False,
     hovermode="x unified",
     xaxis=dict(
+        title=dict(text="Date", font=dict(color='#64748b', size=10)),
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.05)',
         showline=True, 
@@ -401,6 +405,7 @@ fig.update_layout(
         tickfont=dict(color='#64748b', size=10)
     ),
     yaxis=dict(
+        title=dict(text="Equity (Log)", font=dict(color='#64748b', size=10)),
         type='log', 
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.05)',
