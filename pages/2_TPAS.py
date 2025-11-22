@@ -411,14 +411,15 @@ fig.add_trace(go.Scatter(
     hoverinfo='skip'
 ))
 
-# --- UPDATED GLOW EFFECT (Spaced out lines) ---
-glow_steps = 20
-glow_step_size = 0.015 # Increased spacing for distinct lines
+# --- UPDATED GLOW EFFECT (Smoother and Lighter) ---
+# Increased steps, tighter spacing, and much lower opacity for a smooth, light glow.
+glow_steps = 30
+glow_step_size = 0.01 
 
 # 1. White Glow (Continuous)
 for i in range(glow_steps):
-    # Much lower alpha: starting at 0.15 and fading to 0
-    alpha = 0.15 * (1 - (i / glow_steps))
+    # Significantly reduced starting alpha for a lighter, smoother effect
+    alpha = 0.08 * (1 - (i / glow_steps))
     offset_vals = sys_vals * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
@@ -431,8 +432,8 @@ for i in range(glow_steps):
 
 # 2. Cyan Glow (Risk On Only)
 for i in range(glow_steps):
-    # Slightly higher alpha for the active color, but still transparent
-    alpha = 0.25 * (1 - (i / glow_steps))
+    # Reduced starting alpha for a lighter, smoother effect
+    alpha = 0.12 * (1 - (i / glow_steps))
     offset_vals = sys_risk_on * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
