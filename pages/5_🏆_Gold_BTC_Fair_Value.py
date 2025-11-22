@@ -1,9 +1,9 @@
 import streamlit as st
-# Encoding fix
 import pandas as pd
 import numpy as np
 import yfinance as yf
 import plotly.graph_objects as go
+from sklearn.linear_model import LinearRegression
 import sys
 import os
 
@@ -47,15 +47,13 @@ st.markdown("""
 
 # --- DATA ENGINE ---
 @st.cache_data(ttl=3600)
-def get_data(lead_days=60, regression_length=1000):
-    # 1. Fetch Data
-    # GC=F is Gold Futures, closest to TVC:GOLD
+def get_data():
+    # Fetch BTC and Gold (GC=F)
     tickers = "BTC-USD GC=F"
     df = yf.download(tickers, period="10y", interval="1d", progress=False)
     
     # Handle MultiIndex
     if isinstance(df.columns, pd.MultiIndex):
-        # Extract Close prices
         try:
             df = df['Close']
         except KeyError:
@@ -66,175 +64,156 @@ def get_data(lead_days=60, regression_length=1000):
         df.index = df.index.tz_localize(None)
         
     df = df.dropna()
-    
-    # Rename for clarity
     df = df.rename(columns={"BTC-USD": "BTC", "GC=F": "GOLD"})
-    
-    # 2. Prepare Regression Data
-    # Model: BTC(t) = alpha + beta * GOLD(t - lead)
-    # We want to predict BTC based on Gold from 'lead_days' ago
-    
-    # Shift Gold forward by lead_days to align with BTC
-    # Or rather: create a lagged gold feature
-    # If Gold leads BTC, then Gold(t-lead) predicts BTC(t)
-    
+    return df
+
+@st.cache_data(ttl=3600)
+def run_regression_model(df, lead_days=60, window=1000):
+    # Prepare Lagged Gold (Predictor)
+    # We want to predict BTC(t) using GOLD(t-lead)
     df['GOLD_LAG'] = df['GOLD'].shift(lead_days)
     
-    # Drop NaNs created by shift
-    df_reg = df.dropna()
+    # We need a valid dataset for regression (dropping NaNs from shift)
+    # But we want to keep the original index for plotting
     
-    # 3. Rolling Regression (Vectorized)
+    # Vectorized Rolling Regression
     # y = BTC, x = GOLD_LAG
-    # beta = Cov(x, y) / Var(x)
-    # alpha = Mean(y) - beta * Mean(x)
-    
-    N = regression_length
     
     # Calculate rolling statistics
-    rolling_cov = df_reg['GOLD_LAG'].rolling(window=N).cov(df_reg['BTC'])
-    rolling_var = df_reg['GOLD_LAG'].rolling(window=N).var()
-    rolling_mean_x = df_reg['GOLD_LAG'].rolling(window=N).mean()
-    rolling_mean_y = df_reg['BTC'].rolling(window=N).mean()
+    # We use the aligned data where both BTC and GOLD_LAG exist
+    valid_df = df.dropna(subset=['BTC', 'GOLD_LAG'])
     
-    # Calculate coefficients
-    df_reg['beta'] = rolling_cov / rolling_var
-    df_reg['alpha'] = rolling_mean_y - df_reg['beta'] * rolling_mean_x
+    rolling_cov = valid_df['GOLD_LAG'].rolling(window=window).cov(valid_df['BTC'])
+    rolling_var = valid_df['GOLD_LAG'].rolling(window=window).var()
+    rolling_mean_x = valid_df['GOLD_LAG'].rolling(window=window).mean()
+    rolling_mean_y = valid_df['BTC'].rolling(window=window).mean()
     
-    # Calculate R-Squared
-    # R2 = (Correlation)^2
-    rolling_corr = df_reg['GOLD_LAG'].rolling(window=N).corr(df_reg['BTC'])
-    df_reg['r2'] = rolling_corr ** 2
+    # Coefficients
+    beta = rolling_cov / rolling_var
+    alpha = rolling_mean_y - beta * rolling_mean_x
     
-    # Calculate Standard Error (Approximate for rolling)
-    # StdErr = Sqrt(Sum(Residuals^2) / (N-2))
-    # Residual = y - (alpha + beta * x)
-    # Note: This is the residual of the FIT, not the prediction
-    # For rolling, we can calculate the residual of the center or end point?
-    # The Pine Script calculates the sum of squared residuals over the window for EACH bar
+    # Calculate Fair Value (In-Sample)
+    # FairValue(t) = alpha(t) + beta(t) * GOLD_LAG(t)
+    valid_df['fair_value'] = alpha + beta * valid_df['GOLD_LAG']
     
-    # Vectorized approach for StdErr:
+    # Calculate Standard Error
+    # R2 = Corr^2
+    rolling_corr = valid_df['GOLD_LAG'].rolling(window=window).corr(valid_df['BTC'])
+    r2 = rolling_corr ** 2
+    valid_df['r2'] = r2
+    
     # MSE = (1 - R2) * Var(y)
-    # StdErr ~= Sqrt(MSE * (N-1)/(N-2))
-    rolling_var_y = df_reg['BTC'].rolling(window=N).var()
-    mse = (1 - df_reg['r2']) * rolling_var_y
-    df_reg['std_error'] = np.sqrt(mse * (N-1) / (N-2))
+    rolling_var_y = valid_df['BTC'].rolling(window=window).var()
+    mse = (1 - r2) * rolling_var_y
+    valid_df['std_error'] = np.sqrt(mse * (window-1) / (window-2))
     
-    # 4. Calculate Projections
-    # The projection for time 't' is based on the regression at time 't' applied to current Gold
-    # Wait, the Pine Script says:
-    # "Future projection - based on TODAY's gold price, where BTC should be in leadDays"
-    # projectedBTC = alpha + beta * goldPrice
-    # Here 'goldPrice' is the CURRENT gold price (at time t)
-    # 'alpha' and 'beta' are the coefficients derived from the regression of BTC vs Lagged Gold
+    # Merge back to original df
+    df = df.join(valid_df[['fair_value', 'std_error', 'r2', 'beta', 'alpha']], rsuffix='_reg')
     
-    # So at any time t, we have a model trained on (BTC[t-N:t], Gold[t-N-lead:t-lead])
-    # And we use it to predict BTC[t+lead] using Gold[t]
+    # --- PROJECTION (FUTURE) ---
+    # We can project fair value for the next 'lead_days' because we have Gold data
+    # For t > Today, FairValue(t) = alpha(Today) + beta(Today) * GOLD(t-lead)
+    # Since t-lead is <= Today, GOLD(t-lead) is known!
     
-    # Let's align the projection to the date it PREDICTS
-    # Projection(t) predicts BTC(t+lead)
-    # We want to plot it at t+lead?
-    # Pine Script: plot(..., offset = leadDays)
-    # Yes, it plots into the future.
-    
-    # In the dataframe, let's calculate the "Fair Value" for the *current* BTC candle first
-    # This would be based on Gold(t-lead) and the coefficients at t (or t-lead?)
-    # Actually, the Pine Script calculates regression at bar_index.
-    # And plots `alpha + beta * goldPrice` with offset `leadDays`.
-    # So at bar `t`, it calculates coefficients, takes `Gold(t)`, computes `Proj(t)`, and plots it at `t + lead`.
-    # This means `Proj(t)` is a prediction for `BTC(t + lead)`.
-    
-    # For the chart, we want to show:
-    # 1. The "Fair Value" line that tracks BTC (which is the in-sample fit? or the out-of-sample prediction?)
-    # The Pine Script plots `projectedBTC` offset by leadDays.
-    # So for historical comparison, we want to see what the model predicted for *today* `leadDays` ago.
-    # Prediction made at `t-lead` for `t` was: `alpha(t-lead) + beta(t-lead) * Gold(t-lead)`
-    
-    # Let's calculate the "Current Fair Value" (what BTC 'should' be today based on past Gold)
-    # This is `alpha + beta * GOLD_LAG` using the CURRENT coefficients?
-    # No, strictly speaking, the prediction for today was made `leadDays` ago.
-    # But usually these models show the "Fair Value" as `alpha(t) + beta(t) * GOLD_LAG(t)`?
-    # Let's stick to the Pine Script logic:
-    # It plots `alpha + beta * goldPrice` into the future.
-    # So if we look at the chart at time `t`, the line at `t` comes from the calculation at `t - lead`.
-    # So `Value(t) = alpha(t-lead) + beta(t-lead) * Gold(t-lead)`.
-    
-    # However, for simplicity and stability, often we just use the *current* coefficients applied to the lagged gold
-    # to see the "fitted" value.
-    # Let's calculate `fitted_value = alpha + beta * GOLD_LAG`.
-    # This represents the regression's "explanation" of the current price.
-    
-    df_reg['fair_value'] = df_reg['alpha'] + df_reg['beta'] * df_reg['GOLD_LAG']
-    
-    # 5. Future Projection (Live)
-    # We need the latest coefficients and the latest Gold prices to project forward
-    last_row = df_reg.iloc[-1]
-    last_alpha = last_row['alpha']
-    last_beta = last_row['beta']
-    last_std = last_row['std_error']
-    
-    # Get the last 'lead_days' of Gold prices (which haven't been used as 'GOLD_LAG' yet for known BTC)
-    # These are the Gold prices that predict FUTURE BTC
-    future_gold = df['GOLD'].iloc[-lead_days:]
+    last_params = valid_df.iloc[-1]
+    last_alpha = last_params['alpha']
+    last_beta = last_params['beta']
+    last_std = last_params['std_error']
     
     # Create future dates
-    last_date = df_reg.index[-1]
+    last_date = df.index[-1]
     future_dates = pd.date_range(start=last_date + pd.Timedelta(days=1), periods=lead_days)
     
-    # Calculate future projections
-    future_proj = last_alpha + last_beta * future_gold.values
+    # Get the Gold prices that correspond to these future dates (i.e., Gold from lead_days ago to today)
+    # For Future(t+1), we need GOLD(t+1 - lead).
+    # If we are at T (today), T+1 - lead = T - (lead-1).
+    # Basically we need the last 'lead_days' of Gold prices.
+    recent_gold = df['GOLD'].iloc[-lead_days:]
     
-    # Create a DataFrame for projections
-    df_proj = pd.DataFrame(index=future_dates)
-    df_proj['fair_value'] = future_proj
-    df_proj['std_error'] = last_std
+    future_fair = last_alpha + last_beta * recent_gold.values
     
-    # Combine for plotting
-    # We'll separate historical and projection in the UI
+    # Create extension dataframe
+    future_df = pd.DataFrame(index=future_dates)
+    future_df['fair_value'] = future_fair
+    future_df['std_error'] = last_std
+    future_df['upper_1'] = future_df['fair_value'] + last_std
+    future_df['lower_1'] = future_df['fair_value'] - last_std
+    future_df['upper_2'] = future_df['fair_value'] + 2 * last_std
+    future_df['lower_2'] = future_df['fair_value'] - 2 * last_std
+    future_df['is_projection'] = True
     
-    return df_reg, df_proj
+    # Add bands to historical df
+    df['upper_1'] = df['fair_value'] + df['std_error']
+    df['lower_1'] = df['fair_value'] - df['std_error']
+    df['upper_2'] = df['fair_value'] + 2 * df['std_error']
+    df['lower_2'] = df['fair_value'] - 2 * df['std_error']
+    df['is_projection'] = False
+    
+    # Calculate Z-Score for historical
+    df['z_score'] = (df['BTC'] - df['fair_value']) / df['std_error']
+    
+    # Combine
+    full_df = pd.concat([df, future_df])
+    
+    return full_df
 
 # --- UI HEADER ---
-# Inputs
 with st.sidebar:
     st.header("Model Parameters")
     lead_days = st.slider("Lead Days", 30, 120, 60)
     reg_len = st.slider("Regression Length", 100, 2000, 1000)
 
-df_reg, df_proj = get_data(lead_days, reg_len)
+raw_df = get_data()
+last_date = raw_df.index[-1].strftime('%Y-%m-%d') if not raw_df.empty else "Loading..."
 
-if not df_reg.empty:
-    last_date = df_reg.index[-1].strftime('%Y-%m-%d')
+st.markdown(f"""
+<div class="header-container">
+    <div style="max-width: 80%;">
+        <div class="long-desc">Leading Indicator Analysis Via Gold/BTC Cointegration</div>
+        <div class="main-title grad-palette-text" style="font-size: 64px;">Gold-BTC Fair Value</div>
+    </div>
+    <div style="text-align:right;">
+        <div class="live-pill"><div class="live-dot"></div> LIVE MODEL</div>
+        <div style="font-family:'Space Grotesk'; font-size:10px; color:#444; margin-top:5px;">UPDATED: {last_date}</div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+# --- EXECUTION ---
+if not raw_df.empty:
+    df = run_regression_model(raw_df, lead_days, reg_len)
     
-    # Latest Metrics
-    latest = df_reg.iloc[-1]
-    current_btc = latest['BTC']
-    current_fair = latest['fair_value']
-    r2 = latest['r2']
+    # Zoom Control
+    with st.container():
+        c1, c2 = st.columns([3, 1])
+        with c1: years = st.slider("ZOOM (YEARS)", 1, 10, 3)
+        with c2: pass
     
-    # Projection Metrics (End of projection)
-    proj_price = df_proj['fair_value'].iloc[-1]
-    proj_date = df_proj.index[-1].strftime('%Y-%m-%d')
+    # Filter for Zoom (keep projection)
+    # We want the last N years of HISTORY + the PROJECTION
+    cutoff_date = df.index[-1] - pd.DateOffset(years=years)
+    # But df includes projection, so we should filter based on 'today'
+    today = pd.Timestamp(last_date)
+    cutoff_date = today - pd.DateOffset(years=years)
     
-    # Z-Score (Deviation of current price from fair value)
-    # z = (Price - Fair) / StdDev
-    z_score = (current_btc - current_fair) / latest['std_error']
+    df_zoom = df[df.index >= cutoff_date]
     
+    # Latest Historical Data (Today)
+    latest_hist = df[df['is_projection'] == False].iloc[-1]
+    current_btc = latest_hist['BTC']
+    current_fair = latest_hist['fair_value']
+    z_score = latest_hist['z_score']
+    r2 = latest_hist['r2']
+    
+    # Projection Data (End of projection)
+    latest_proj = df.iloc[-1]
+    proj_price = latest_proj['fair_value']
+    proj_date = df.index[-1].strftime('%Y-%m-%d')
+    
+    # Signal
     if z_score > 1.5: sig_text, sig_class = "OVERVALUED", "sig-cash"
     elif z_score < -1.5: sig_text, sig_class = "UNDERVALUED", "sig-active"
     else: sig_text, sig_class = "FAIR VALUE", "text-silver"
-
-    st.markdown(f"""
-    <div class="header-container">
-        <div style="max-width: 80%;">
-            <div class="long-desc">Leading Indicator Analysis Via Gold/BTC Cointegration</div>
-            <div class="main-title grad-palette-text" style="font-size: 64px;">Gold-BTC Fair Value</div>
-        </div>
-        <div style="text-align:right;">
-            <div class="live-pill"><div class="live-dot"></div> LIVE MODEL</div>
-            <div style="font-family:'Space Grotesk'; font-size:10px; color:#444; margin-top:5px;">UPDATED: {last_date}</div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
 
     # --- METRICS ---
     st.markdown(f"""
@@ -253,60 +232,24 @@ if not df_reg.empty:
     </div>
     """, unsafe_allow_html=True)
 
-    # --- CHART ---
-    # Combine historical and projection for plotting
-    # We want a continuous line?
-    # Historical fair value ends at today. Projection starts tomorrow.
-    
+    # --- CHART 1 ---
     fig = go.Figure()
     
-    # 1. Historical Fair Value Bands
-    # Calculate bands for the whole history
-    df_reg['upper_1'] = df_reg['fair_value'] + df_reg['std_error']
-    df_reg['lower_1'] = df_reg['fair_value'] - df_reg['std_error']
-    df_reg['upper_2'] = df_reg['fair_value'] + 2 * df_reg['std_error']
-    df_reg['lower_2'] = df_reg['fair_value'] - 2 * df_reg['std_error']
-    
-    # 2. Projection Bands
-    df_proj['upper_1'] = df_proj['fair_value'] + df_proj['std_error']
-    df_proj['lower_1'] = df_proj['fair_value'] - df_proj['std_error']
-    df_proj['upper_2'] = df_proj['fair_value'] + 2 * df_proj['std_error']
-    df_proj['lower_2'] = df_proj['fair_value'] - 2 * df_proj['std_error']
-    
-    # Combine for seamless plotting
-    # We'll plot historical first, then projection
-    
-    # Zoom control
-    with st.container():
-        c1, c2 = st.columns([3, 1])
-        with c1: years = st.slider("ZOOM (YEARS)", 1, 10, 3)
-        with c2: pass
-        
-    df_zoom = df_reg.last(f"{years}Y")
-    
-    # Plot Bands (Historical + Projection)
-    # We can concat them for the plot
-    full_dates = pd.concat([pd.Series(df_zoom.index), pd.Series(df_proj.index)])
-    full_upper2 = pd.concat([df_zoom['upper_2'], df_proj['upper_2']])
-    full_lower2 = pd.concat([df_zoom['lower_2'], df_proj['lower_2']])
-    full_upper1 = pd.concat([df_zoom['upper_1'], df_proj['upper_1']])
-    full_lower1 = pd.concat([df_zoom['lower_1'], df_proj['lower_1']])
-    full_fair = pd.concat([df_zoom['fair_value'], df_proj['fair_value']])
-    
     # Bands
-    fig.add_trace(go.Scatter(x=full_dates, y=full_upper2, line=dict(width=0), showlegend=False, hoverinfo='skip'))
-    fig.add_trace(go.Scatter(x=full_dates, y=full_lower2, fill='tonexty', fillcolor='rgba(50, 0, 80, 0.3)', line=dict(width=0), showlegend=False, hoverinfo='skip'))
+    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['upper_2'], line=dict(width=0), showlegend=False, hoverinfo='skip'))
+    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['lower_2'], fill='tonexty', fillcolor='rgba(50, 0, 80, 0.5)', line=dict(width=0), showlegend=False, hoverinfo='skip'))
+    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['upper_1'], line=dict(width=0), showlegend=False, hoverinfo='skip'))
+    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['lower_1'], fill='tonexty', fillcolor='rgba(0, 100, 255, 0.2)', line=dict(width=0), showlegend=False, hoverinfo='skip'))
     
-    fig.add_trace(go.Scatter(x=full_dates, y=full_upper1, line=dict(width=0), showlegend=False, hoverinfo='skip'))
-    fig.add_trace(go.Scatter(x=full_dates, y=full_lower1, fill='tonexty', fillcolor='rgba(0, 100, 255, 0.1)', line=dict(width=0), showlegend=False, hoverinfo='skip'))
+    # Fair Value (Split into Hist and Proj for styling)
+    hist_data = df_zoom[df_zoom['is_projection'] == False]
+    proj_data = df_zoom[df_zoom['is_projection'] == True]
     
-    # Fair Value Line (Dashed for projection?)
-    # Let's plot historical solid, projection dashed
-    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['fair_value'], name='Fair Value', line=dict(color='#FFFFFF', width=2)))
-    fig.add_trace(go.Scatter(x=df_proj.index, y=df_proj['fair_value'], name='Projection', line=dict(color='#FF0080', width=2, dash='dot')))
+    fig.add_trace(go.Scatter(x=hist_data.index, y=hist_data['fair_value'], name='Fair Value', line=dict(color='#FFFFFF', width=2)))
+    fig.add_trace(go.Scatter(x=proj_data.index, y=proj_data['fair_value'], name='Projection', line=dict(color='#FF0080', width=2, dash='dot')))
     
     # BTC Price
-    fig.add_trace(go.Scatter(x=df_zoom.index, y=df_zoom['BTC'], name='BTC Price', line=dict(color='#00F0FF', width=2.5)))
+    fig.add_trace(go.Scatter(x=hist_data.index, y=hist_data['BTC'], name='BTC Price', line=dict(color='#00F0FF', width=2.5)))
 
     fig.update_layout(
         height=600, template="plotly_dark", paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
@@ -321,5 +264,25 @@ if not df_reg.empty:
 
     st.plotly_chart(fig, use_container_width=True)
 
+    # --- CHART 2 (Z-Score) ---
+    st.markdown('<div style="margin-top:40px; border-top:1px solid #222; padding-top:20px;"></div>', unsafe_allow_html=True)
+    
+    # Only historical Z-scores
+    z_data = hist_data.dropna(subset=['z_score'])
+    z_vals = z_data['z_score'].values
+    colors = np.where(z_vals > 1.5, '#FF0080', np.where(z_vals < -1.5, '#00F0FF', '#444'))
+    
+    osc = go.Figure()
+    osc.add_trace(go.Bar(x=z_data.index, y=z_data['z_score'], marker_color=colors, name='Deviation'))
+    osc.add_hline(y=1.5, line=dict(color='#FF0080', dash='dot'), annotation_text="SELL ZONE")
+    osc.add_hline(y=-1.5, line=dict(color='#00F0FF', dash='dot'), annotation_text="BUY ZONE")
+    
+    osc.update_layout(
+        height=300, template="plotly_dark", paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
+        margin=dict(l=0, r=60, t=20, b=40), title=dict(text="Z-SCORE DEVIATION", font=dict(family='Space Grotesk', size=14)),
+        xaxis=dict(showgrid=False, color='#555'), yaxis=dict(gridcolor='#1a1a1a', side='right')
+    )
+    st.plotly_chart(osc, use_container_width=True)
+
 else:
-    st.error("Failed to load data. Please check API connection.")
+    st.error("Failed to load Data.")
