@@ -23,22 +23,18 @@ st.markdown("""
     
     /* === GLOBAL & BACKGROUND === */
     .stApp {
-        /* Subtle Diagonal Gradient 
-           Start: #030712 (Your original dark blue/black)
-           End: #0f172a (Slate 900 - very slightly lighter/bluer, but still deep dark)
-           Angle: 135deg (Top-Left to Bottom-Right)
-        */
-        background: linear-gradient(135deg, #030712 0%, #0f172a 100%);
+        /* Lighter Dark Background with Gradient */
+        background: linear-gradient(to bottom, #030712 0%, #0f172a 60%, #334155 100%);
         font-family: 'Inter', sans-serif;
         color: #e2e8f0;
     }
 
-    /* Force Streamlit Header to be transparent so it matches the top page color */
+    /* Force Streamlit Header to be transparent */
     header[data-testid="stHeader"] {
         background-color: transparent !important;
     }
 
-    /* Atmospheric Glows (Fixed Background) */
+    /* Atmospheric Glows */
     .glow-container {
         position: fixed;
         top: 0; left: 0; width: 100%; height: 100%;
@@ -106,7 +102,7 @@ st.markdown("""
         text-shadow: 0 0 10px rgba(148, 163, 184, 0.2);
     }
 
-    /* Top Right Info Block */
+    /* Top Right Info */
     .top-right-info {
         display: flex;
         flex-direction: column;
@@ -122,7 +118,7 @@ st.markdown("""
         font-size: 12px;
         font-weight: 800;
         letter-spacing: 0.1em;
-        color: #22d3ee; /* Cyan-400 */
+        color: #22d3ee;
         text-transform: uppercase;
         background: rgba(34, 211, 238, 0.15);
         padding: 8px 16px;
@@ -173,12 +169,10 @@ st.markdown("""
         overflow: hidden;
         box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
     }
-    
     .pill-glow-cyan {
         box-shadow: 0 0 40px -5px rgba(34, 211, 238, 0.2);
         border-color: rgba(34, 211, 238, 0.3);
     }
-
     .floating-pill::before {
         content: ''; position: absolute; inset: 0;
         background: linear-gradient(to right, rgba(6,182,212,0.15), rgba(168,85,247,0.15));
@@ -228,7 +222,6 @@ st.markdown("""
         background: rgba(255, 255, 255, 0.02);
         transition: all 0.3s ease;
     }
-    
     .alloc-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
     .alloc-title { 
         font-size: 11px; font-weight: 800; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.15em; 
@@ -306,12 +299,9 @@ if df.empty:
     dates = pd.date_range(start="2023-01-01", periods=100)
     sys_vals = pd.Series(np.linspace(1, 1.84, 100) + np.random.normal(0, 0.02, 100))
     btc_vals = pd.Series(np.linspace(1, 1.42, 100) + np.random.normal(0, 0.05, 100))
-    
-    # Mock States
     states = pd.Series(["BTC"] * 100)
     states.iloc[20:40] = "CASH"
     states.iloc[70:80] = "CASH"
-    
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = 84.3, 2.85, 3.12, 2.45, -12.4
     btc_ret = 42.1
     current_position = "BTC_LONG"
@@ -322,16 +312,12 @@ else:
     dates = df.index
     sys_vals = df['System_Equity']
     btc_vals = df['BTC_Equity']
-    
-    # Get states from dataframe
     states = df['State']
-    
     raw_state = df['State'].iloc[-1]
     if pd.isna(raw_state) or raw_state is None:
         current_position = "CASH"
     else:
         current_position = str(raw_state).replace("MDS_", "").replace("MRS_", "")
-    
     try:
         last_update = df.index[-1].strftime('%Y-%m-%d %H:%M')
     except:
@@ -339,8 +325,6 @@ else:
 
 # --- DYNAMIC ALLOCATION LOGIC ---
 pos_upper = current_position.upper()
-
-# Default Styles
 risk_status = "RISK OFF"
 risk_color = "#94a3b8" 
 bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
@@ -355,7 +339,6 @@ if "BTC" in pos_upper:
     alloc_legend_html = f'<span style="color: #22d3ee;">BTC 100%</span>'
     shadow_color = "rgba(34, 211, 238, 0.6)"
     alloc_box_shadow = "0 0 40px rgba(34, 211, 238, 0.25), inset 0 0 20px rgba(34, 211, 238, 0.1)"
-
 elif "ETH" in pos_upper:
     risk_status = "RISK ON"
     risk_color = "#c084fc" 
@@ -363,7 +346,6 @@ elif "ETH" in pos_upper:
     alloc_legend_html = f'<span style="color: #c084fc;">ETH 100%</span>'
     shadow_color = "rgba(192, 132, 252, 0.6)"
     alloc_box_shadow = "0 0 40px rgba(192, 132, 252, 0.25), inset 0 0 20px rgba(192, 132, 252, 0.1)"
-
 elif "SOL" in pos_upper:
     risk_status = "RISK ON"
     risk_color = "#34d399" 
@@ -374,7 +356,6 @@ elif "SOL" in pos_upper:
 
 # === LAYOUT STRUCTURE ===
 
-# 1. HEADER
 st.markdown(f"""
 <div style="width: 100%;">
     <div class="header-container">
@@ -405,7 +386,7 @@ fig.add_trace(go.Scatter(
     hovertemplate='BTC: %{y:.2f}<extra></extra>'
 ))
 
-# System - Base (White Line, always visible)
+# System - Base (White Line)
 fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
@@ -415,7 +396,7 @@ fig.add_trace(go.Scatter(
     hoverinfo='all' 
 ))
 
-# System - Risk On Overlay (Blue Line on top)
+# System - Risk On Overlay (Blue Line)
 is_risk_on = ~states.astype(str).str.contains("CASH|WAIT", case=False, na=False)
 sys_risk_on = sys_vals.copy()
 sys_risk_on[~is_risk_on] = np.nan
@@ -429,15 +410,14 @@ fig.add_trace(go.Scatter(
     hoverinfo='skip'
 ))
 
-# --- GLOW EFFECT GENERATION (Multi-Layer Offset Lines) ---
-# Replicating PineScript logic: equity * (1 - offset) plotted multiple times
-glow_steps = 12
-glow_step_size = 0.0075 # 0.75% offset per layer
+# --- UPDATED GLOW EFFECT (Much Lower Alpha to avoid solid block) ---
+glow_steps = 20 # More steps for smoothness
+glow_step_size = 0.005 # Tighter spread
 
-# 1. White Glow (Continuous Base)
+# 1. White Glow (Continuous)
 for i in range(glow_steps):
-    # Increased alpha for visibility on lighter background
-    alpha = 0.8 * (1 - (i / glow_steps)) 
+    # Much lower alpha: starting at 0.15 and fading to 0
+    alpha = 0.15 * (1 - (i / glow_steps))
     offset_vals = sys_vals * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
@@ -448,10 +428,10 @@ for i in range(glow_steps):
         showlegend=False
     ))
 
-# 2. Cyan Glow (Risk On Only - Masked)
+# 2. Cyan Glow (Risk On Only)
 for i in range(glow_steps):
-    # Increased alpha for visibility
-    alpha = 0.9 * (1 - (i / glow_steps))
+    # Slightly higher alpha for the active color, but still transparent
+    alpha = 0.25 * (1 - (i / glow_steps))
     offset_vals = sys_risk_on * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
@@ -491,7 +471,7 @@ fig.update_layout(
     yaxis=dict(
         title=dict(text="Equity (Log)", font=dict(color='#e2e8f0', size=12, family="Inter")),
         type='log',
-        dtick=1, # AUTOSCALING KEY: Forces ticks at powers of 10
+        dtick=1,
         showgrid=True, 
         gridcolor='rgba(255,255,255,0.08)',
         showline=True, 
@@ -503,7 +483,6 @@ fig.update_layout(
 )
 
 st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
-
 
 # 3. BOTTOM DECK
 c1, c2, c3 = st.columns([5, 3, 4])
