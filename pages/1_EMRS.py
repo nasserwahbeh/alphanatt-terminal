@@ -254,7 +254,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # --- DATA LOADING ---
-CSV_FILE = "backtest_results.csv" # EMRS SPECIFIC CSV
+CSV_FILE = "backtest_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
 @st.cache_data(ttl=60)
@@ -303,7 +303,7 @@ if df.empty:
     # Mock States for EMRS
     states = pd.Series(["BTC"] * 100)
     states.iloc[20:40] = "CASH"
-    states.iloc[70:80] = "GOLD" # MOCK GOLD
+    states.iloc[70:80] = "GOLD" 
     
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = 84.3, 2.85, 3.12, 2.45, -12.4
     btc_ret = 42.1
@@ -315,15 +315,12 @@ else:
     dates = df.index
     sys_vals = df['System_Equity']
     btc_vals = df['BTC_Equity']
-    
-    # Get State from EMRS data
     states = df['State']
     raw_state = df['State'].iloc[-1]
     
     if pd.isna(raw_state) or raw_state is None:
         current_position = "CASH"
     else:
-        # Clean up position name if needed
         current_position = str(raw_state).replace("MDS_", "").replace("MRS_", "")
     
     try:
@@ -334,47 +331,35 @@ else:
 # --- DYNAMIC ALLOCATION LOGIC ---
 pos_upper = str(current_position).upper()
 
-# Default Styles / Risk Off
+# Default / Risk Off
 risk_status = "RISK OFF"
 risk_color = "#94a3b8" 
 bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
 alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
 shadow_color = "rgba(148, 163, 184, 0.2)"
 alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
-chart_line_color = "#ffffff" # Default Line color for Risk Off is White
-chart_glow_color = "255, 255, 255" # White RGB for glow
 
-# DETERMINE IF GOLD OR CRYPTO OR CASH
+# Allocation Logic for BOTTOM CARD only (Current State)
 if "GOLD" in pos_upper:
     risk_status = "RISK ON"
-    risk_color = "#FFD700" # Gold
+    risk_color = "#FFD700" 
     bar_gradient = "linear-gradient(90deg, #FDB931, #FFD700)"
     alloc_legend_html = f'<span style="color: #FFD700;">GOLD 100%</span>'
     shadow_color = "rgba(255, 215, 0, 0.6)"
     alloc_box_shadow = "0 0 40px rgba(255, 215, 0, 0.25), inset 0 0 20px rgba(255, 215, 0, 0.1)"
-    chart_line_color = "#FFD700"
-    chart_glow_color = "255, 215, 0" # Gold RGB
 
 elif "CASH" in pos_upper or "WAIT" in pos_upper:
-    risk_status = "RISK OFF"
-    risk_color = "#94a3b8" # Slate
-    bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
-    alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
-    shadow_color = "rgba(148, 163, 184, 0.2)"
-    alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
-    chart_line_color = "#ffffff"
-    chart_glow_color = "255, 255, 255"
+    pass # Defaults hold
 
 else:
-    # Default Crypto (BTC/ETH/SOL) -> Blue/Cyan
+    # Crypto
     risk_status = "RISK ON"
     risk_color = "#22d3ee" 
     bar_gradient = "linear-gradient(90deg, #2563eb, #22d3ee)"
     alloc_legend_html = f'<span style="color: #22d3ee;">{pos_upper} 100%</span>'
     shadow_color = "rgba(34, 211, 238, 0.6)"
     alloc_box_shadow = "0 0 40px rgba(34, 211, 238, 0.25), inset 0 0 20px rgba(34, 211, 238, 0.1)"
-    chart_line_color = "#22d3ee"
-    chart_glow_color = "34, 211, 238" # Cyan RGB
+
 
 # === LAYOUT STRUCTURE ===
 
@@ -408,7 +393,7 @@ fig.add_trace(go.Scatter(
     hovertemplate='BTC: %{y:.2f}<extra></extra>'
 ))
 
-# System - Base (White Line, always visible)
+# System - Base (White Line, always visible for structure)
 fig.add_trace(go.Scatter(
     x=dates, y=sys_vals,
     mode='lines',
@@ -418,25 +403,45 @@ fig.add_trace(go.Scatter(
     hoverinfo='all' 
 ))
 
-# System - Risk On Overlay (Dynamic Color: Gold or Blue)
-is_risk_on = ~states.astype(str).str.contains("CASH|WAIT", case=False, na=False)
-sys_risk_on = sys_vals.copy()
-sys_risk_on[~is_risk_on] = np.nan
+# --- HISTORICAL STATE MASKING ---
+# Convert states to string
+s_str = states.astype(str)
 
+# Mask 1: Crypto (Blue) -> Not Cash/Wait AND Not Gold
+is_crypto = ~s_str.str.contains("CASH|WAIT|GOLD", case=False, na=False)
+sys_crypto = sys_vals.copy()
+sys_crypto[~is_crypto] = np.nan
+
+# Mask 2: Gold (Gold) -> Contains Gold
+is_gold = s_str.str.contains("GOLD", case=False, na=False)
+sys_gold = sys_vals.copy()
+sys_gold[~is_gold] = np.nan
+
+# Plot Crypto Overlay
 fig.add_trace(go.Scatter(
-    x=dates, y=sys_risk_on,
+    x=dates, y=sys_crypto,
     mode='lines',
-    name='Risk On', 
-    line=dict(color=chart_line_color, width=1.5),
+    name='Crypto', 
+    line=dict(color='#22d3ee', width=1.5),
     showlegend=False,
     hoverinfo='skip'
 ))
 
-# --- GLOW EFFECT (Multi-Layer Offset Lines) ---
+# Plot Gold Overlay
+fig.add_trace(go.Scatter(
+    x=dates, y=sys_gold,
+    mode='lines',
+    name='Gold', 
+    line=dict(color='#FFD700', width=1.5),
+    showlegend=False,
+    hoverinfo='skip'
+))
+
+# --- GLOW EFFECT GENERATION ---
 glow_steps = 40
 glow_step_size = 0.008 
 
-# 1. White Glow (Continuous)
+# 1. White Glow (Continuous Base)
 for i in range(glow_steps):
     alpha = 0.15 * (1 - (i / glow_steps))
     offset_vals = sys_vals * (1 - (i * glow_step_size))
@@ -449,15 +454,28 @@ for i in range(glow_steps):
         showlegend=False
     ))
 
-# 2. Active Glow (Gold or Cyan - Risk On Only)
+# 2. Crypto Glow (Blue - Masked)
 for i in range(glow_steps):
     alpha = 0.30 * (1 - (i / glow_steps))
-    offset_vals = sys_risk_on * (1 - (i * glow_step_size))
+    offset_vals = sys_crypto * (1 - (i * glow_step_size))
     
     fig.add_trace(go.Scatter(
         x=dates, y=offset_vals,
         mode='lines',
-        line=dict(width=1, color=f'rgba({chart_glow_color}, {alpha:.3f})'),
+        line=dict(width=1, color=f'rgba(34, 211, 238, {alpha:.3f})'),
+        hoverinfo='skip',
+        showlegend=False
+    ))
+
+# 3. Gold Glow (Gold - Masked)
+for i in range(glow_steps):
+    alpha = 0.30 * (1 - (i / glow_steps))
+    offset_vals = sys_gold * (1 - (i * glow_step_size))
+    
+    fig.add_trace(go.Scatter(
+        x=dates, y=offset_vals,
+        mode='lines',
+        line=dict(width=1, color=f'rgba(255, 215, 0, {alpha:.3f})'),
         hoverinfo='skip',
         showlegend=False
     ))
@@ -503,7 +521,6 @@ fig.update_layout(
 )
 
 st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
-
 
 # 3. BOTTOM DECK
 c1, c2, c3 = st.columns([5, 3, 4])
