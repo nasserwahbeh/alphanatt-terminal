@@ -315,6 +315,8 @@ else:
     dates = df.index
     sys_vals = df['System_Equity']
     btc_vals = df['BTC_Equity']
+    
+    # Get State from EMRS data
     states = df['State']
     raw_state = df['State'].iloc[-1]
     
@@ -331,34 +333,38 @@ else:
 # --- DYNAMIC ALLOCATION LOGIC ---
 pos_upper = str(current_position).upper()
 
-# Default / Risk Off
+# Default Styles
 risk_status = "RISK OFF"
 risk_color = "#94a3b8" 
 bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
 alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
 shadow_color = "rgba(148, 163, 184, 0.2)"
-alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
+alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)" 
 
-# Allocation Logic for BOTTOM CARD only (Current State)
 if "GOLD" in pos_upper:
     risk_status = "RISK ON"
-    risk_color = "#FFD700" 
+    risk_color = "#FFD700" # Gold
     bar_gradient = "linear-gradient(90deg, #FDB931, #FFD700)"
     alloc_legend_html = f'<span style="color: #FFD700;">GOLD 100%</span>'
     shadow_color = "rgba(255, 215, 0, 0.6)"
     alloc_box_shadow = "0 0 40px rgba(255, 215, 0, 0.25), inset 0 0 20px rgba(255, 215, 0, 0.1)"
 
 elif "CASH" in pos_upper or "WAIT" in pos_upper:
-    pass # Defaults hold
+    risk_status = "RISK OFF"
+    risk_color = "#94a3b8" # Slate
+    bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
+    alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
+    shadow_color = "rgba(148, 163, 184, 0.2)"
+    alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
 
 else:
-    # Crypto
+    # Default/Risk On (Cyan for generic assets like BTC/ETH if they appear)
     risk_status = "RISK ON"
-    risk_color = "#22d3ee" 
-    bar_gradient = "linear-gradient(90deg, #2563eb, #22d3ee)"
-    alloc_legend_html = f'<span style="color: #22d3ee;">{pos_upper} 100%</span>'
-    shadow_color = "rgba(34, 211, 238, 0.6)"
-    alloc_box_shadow = "0 0 40px rgba(34, 211, 238, 0.25), inset 0 0 20px rgba(34, 211, 238, 0.1)"
+    risk_color = "#22d3ee" # Neon Cyan
+    bar_gradient = "linear-gradient(90deg, #0099FF, #00F0FF)"
+    alloc_legend_html = f'<span style="color: #00F0FF;">{pos_upper} 100%</span>'
+    shadow_color = "rgba(0, 240, 255, 0.6)"
+    alloc_box_shadow = "0 0 40px rgba(0, 240, 255, 0.25), inset 0 0 20px rgba(0, 240, 255, 0.1)"
 
 
 # === LAYOUT STRUCTURE ===
@@ -393,18 +399,7 @@ fig.add_trace(go.Scatter(
     hovertemplate='BTC: %{y:.2f}<extra></extra>'
 ))
 
-# System - Base (White Line, always visible for structure)
-fig.add_trace(go.Scatter(
-    x=dates, y=sys_vals,
-    mode='lines',
-    name='System', 
-    line=dict(color='#ffffff', width=1.5),
-    showlegend=True, 
-    hoverinfo='all' 
-))
-
-# --- HISTORICAL STATE MASKING ---
-# Convert states to string
+# --- DATA MASKING FOR LAYERS ---
 s_str = states.astype(str)
 
 # Mask 1: Crypto (Blue) -> Not Cash/Wait AND Not Gold
@@ -417,7 +412,54 @@ is_gold = s_str.str.contains("GOLD", case=False, na=False)
 sys_gold = sys_vals.copy()
 sys_gold[~is_gold] = np.nan
 
-# Plot Crypto Overlay
+# --- GLOW EFFECT GENERATION (Layered Underneath Main Lines) ---
+glow_steps = 40
+glow_step_size = 0.008 
+
+# 1. White Glow (Continuous Base)
+for i in range(glow_steps):
+    alpha = 0.15 * (1 - (i / glow_steps))
+    offset_vals = sys_vals * (1 - (i * glow_step_size))
+    fig.add_trace(go.Scatter(
+        x=dates, y=offset_vals, mode='lines',
+        line=dict(width=1, color=f'rgba(255, 255, 255, {alpha:.3f})'),
+        hoverinfo='skip', showlegend=False
+    ))
+
+# 2. Crypto Glow (Blue - Masked)
+for i in range(glow_steps):
+    alpha = 0.30 * (1 - (i / glow_steps))
+    offset_vals = sys_crypto * (1 - (i * glow_step_size))
+    fig.add_trace(go.Scatter(
+        x=dates, y=offset_vals, mode='lines',
+        line=dict(width=1, color=f'rgba(34, 211, 238, {alpha:.3f})'),
+        hoverinfo='skip', showlegend=False
+    ))
+
+# 3. Gold Glow (Gold - Masked)
+for i in range(glow_steps):
+    alpha = 0.30 * (1 - (i / glow_steps))
+    offset_vals = sys_gold * (1 - (i * glow_step_size))
+    fig.add_trace(go.Scatter(
+        x=dates, y=offset_vals, mode='lines',
+        line=dict(width=1, color=f'rgba(255, 215, 0, {alpha:.3f})'),
+        hoverinfo='skip', showlegend=False
+    ))
+
+# --- MAIN LINES (Drawn LAST to stay on top of Glow) ---
+
+# System Base (White)
+fig.add_trace(go.Scatter(
+    x=dates, y=sys_vals,
+    mode='lines',
+    name='System', 
+    line=dict(color='#ffffff', width=1.5),
+    showlegend=True, 
+    customdata=states, # Passing state data for hover
+    hovertemplate="<b>System: %{y:.2f}</b><br>Alloc: %{customdata}<extra></extra>"
+))
+
+# Crypto Overlay (Blue)
 fig.add_trace(go.Scatter(
     x=dates, y=sys_crypto,
     mode='lines',
@@ -427,7 +469,7 @@ fig.add_trace(go.Scatter(
     hoverinfo='skip'
 ))
 
-# Plot Gold Overlay
+# Gold Overlay (Gold)
 fig.add_trace(go.Scatter(
     x=dates, y=sys_gold,
     mode='lines',
@@ -436,49 +478,6 @@ fig.add_trace(go.Scatter(
     showlegend=False,
     hoverinfo='skip'
 ))
-
-# --- GLOW EFFECT GENERATION ---
-glow_steps = 40
-glow_step_size = 0.008 
-
-# 1. White Glow (Continuous Base)
-for i in range(glow_steps):
-    alpha = 0.15 * (1 - (i / glow_steps))
-    offset_vals = sys_vals * (1 - (i * glow_step_size))
-    
-    fig.add_trace(go.Scatter(
-        x=dates, y=offset_vals,
-        mode='lines',
-        line=dict(width=1, color=f'rgba(255, 255, 255, {alpha:.3f})'),
-        hoverinfo='skip',
-        showlegend=False
-    ))
-
-# 2. Crypto Glow (Blue - Masked)
-for i in range(glow_steps):
-    alpha = 0.30 * (1 - (i / glow_steps))
-    offset_vals = sys_crypto * (1 - (i * glow_step_size))
-    
-    fig.add_trace(go.Scatter(
-        x=dates, y=offset_vals,
-        mode='lines',
-        line=dict(width=1, color=f'rgba(34, 211, 238, {alpha:.3f})'),
-        hoverinfo='skip',
-        showlegend=False
-    ))
-
-# 3. Gold Glow (Gold - Masked)
-for i in range(glow_steps):
-    alpha = 0.30 * (1 - (i / glow_steps))
-    offset_vals = sys_gold * (1 - (i * glow_step_size))
-    
-    fig.add_trace(go.Scatter(
-        x=dates, y=offset_vals,
-        mode='lines',
-        line=dict(width=1, color=f'rgba(255, 215, 0, {alpha:.3f})'),
-        hoverinfo='skip',
-        showlegend=False
-    ))
 
 fig.update_layout(
     height=450,
@@ -522,10 +521,12 @@ fig.update_layout(
 
 st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 
+
 # 3. BOTTOM DECK
 c1, c2, c3 = st.columns([5, 3, 4])
 
 with c1:
+    # Added 'pill-glow-cyan' class to Net Profit
     st.markdown(f"""
     <div class="pill-container">
         <div class="floating-pill pill-glow-cyan">
