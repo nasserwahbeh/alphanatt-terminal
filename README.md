@@ -6,7 +6,7 @@
 [![Optuna](https://img.shields.io/badge/Optuna-Optimization-blueviolet?style=for-the-badge)](https://optuna.org/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-![Dashboard Preview](https://placehold.co/1200x600/1e293b/FFF?text=AlphaNatt+Terminal+Preview)
+![Dashboard Preview](https://drive.google.com/file/d/1tl05WkLlR9eOLjrwvEO1ZAdDus9pNEPc/view?usp=sharing)
 *(Replace with actual screenshot of your Cinematic Dashboard)*
 
 ---

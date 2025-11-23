@@ -149,7 +149,6 @@ def run_update():
     
     # CRITICAL FIX: ONLY FFILL. NO BFILL.
     aligned_closes = df_close.ffill()
-    #aligned_closes = aligned_closes.dropna()
     aligned_closes = aligned_closes[aligned_closes.index >= DOWNLOAD_START_DATE]
     
     crypto_cols = [c for c in aligned_closes.columns if c != "GOLD" and c in ASSETS]

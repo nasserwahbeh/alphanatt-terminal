@@ -290,7 +290,7 @@ if __name__ == "__main__":
     
     # DIRECTION IS NOW MAXIMIZE
     study = optuna.create_study(direction='maximize', sampler=optuna.samplers.TPESampler(seed=42))
-    study.optimize(objective, n_trials=1000, show_progress_bar=True)
+    study.optimize(objective, n_trials=100, show_progress_bar=True)
     
     print("\n" + "="*50)
     print("OPTIMIZATION COMPLETE")
