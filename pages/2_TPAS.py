@@ -259,7 +259,7 @@ st.markdown("""
 CSV_FILE = "tpas_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
-@st.cache_data(ttl=60)
+@st.cache_data(ttl=1)
 def load_data(file_path):
     try:
         if not os.path.exists(os.path.join(os.path.dirname(__file__), '..', file_path)):
