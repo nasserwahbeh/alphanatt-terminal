@@ -418,7 +418,7 @@ glow_step_size = 0.025
 
 # 1. White Glow (Continuous Base)
 for i in range(glow_steps):
-    alpha = 0.15 * (1 - (i / glow_steps))
+    alpha = 0.3 * (1 - (i / glow_steps))
     offset_vals = sys_vals * (1 - (i * glow_step_size))
     fig.add_trace(go.Scatter(
         x=dates, y=offset_vals, mode='lines',
@@ -428,7 +428,7 @@ for i in range(glow_steps):
 
 # 2. Crypto Glow (Blue - Masked)
 for i in range(glow_steps):
-    alpha = 0.30 * (1 - (i / glow_steps))
+    alpha = 0.2 * (1 - (i / glow_steps))
     offset_vals = sys_crypto * (1 - (i * glow_step_size))
     fig.add_trace(go.Scatter(
         x=dates, y=offset_vals, mode='lines',
@@ -438,7 +438,7 @@ for i in range(glow_steps):
 
 # 3. Gold Glow (Gold - Masked)
 for i in range(glow_steps):
-    alpha = 0.30 * (1 - (i / glow_steps))
+    alpha = 0.2 * (1 - (i / glow_steps))
     offset_vals = sys_gold * (1 - (i * glow_step_size))
     fig.add_trace(go.Scatter(
         x=dates, y=offset_vals, mode='lines',
