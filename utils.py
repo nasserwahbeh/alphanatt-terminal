@@ -7,8 +7,33 @@ def inject_custom_css():
         
         /* === GLOBAL & BACKGROUND === */
         .stApp {
-            background-color: #030712;
+            /* MINIMAL Diagonal Gradient */
+            background: linear-gradient(135deg, #030712 0%, #050914 50%, #0b1021 100%);
             font-family: 'Inter', sans-serif;
+            color: #e2e8f0;
+        }
+
+        /* Force Streamlit Header to be transparent */
+        header[data-testid="stHeader"] {
+            background-color: transparent !important;
+        }
+
+        /* === SIDEBAR STYLING === */
+        section[data-testid="stSidebar"] {
+            /* Match the main page background for seamless look */
+            background: linear-gradient(135deg, #030712 0%, #050914 50%, #0b1021 100%);
+            border-right: 1px solid rgba(255, 255, 255, 0.05); /* Subtle edge */
+        }
+        
+        /* Sidebar Text Color */
+        section[data-testid="stSidebar"] .css-17lntkn, 
+        section[data-testid="stSidebar"] h1, 
+        section[data-testid="stSidebar"] h2, 
+        section[data-testid="stSidebar"] h3, 
+        section[data-testid="stSidebar"] span,
+        section[data-testid="stSidebar"] label,
+        section[data-testid="stSidebar"] div {
+            color: #94a3b8 !important; /* Slate-400 text */
         }
 
         /* Atmospheric Glows (Fixed Background) */
@@ -18,12 +43,13 @@ def inject_custom_css():
             z-index: -1;
             pointer-events: none;
             overflow: hidden;
+            opacity: 0.4; 
         }
         .glow-blob {
             position: absolute;
             border-radius: 50%;
             filter: blur(120px);
-            opacity: 0.4;
+            opacity: 0.3; 
         }
         /* Cyan/Purple Blobs */
         .blob-1 { top: -20%; left: 10%; width: 600px; height: 600px; background: rgba(37, 99, 235, 0.15); animation: pulse 8s infinite alternate; }

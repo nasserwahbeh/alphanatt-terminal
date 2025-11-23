@@ -395,8 +395,9 @@ fig.add_trace(go.Scatter(
     mode='lines',
     name='System', 
     line=dict(color='#ffffff', width=1),
-    showlegend=True, 
-    hoverinfo='all' 
+    showlegend=True,
+    customdata=states, # Passing state data for hover
+    hovertemplate="<b>System: %{y:.2f}</b><br>Alloc: %{customdata}<extra></extra>"
 ))
 
 # System - Risk On Overlay (Blue Line)
