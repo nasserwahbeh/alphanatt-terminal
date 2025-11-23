@@ -383,7 +383,8 @@ st.markdown(f"""
         </div>
     </div>
     <div class="lorem-text">
-    A sophisticated cryptocurrency rotation system that dynamically allocates capital to the strongest trending major cryptocurrencies using multi-layered relative strength analysis and adaptive filtering techniques.
+    A sophisticated cryptocurrency rotation system that dynamically allocates capital to the strongest trending major cryptocurrencies using multi-layered 
+    relative strength analysis and adaptive filtering techniques.
     Paramaters optimized using Optuna ; Model cross-validated using anchored walk forward validation and deflated sharpe ratio to account for overfitting.
 </div>
 </div>
