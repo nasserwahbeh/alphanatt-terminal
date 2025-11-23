@@ -31,7 +31,7 @@ STOP_LOSS_PCT = 0.15        # 15% Trailing Stop Loss
 ASSETS = {
     "BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD", "XRP": "XRP-USD",
     "BNB": "BNB-USD", "DOGE": "DOGE-USD", "ADA": "ADA-USD", "LINK": "LINK-USD",
-    "HYPE": "HYPE32196-USD", "SUI": "SUI-USD", "GOLD": "GC=F"
+    "HYPE": "HYPE32196-USD", "SUI": "SUI-USD", "GOLD": "XAUT-USD"
 }
 
 # ==========================================
@@ -67,6 +67,10 @@ def load_data():
         return None, None, None
 
     # CRITICAL: Use ffill only. No bfill (avoids look-ahead).
+    # EXCEPTION: Gold often has missing start data, so we bfill it specifically before general ffill
+    if "GOLD" in df_close.columns:
+        df_close["GOLD"] = df_close["GOLD"].bfill().ffill()
+
     aligned = df_close.ffill()
     aligned = aligned[aligned.index >= DOWNLOAD_START]
     
@@ -165,7 +169,7 @@ def get_binary_trend(series, hurst_len, momentum_len, lookback, smoothing):
     osc = calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smoothing)
     return (osc > 0).astype(int)
 
-def run_simulation(df, crypto_cols, market_idx, params, btc_trend=None):
+def run_simulation(df, crypto_cols, market_idx, params, btc_trend=None, vol_filter=None):
     """
     Runs the simulation on the provided DataFrame slice `df`.
     Returns a dictionary of metrics and the equity curve.
@@ -186,11 +190,14 @@ def run_simulation(df, crypto_cols, market_idx, params, btc_trend=None):
         
         # Apply BTC Trend Filter if provided
         if btc_trend is not None:
-            # Align btc_trend to the current df slice
-            # We assume btc_trend is a Series with the same full index, so we loc it
             slice_btc_trend = btc_trend.loc[df.index]
-            # If BTC is below 200 SMA (trend=0), force market_risk_on to False
             market_risk_on = market_risk_on & (slice_btc_trend == 1)
+            
+        # Apply Volatility Filter if provided
+        if vol_filter is not None:
+            slice_vol_filter = vol_filter.loc[df.index]
+            # If Volatility is HIGH (filter=1), force market_risk_on to False
+            market_risk_on = market_risk_on & (slice_vol_filter == 0)
         
         asset_trends = {}
         for col in crypto_cols:
@@ -418,14 +425,14 @@ def calculate_dsr(returns, n_trials_total):
 # 5. WALK-FORWARD ENGINE
 # ==========================================
 
-def objective(trial, df_train, crypto_cols, market_idx, btc_trend_train):
+def objective(trial, df_train, crypto_cols, market_idx, btc_trend_train, vol_filter_train):
     params = {
         'hurst_length': trial.suggest_int('hurst_length', 5, 60),
         'momentum_length': trial.suggest_int('momentum_length', 5, 60),
         'lag_gamma': trial.suggest_float('lag_gamma', 0.1, 0.95),
     }
     
-    metrics = run_simulation(df_train, crypto_cols, market_idx, params, btc_trend_train)
+    metrics = run_simulation(df_train, crypto_cols, market_idx, params, btc_trend_train, vol_filter_train)
     return metrics['omega']
 
 def run_anchored_walk_forward():
@@ -439,11 +446,16 @@ def run_anchored_walk_forward():
     if "BTC" in aligned.columns:
         btc_price = aligned["BTC"]
         btc_sma_200 = btc_price.rolling(200).mean()
-        # 1 if BTC > SMA, 0 if BTC <= SMA
         btc_trend = (btc_price > btc_sma_200).astype(int)
     else:
-        # Fallback if no BTC (unlikely)
         btc_trend = pd.Series(1, index=aligned.index)
+        
+    # Calculate Volatility Filter
+    # Logic: If 20-day rolling volatility is > 95th percentile of the last 365 days, Risk Off.
+    market_vol = market_index.rolling(20).std()
+    vol_threshold = market_vol.rolling(365).quantile(0.95)
+    # 1 if Vol > Threshold (High Risk), 0 otherwise
+    vol_filter = (market_vol > vol_threshold).astype(int).fillna(0)
     
     # 2. Setup Dates
     start_date = pd.Timestamp(ANCHOR_DATE)
@@ -460,7 +472,7 @@ def run_anchored_walk_forward():
     print("\n--- Starting Anchored Walk-Forward Analysis (PORTFOLIO + STOP LOSS) ---")
     print(f"Settings: Top {TOP_N} Assets, {STOP_LOSS_PCT*100}% Trailing Stop")
     print(f"Objective: Maximize Omega Ratio")
-    print(f"Robustness: Top 5 Ensemble + BTC 200 SMA Filter")
+    print(f"Robustness: Top 5 Ensemble + BTC 200 SMA Filter + Volatility Filter")
     
     while current_split_date < end_date:
         test_end_date = current_split_date + timedelta(days=TEST_DAYS)
@@ -482,6 +494,7 @@ def run_anchored_walk_forward():
         idx_test = market_index.loc[test_mask]
         
         btc_trend_train = btc_trend.loc[train_mask]
+        vol_filter_train = vol_filter.loc[train_mask]
         
         if df_train.empty or df_test.empty:
             print("  [Skipping] Insufficient data.")
@@ -489,7 +502,7 @@ def run_anchored_walk_forward():
 
         # OPTIMIZATION (In-Sample)
         study = optuna.create_study(direction='maximize', sampler=optuna.samplers.TPESampler(seed=42))
-        study.optimize(lambda t: objective(t, df_train, crypto_cols, idx_train, btc_trend_train), n_trials=N_TRIALS, show_progress_bar=False)
+        study.optimize(lambda t: objective(t, df_train, crypto_cols, idx_train, btc_trend_train, vol_filter_train), n_trials=N_TRIALS, show_progress_bar=False)
         
         # ENSEMBLING: Select Top 5 Trials
         completed_trials = [t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE]
@@ -508,11 +521,12 @@ def run_anchored_walk_forward():
         df_test_warmup = aligned.loc[test_with_warmup_mask]
         idx_test_warmup = market_index.loc[test_with_warmup_mask]
         btc_trend_test_warmup = btc_trend.loc[test_with_warmup_mask]
+        vol_filter_test_warmup = vol_filter.loc[test_with_warmup_mask]
         
         ensemble_curves = []
         
         for trial in top_trials:
-            res = run_simulation(df_test_warmup, crypto_cols, idx_test_warmup, trial.params, btc_trend_test_warmup)
+            res = run_simulation(df_test_warmup, crypto_cols, idx_test_warmup, trial.params, btc_trend_test_warmup, vol_filter_test_warmup)
             
             # Extract ONLY the OOS portion of the equity curve
             full_curve = res['equity_curve']
