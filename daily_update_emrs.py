@@ -143,9 +143,13 @@ def run_update():
     for name in ASSETS.keys():
         if name not in df_close.columns:
             df_close[name] = np.nan
-            
+
+    if "GOLD" in df_close.columns:
+        df_close["GOLD"] = df_close["GOLD"].bfill().ffill()            
+    
     # CRITICAL FIX: ONLY FFILL. NO BFILL.
     aligned_closes = df_close.ffill()
+    aligned_closes = aligned_closes.dropna()
     aligned_closes = aligned_closes[aligned_closes.index >= DOWNLOAD_START_DATE]
     
     crypto_cols = [c for c in aligned_closes.columns if c != "GOLD" and c in ASSETS]
