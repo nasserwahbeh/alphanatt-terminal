@@ -7,19 +7,17 @@
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 ![Dashboard Preview](https://github.com/nasserwahbeh/alphanatt-terminal/blob/main/Screenshot%202025-11-22%20215356.png)
-*(Replace with actual screenshot of your Cinematic Dashboard)*
-
 ---
 
 ## 📊 Overview
 
-**AlphaNatt Terminal** is a high-performance quantitative trading dashboard designed for the **Enhanced Momentum Regime System (EMRS)**. It combines advanced signal processing, robust backtesting engines, and a cinematic user interface to provide institutional-grade analytics for crypto and commodity markets.
+**AlphaNatt Terminal** is a high-performance quantitative trading dashboard designed for the **Extended Majors Rotation System (EMRS)**. It combines advanced signal processing, robust backtesting engines, and a cinematic user interface to provide institutional-grade analytics for crypto and commodity markets.
 
 Built with **Python** and **Streamlit**, this project demonstrates a rigorous approach to algorithmic trading, featuring anchored walk-forward optimization, parameter ensembling, and adaptive regime filtering.
 
 ## 🚀 Key Features
 
-### 🧠 Enhanced Momentum Regime System (EMRS)
+### 🧠 Extended Majors Rotation System (EMRS)
 A sophisticated strategy that adapts to changing market conditions:
 -   **Hurst Exponent:** Filters out mean-reverting noise to identify true trending regimes.
 -   **Adaptive Laguerre Filter:** Reduces lag while maintaining smoothness, adapting `gamma` based on volatility.

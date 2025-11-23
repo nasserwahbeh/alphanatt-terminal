@@ -22,11 +22,11 @@ ASSETS = {
 # Base parameters from daily_update_emrs.py
 BASE_PARAMS = {
     "HURST_LENGTH": {"value": 25, "type": int},
-    "MOMENTUM_LENGTH": {"value": 5, "type": int},
-    "LOOKBACK": {"value": 59, "type": int},
-    "SMOOTHING": {"value": 13, "type": int},
-    "LAG_GAMMA": {"value": 0.303833519, "type": float},
-    "LAG_ADAPTIVE": {"value": 65, "type": int}
+    "MOMENTUM_LENGTH": {"value": 25, "type": int},
+    "LOOKBACK": {"value": 60, "type": int},
+    "SMOOTHING": {"value": 14, "type": int},
+    "LAG_GAMMA": {"value": 0.2057018295539909, "type": float},
+    "LAG_ADAPTIVE": {"value": 27, "type": int}
 }
 
 # ==========================================
@@ -257,6 +257,12 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         net_profit = (view.iloc[-1] - 1) * 100
         std_dev = daily_rets.std()
         sharpe = (daily_rets.mean() / std_dev) * np.sqrt(365) if std_dev > 1e-9 else 0.0
+        
+        # Sortino
+        downside_rets = daily_rets[daily_rets < 0]
+        downside_std = downside_rets.std()
+        sortino = (daily_rets.mean() / downside_std) * np.sqrt(365) if downside_std > 1e-9 else 0.0
+        
         running_max = view.cummax()
         drawdown = (view - running_max) / running_max
         max_drawdown = abs(drawdown.min())
@@ -265,89 +271,210 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
             'omega': omega,
             'net_profit': net_profit,
             'sharpe': sharpe,
+            'sortino': sortino,
             'max_drawdown': max_drawdown
         }
         
     except Exception as e:
-        return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'max_drawdown': 1.0}
+        return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'sortino': 0.0, 'max_drawdown': 1.0}
 
 # ==========================================
 # 5. ROBUSTNESS CHECK LOGIC
 # ==========================================
 
 def perturb_parameter(param_name, base_value, param_type):
+    # Returns list of tuples: (step, value)
     variations = []
-    
     if param_type == int:
-        # For integers, we vary by +/- 1 and +/- 2
-        # Ensure we don't go below 1 for lengths
-        offsets = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]
+        # For integers, we vary by +/- 1 to +/- 5
+        offsets = list(range(-5, 6)) # -5 to +5
         for off in offsets:
             val = base_value + off
             if val < 1: continue # Skip invalid
-            variations.append(val)
+            variations.append((off, val))
     else:
-        # For floats, we vary by +/- 10% and +/- 20%
-        multipliers = [0.8, 0.9, 1.0, 1.1, 1.2]
-        for m in multipliers:
+        # For floats, we vary by +/- 10% steps
+        # -5 corresponds to 0.5x, 0 to 1.0x, +5 to 1.5x
+        # Steps: 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5
+        multipliers = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
+        steps = list(range(-5, 6))
+        
+        for step, m in zip(steps, multipliers):
             val = base_value * m
-            variations.append(val)
+            variations.append((step, val))
             
-    return sorted(list(set(variations))) # Unique and sorted
+    return variations
 
-def run_robustness_check():
-    print("\n" + "="*60)
-    print("STARTING PARAMETER ROBUSTNESS CHECK")
-    print("="*60)
+def analyze_robustness(results_df):
+    # Storage for summary tables
+    # param_cvs[param_name][metric_name] = cv_value
+    param_cvs = {} 
     
+    # 1. Per-Parameter Tables
+    for param_name in results_df['Parameter'].unique():
+        sub_df = results_df[results_df['Parameter'] == param_name]
+        
+        # Pivot: Index=Metric, Columns=Step
+        # We need to handle metrics as rows.
+        metrics = ['Max Drawdown', 'Sortino', 'Sharpe', 'Net Profit', 'Omega']
+        
+        print(f"\n[{param_name}]")
+        
+        # Header
+        # Steps are -5 to +5
+        steps = list(range(-5, 6))
+        header_str = f"{'Metric':<15} |"
+        for s in steps:
+            header_str += f" {s:>8} |"
+        header_str += "  Average |  StDev  |  CV   |"
+        
+        print("-" * len(header_str))
+        print(header_str)
+        print("-" * len(header_str))
+        
+        param_cvs[param_name] = {}
+        
+        for metric in metrics:
+            row_str = f"{metric:<15} |"
+            
+            # Get values for this metric across steps
+            # Create a map step -> value
+            step_map = dict(zip(sub_df['Step'], sub_df[metric]))
+            
+            row_vals = []
+            for s in steps:
+                val = step_map.get(s, np.nan)
+                if np.isnan(val):
+                    row_str += f" {'-':>8} |"
+                else:
+                    row_vals.append(val)
+                    # Format: % for DD and Profit, float for others
+                    if metric in ['Max Drawdown', 'Net Profit']:
+                        # DD is 0.xx, Profit is 100.xx
+                        if metric == 'Max Drawdown':
+                            row_str += f" {val:>7.2%} |"
+                        else:
+                            row_str += f" {val:>8.2f} |"
+                    else:
+                        row_str += f" {val:>8.2f} |"
+            
+            # Stats
+            if row_vals:
+                avg = np.mean(row_vals)
+                std = np.std(row_vals)
+                cv = std / abs(avg) if avg != 0 else 0.0
+            else:
+                avg, std, cv = 0, 0, 0
+                
+            param_cvs[param_name][metric] = cv
+            
+            # Format stats
+            if metric == 'Max Drawdown':
+                row_str += f" {avg:>7.2%} | {std:>6.2%} | {cv:>5.2%} |"
+            elif metric == 'Net Profit':
+                row_str += f" {avg:>8.2f} | {std:>7.2f} | {cv:>5.2%} |"
+            else:
+                row_str += f" {avg:>8.2f} | {std:>7.2f} | {cv:>5.2%} |"
+                
+            print(row_str)
+        print("-" * len(header_str))
+            
+    # 2. Variable Average CoV Table
+    print("\n\n" + "="*40)
+    print("Variable Average CoV")
+    print("="*40)
+    print(f"{'Variable':<20} | {'Average CV':<10}")
+    print("-" * 35)
+    
+    metrics = ['Max Drawdown', 'Sortino', 'Sharpe', 'Net Profit', 'Omega']
+    
+    for m in metrics:
+        # Collect CVs for this metric from all params
+        m_cvs = [param_cvs[p][m] for p in param_cvs]
+        avg_cv = np.mean(m_cvs)
+        print(f"{m:<20} | {avg_cv:>9.2%}")
+        
+    # 3. Parameter Average CoV Table
+    print("\n\n" + "="*40)
+    print("Parameter Average CoV")
+    print("="*40)
+    print(f"{'Parameter':<20} | {'Average CV':<10}")
+    print("-" * 35)
+    
+    param_final_scores = []
+    
+    for p in param_cvs:
+        # Average of all metric CVs for this parameter
+        p_cvs = list(param_cvs[p].values())
+        avg_p_cv = np.mean(p_cvs)
+        param_final_scores.append(avg_p_cv)
+        print(f"{p:<20} | {avg_p_cv:>9.2%}")
+        
+    # 4. Final Classification
+    final_score = np.mean(param_final_scores)
+    print("\n" + "="*40)
+    print(f"Parameter Final: {final_score:.2%}")
+    
+    if final_score < 0.10:
+        cls = "1st Class"
+    elif final_score < 0.20:
+        cls = "2nd Class"
+    elif final_score < 0.30:
+        cls = "3rd Class"
+    else:
+        cls = "Economy Class"
+        
+    print(f"Class: {cls}")
+    print("="*40)
+
+# ==========================================
+# 6. MAIN EXECUTION
+# ==========================================
+
+if __name__ == "__main__":
     all_results = []
     
-    # Iterate over each parameter
-    for param_name, info in BASE_PARAMS.items():
-        base_val = info["value"]
-        p_type = info["type"]
+    print("--- 2. Starting Robustness Check ---")
+    
+    for param_name, config in BASE_PARAMS.items():
+        base_val = config["value"]
+        p_type = config["type"]
         
-        print(f"\nTesting Parameter: {param_name} (Base: {base_val})")
-        print("-" * 60)
-        print(f"{'Value':<15} | {'Omega':<10} | {'Sharpe':<10} | {'Net Profit %':<15} | {'Max DD %':<10}")
-        print("-" * 60)
+        print(f"\nTesting {param_name} (Base: {base_val})...")
         
+        # Get list of (step, value)
         variations = perturb_parameter(param_name, base_val, p_type)
         
-        for val in variations:
-            # Construct params for this run
-            current_params = {k: v["value"] for k, v in BASE_PARAMS.items()}
-            current_params[param_name] = val
+        for step, val in tqdm(variations):
+            # Construct args
+            args = {k: v["value"] for k, v in BASE_PARAMS.items()}
+            args[param_name] = val
             
-            # Map to function args (lowercase)
-            run_args = {
-                "hurst_length": int(current_params["HURST_LENGTH"]),
-                "momentum_length": int(current_params["MOMENTUM_LENGTH"]),
-                "lookback": int(current_params["LOOKBACK"]),
-                "smoothing": int(current_params["SMOOTHING"]),
-                "lag_gamma": float(current_params["LAG_GAMMA"]),
-                "lag_adaptive": int(current_params["LAG_ADAPTIVE"])
-            }
-            
-            metrics = run_simulation(**run_args)
-            
-            print(f"{val:<15} | {metrics['omega']:<10.2f} | {metrics['sharpe']:<10.2f} | {metrics['net_profit']:<15.2f} | {metrics['max_drawdown']*100:<10.2f}")
+            # Map args to function params
+            res = run_simulation(
+                hurst_length=args["HURST_LENGTH"],
+                momentum_length=args["MOMENTUM_LENGTH"],
+                lookback=args["LOOKBACK"],
+                smoothing=args["SMOOTHING"],
+                lag_gamma=args["LAG_GAMMA"],
+                lag_adaptive=args["LAG_ADAPTIVE"]
+            )
             
             all_results.append({
                 "Parameter": param_name,
+                "Step": step,
                 "Value": val,
-                "Omega": metrics['omega'],
-                "Sharpe": metrics['sharpe'],
-                "Net Profit": metrics['net_profit'],
-                "Max Drawdown": metrics['max_drawdown']
+                "Omega": res['omega'],
+                "Sharpe": res['sharpe'],
+                "Sortino": res['sortino'],
+                "Net Profit": res['net_profit'],
+                "Max Drawdown": res['max_drawdown']
             })
             
-    # Save results
+    # Save Results
     results_df = pd.DataFrame(all_results)
     results_df.to_csv("robustness_results.csv", index=False)
-    print("\n" + "="*60)
-    print("Robustness Check Complete. Results saved to robustness_results.csv")
-    print("="*60)
-
-if __name__ == "__main__":
-    run_robustness_check()
+    print("\nResults saved to robustness_results.csv")
+    
+    # Analyze
+    analyze_robustness(results_df)
