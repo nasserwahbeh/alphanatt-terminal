@@ -100,6 +100,7 @@ st.markdown("""
         width: 100%;
         opacity: 0.9;
         text-shadow: 0 0 10px rgba(148, 163, 184, 0.2);
+        white-space: pre-wrap;
     }
 
     /* Top Right Info */
@@ -381,7 +382,9 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_update} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">A sophisticated cryptocurrency rotation system that dynamically allocates capital to the strongest trending major cryptocurrencies using multi-layered relative strength analysis and adaptive filtering techniques.
+    <div class="lorem-text">
+    A sophisticated cryptocurrency rotation system that dynamically allocates capital to the strongest trending major cryptocurrencies using multi-layered relative strength analysis and adaptive filtering techniques.
+    Paramaters optimized using Optuna ; Model cross-validated using anchored walk forward validation and deflated sharpe ratio to account for overfitting.
 </div>
 </div>
 """, unsafe_allow_html=True)
