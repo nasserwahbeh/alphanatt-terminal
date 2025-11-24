@@ -22,15 +22,8 @@ st.markdown("""
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     
     /* === GLOBAL & BACKGROUND === */
-    .stApp {
-        /* EXTREMELY SUBTLE Gradient */
-        /* Starts at #030712 and shifts very slightly to #080e1f */
-        top: 0; left: 0; width: 100%; height: 100%;
-        z-index: -1;
-        pointer-events: none;
-        overflow: hidden;
-        opacity: 0.4; 
-    }
+    /* .stApp styling removed to fix UI responsiveness */
+    
     .glow-blob {
         position: absolute;
         border-radius: 50%;
@@ -245,7 +238,7 @@ st.markdown("""
 CSV_FILE = "tpas_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
-@st.cache_data(ttl=1)
+# @st.cache_data(ttl=1) # Removed to force update
 def load_data(file_path, last_modified=None):
     try:
         if not os.path.exists(os.path.join(os.path.dirname(__file__), '..', file_path)):
