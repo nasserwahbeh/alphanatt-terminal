@@ -245,7 +245,7 @@ CSV_FILE = "backtest_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
 @st.cache_data(ttl=1)
-def load_data(file_path):
+def load_data(file_path, last_modified=None):
     try:
         if not os.path.exists(os.path.join(os.path.dirname(__file__), '..', file_path)):
             return pd.DataFrame() 
@@ -280,7 +280,12 @@ def calc_metrics(s):
     return net, sharpe, sortino, omega, mdd
 
 # --- MAIN APP LOGIC ---
-df = load_data(CSV_FILE)
+try:
+    last_mod_time = os.path.getmtime(os.path.join(os.path.dirname(__file__), '..', CSV_FILE))
+except:
+    last_mod_time = 0
+
+df = load_data(CSV_FILE, last_modified=last_mod_time)
 
 if df.empty:
     dates = pd.date_range(start="2023-01-01", periods=100)
