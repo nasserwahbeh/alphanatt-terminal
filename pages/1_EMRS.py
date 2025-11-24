@@ -22,7 +22,28 @@ st.markdown("""
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     
     /* === GLOBAL & BACKGROUND === */
-    /* .stApp styling removed to fix UI responsiveness */
+    .stApp {
+        background: linear-gradient(135deg, #030712 0%, #050914 50%, #0b1021 100%);
+        font-family: 'Inter', sans-serif;
+        color: #e2e8f0;
+    }
+
+    /* === SIDEBAR STYLING === */
+    section[data-testid="stSidebar"] {
+        background: linear-gradient(135deg, #030712 0%, #050914 50%, #0b1021 100%);
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    
+    /* Sidebar Text Color */
+    section[data-testid="stSidebar"] .css-17lntkn, 
+    section[data-testid="stSidebar"] h1, 
+    section[data-testid="stSidebar"] h2, 
+    section[data-testid="stSidebar"] h3, 
+    section[data-testid="stSidebar"] span,
+    section[data-testid="stSidebar"] label,
+    section[data-testid="stSidebar"] div {
+        color: #94a3b8 !important;
+    }
     
     .glow-blob {
         position: absolute;
