@@ -14,7 +14,7 @@ warnings.filterwarnings("ignore")
 # ==========================================
 DOWNLOAD_START = "2019-06-01"
 OPTIMIZE_FROM = "2020-01-01"
-N_TRIALS = 500  # Adjust as needed (It will be slow!)
+N_TRIALS = 1000  # Adjust as needed (It will be slow!)
 
 ASSETS = {
     "BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD", "XRP": "XRP-USD",
