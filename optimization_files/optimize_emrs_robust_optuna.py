@@ -373,11 +373,17 @@ def objective(trial):
     # 1. Base Simulation
     base_res = run_simulation(**{k.lower(): v for k, v in params.items()})
     net_profit = base_res['net_profit']
+    max_drawdown = base_res['max_drawdown']
     
     # Filter: If not profitable, don't waste time on robustness check
     if net_profit <= 0:
         #return -1.0
         return -1000.0, 1.0 #Bad profit, bad robustness
+    
+    # Constraint: Max Drawdown must be 40% or below
+    if max_drawdown > 0.40:
+        print(f"Trial {trial.number}: Rejected due to Max Drawdown {max_drawdown:.2%} > 40%")
+        return -1000.0, 1.0  # Bad drawdown, not acceptable
         
     # 2. Robustness Check
     print(f"Trial {trial.number}: Checking Robustness for Profit {net_profit:.2f}%...")
