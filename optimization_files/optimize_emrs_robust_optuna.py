@@ -14,7 +14,7 @@ warnings.filterwarnings("ignore")
 # ==========================================
 DOWNLOAD_START = "2019-06-01"
 OPTIMIZE_FROM = "2020-01-01"
-N_TRIALS = 50  # Adjust as needed (It will be slow!)
+N_TRIALS = 500  # Adjust as needed (It will be slow!)
 
 ASSETS = {
     "BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD", "XRP": "XRP-USD",
@@ -376,7 +376,8 @@ def objective(trial):
     
     # Filter: If not profitable, don't waste time on robustness check
     if net_profit <= 0:
-        return -1.0
+        #return -1.0
+        return -1000.0, 1.0 #Bad profit, bad robustness
         
     # 2. Robustness Check
     print(f"Trial {trial.number}: Checking Robustness for Profit {net_profit:.2f}%...")
@@ -384,11 +385,12 @@ def objective(trial):
     print(f"Trial {trial.number}: Robustness Score = {score:.2%}")
     
     # Constraint: Must be 1st Class (< 10%)
-    if score > 0.10:
-        # Penalize
-        return -1.0
+    #if score > 0.10:
+    #    # Penalize
+    #    return -1.0
         
-    return net_profit
+    #return net_profit
+    return net_profit, score
 
 # ==========================================
 # 7. MAIN EXECUTION & REPORTING
@@ -396,146 +398,191 @@ def objective(trial):
 
 if __name__ == "__main__":
     print("--- Starting Robust Optimization ---")
-    print("Constraint: Robustness Score < 10% (1st Class)")
+    print("Multi-Objective: Max profit, Min robustness CV")
     
-    study = optuna.create_study(direction='maximize')
+    study = optuna.create_study(directions=['maximize', 'minimize'])
     study.optimize(objective, n_trials=N_TRIALS)
     
     print("\n" + "="*50)
     print("OPTIMIZATION COMPLETE")
     print("="*50)
     
-    best_params = study.best_params
-    best_value = study.best_value
+    # Get Pareto-optimal solutions
+    pareto_trials = study.best_trials
     
-    if best_value <= 0:
-        print("No robust and profitable parameters found.")
+    if not pareto_trials:
+        print("No profitable solutions found.")
+        sys.exit(0)
+    
+    print(f"\nFound {len(pareto_trials)} Pareto-optimal solutions:")
+    print(f"{'Trial':<8} {'Profit %':<12} {'CV Score':<12} {'Class':<15}")
+    print("-" * 50)
+    
+    for trial in pareto_trials:
+        profit = trial.values[0]
+        cv = trial.values[1]
+        
+        if cv < 0.10: cls = "1st Class"
+        elif cv < 0.20: cls = "2nd Class"
+        elif cv < 0.30: cls = "3rd Class"
+        else: cls = "Economy"
+        
+        print(f"{trial.number:<8} {profit:<12.2f} {cv:<12.2%} {cls:<15}")
+    
+    # Pick best solution based on class hierarchy
+    first_class = [t for t in pareto_trials if t.values[1] < 0.10]
+    second_class = [t for t in pareto_trials if 0.10 <= t.values[1] < 0.20]
+    
+    if first_class:
+        best_trial = max(first_class, key=lambda t: t.values[0])
+        print(f"\n✅ Best 1st Class Solution: Trial {best_trial.number}")
+    elif second_class:
+        best_trial = max(second_class, key=lambda t: t.values[0])
+        print(f"\n⚠️ No 1st Class found. Best 2nd Class: Trial {best_trial.number}")
     else:
-        print(f"Best Parameters Found (Profit: {best_value:.2f}%):")
-        print(best_params)
+        best_trial = min(pareto_trials, key=lambda t: t.values[1])
+        print(f"\n⚠️ No 1st/2nd Class found. Best robustness: Trial {best_trial.number}")
+    
+    best_params = best_trial.params
+    best_profit = best_trial.values[0]
+    best_cv = best_trial.values[1]
+    
+    print(f"\nProfit: {best_profit:.2f}%")
+    print(f"CV Score: {best_cv:.2%}")
+    print(f"Parameters: {best_params}")
+    
+    print("\n" + "="*50)
+    print("Running Final Robustness Report for Best Parameters...")
+    print("="*50)
+    
+    # Generate detailed results for best params
+    all_results = []
+    param_types = {
+        "HURST_LENGTH": int, "MOMENTUM_LENGTH": int, "LOOKBACK": int,
+        "SMOOTHING": int, "LAG_GAMMA": float, "LAG_ADAPTIVE": int
+    }
+    
+    for param_name, base_val in best_params.items():
+        p_type = param_types[param_name]
         
-        print("\nRunning Final Robustness Report for Best Parameters...")
-        
-        # Re-run full report logic (Spreadsheet style)
-        # We need to import the logic or duplicate it. 
-        # To keep this script self-contained, I will duplicate the reporting logic here.
-        
-        # ... (Insert analyze_robustness logic here adapted for single param set) ...
-        # Actually, I can just call get_robustness_score again but I need the detailed printout.
-        # I will implement a quick reporter here.
-        
-        # Generate detailed results for best params
-        all_results = []
-        param_types = {
-            "HURST_LENGTH": int, "MOMENTUM_LENGTH": int, "LOOKBACK": int,
-            "SMOOTHING": int, "LAG_GAMMA": float, "LAG_ADAPTIVE": int
-        }
-        
-        for param_name, base_val in best_params.items():
-            p_type = param_types[param_name]
-            
-            # Get variations with steps
-            variations = []
-            if p_type == int:
-                offsets = list(range(-5, 6))
-                for off in offsets:
-                    val = base_val + off
-                    if val < 1: continue
-                    variations.append((off, val))
-            else:
-                multipliers = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
-                steps = list(range(-5, 6))
-                for step, m in zip(steps, multipliers):
-                    val = base_val * m
-                    variations.append((step, val))
-            
-            for step, val in variations:
-                args = best_params.copy()
-                args[param_name] = val
-                
-                res = run_simulation(**{k.lower(): v for k, v in args.items()})
-                
-                all_results.append({
-                    "Parameter": param_name,
-                    "Step": step,
-                    "Value": val,
-                    "Omega": res['omega'],
-                    "Sharpe": res['sharpe'],
-                    "Sortino": res['sortino'],
-                    "Net Profit": res['net_profit'],
-                    "Max Drawdown": res['max_drawdown']
-                })
-                
-        results_df = pd.DataFrame(all_results)
-        
-        # PRINT REPORT (Copied from robustness_check_emrs.py)
-        param_cvs = {} 
-        for param_name in results_df['Parameter'].unique():
-            sub_df = results_df[results_df['Parameter'] == param_name]
-            metrics = ['Max Drawdown', 'Sortino', 'Sharpe', 'Net Profit', 'Omega']
-            print(f"\n[{param_name}]")
+        # Get variations with steps
+        variations = []
+        if p_type == int:
+            offsets = list(range(-5, 6))
+            for off in offsets:
+                val = base_val + off
+                if val < 1: continue
+                variations.append((off, val))
+        else:
+            multipliers = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
             steps = list(range(-5, 6))
-            header_str = f"{'Metric':<15} |"
-            for s in steps: header_str += f" {s:>8} |"
-            header_str += "  Average |  StDev  |  CV   |"
-            print("-" * len(header_str))
-            print(header_str)
-            print("-" * len(header_str))
-            param_cvs[param_name] = {}
-            for metric in metrics:
-                row_str = f"{metric:<15} |"
-                step_map = dict(zip(sub_df['Step'], sub_df[metric]))
-                row_vals = []
-                for s in steps:
-                    val = step_map.get(s, np.nan)
-                    if np.isnan(val): row_str += f" {'-':>8} |"
-                    else:
-                        row_vals.append(val)
-                        if metric in ['Max Drawdown', 'Net Profit']:
-                            if metric == 'Max Drawdown': row_str += f" {val:>7.2%} |"
-                            else: row_str += f" {val:>8.2f} |"
-                        else: row_str += f" {val:>8.2f} |"
-                if row_vals:
-                    avg = np.mean(row_vals)
-                    std = np.std(row_vals)
-                    cv = std / abs(avg) if avg != 0 else 0.0
-                else: avg, std, cv = 0, 0, 0
-                param_cvs[param_name][metric] = cv
-                if metric == 'Max Drawdown': row_str += f" {avg:>7.2%} | {std:>6.2%} | {cv:>5.2%} |"
-                elif metric == 'Net Profit': row_str += f" {avg:>8.2f} | {std:>7.2f} | {cv:>5.2%} |"
-                else: row_str += f" {avg:>8.2f} | {std:>7.2f} | {cv:>5.2%} |"
-                print(row_str)
-            print("-" * len(header_str))
+            for step, m in zip(steps, multipliers):
+                val = base_val * m
+                variations.append((step, val))
+        
+        for step, val in variations:
+            args = best_params.copy()
+            args[param_name] = val
             
-        print("\n\n" + "="*40)
-        print("Variable Average CoV")
-        print("="*40)
-        print(f"{'Variable':<20} | {'Average CV':<10}")
-        print("-" * 35)
+            res = run_simulation(**{k.lower(): v for k, v in args.items()})
+            
+            all_results.append({
+                "Parameter": param_name,
+                "Step": step,
+                "Value": val,
+                "Omega": res['omega'],
+                "Sharpe": res['sharpe'],
+                "Sortino": res['sortino'],
+                "Net Profit": res['net_profit'],
+                "Max Drawdown": res['max_drawdown']
+            })
+            
+    results_df = pd.DataFrame(all_results)
+    
+    # PRINT REPORT
+    param_cvs = {} 
+    for param_name in results_df['Parameter'].unique():
+        sub_df = results_df[results_df['Parameter'] == param_name]
         metrics = ['Max Drawdown', 'Sortino', 'Sharpe', 'Net Profit', 'Omega']
-        for m in metrics:
-            m_cvs = [param_cvs[p][m] for p in param_cvs]
-            avg_cv = np.mean(m_cvs)
-            print(f"{m:<20} | {avg_cv:>9.2%}")
-            
-        print("\n\n" + "="*40)
-        print("Parameter Average CoV")
-        print("="*40)
-        print(f"{'Parameter':<20} | {'Average CV':<10}")
-        print("-" * 35)
-        param_final_scores = []
-        for p in param_cvs:
-            p_cvs = list(param_cvs[p].values())
-            avg_p_cv = np.mean(p_cvs)
-            param_final_scores.append(avg_p_cv)
-            print(f"{p:<20} | {avg_p_cv:>9.2%}")
-            
-        final_score = np.mean(param_final_scores)
-        print("\n" + "="*40)
-        print(f"Parameter Final: {final_score:.2%}")
-        if final_score < 0.10: cls = "1st Class"
-        elif final_score < 0.20: cls = "2nd Class"
-        elif final_score < 0.30: cls = "3rd Class"
-        else: cls = "Economy Class"
-        print(f"Class: {cls}")
-        print("="*40)
+        print(f"\n[{param_name}]")
+        steps = list(range(-5, 6))
+        header_str = f"{'Metric':<15} |"
+        for s in steps: header_str += f" {s:>8} |"
+        header_str += "  Average |  StDev  |  CV   |"
+        print("-" * len(header_str))
+        print(header_str)
+        print("-" * len(header_str))
+        param_cvs[param_name] = {}
+        for metric in metrics:
+            row_str = f"{metric:<15} |"
+            step_map = dict(zip(sub_df['Step'], sub_df[metric]))
+            row_vals = []
+            for s in steps:
+                val = step_map.get(s, np.nan)
+                if np.isnan(val): row_str += f" {'-':>8} |"
+                else:
+                    row_vals.append(val)
+                    if metric in ['Max Drawdown', 'Net Profit']:
+                        if metric == 'Max Drawdown': row_str += f" {val:>7.2%} |"
+                        else: row_str += f" {val:>8.2f} |"
+                    else: row_str += f" {val:>8.2f} |"
+            if row_vals:
+                avg = np.mean(row_vals)
+                std = np.std(row_vals)
+                cv = std / abs(avg) if avg != 0 else 0.0
+            else: avg, std, cv = 0, 0, 0
+            param_cvs[param_name][metric] = cv
+            if metric == 'Max Drawdown': row_str += f" {avg:>7.2%} | {std:>6.2%} | {cv:>5.2%} |"
+            elif metric == 'Net Profit': row_str += f" {avg:>8.2f} | {std:>7.2f} | {cv:>5.2%} |"
+            else: row_str += f" {avg:>8.2f} | {std:>7.2f} | {cv:>5.2%} |"
+            print(row_str)
+        print("-" * len(header_str))
+        
+    print("\n\n" + "="*40)
+    print("Variable Average CoV")
+    print("="*40)
+    print(f"{'Variable':<20} | {'Average CV':<10}")
+    print("-" * 35)
+    metrics = ['Max Drawdown', 'Sortino', 'Sharpe', 'Net Profit', 'Omega']
+    for m in metrics:
+        m_cvs = [param_cvs[p][m] for p in param_cvs]
+        avg_cv = np.mean(m_cvs)
+        print(f"{m:<20} | {avg_cv:>9.2%}")
+        
+    print("\n\n" + "="*40)
+    print("Parameter Average CoV")
+    print("="*40)
+    print(f"{'Parameter':<20} | {'Average CV':<10}")
+    print("-" * 35)
+    param_final_scores = []
+    for p in param_cvs:
+        p_cvs = list(param_cvs[p].values())
+        avg_p_cv = np.mean(p_cvs)
+        param_final_scores.append(avg_p_cv)
+        print(f"{p:<20} | {avg_p_cv:>9.2%}")
+        
+    final_score = np.mean(param_final_scores)
+    print("\n" + "="*40)
+    print(f"Parameter Final: {final_score:.2%}")
+    if final_score < 0.10: cls = "1st Class"
+    elif final_score < 0.20: cls = "2nd Class"
+    elif final_score < 0.30: cls = "3rd Class"
+    else: cls = "Economy Class"
+    print(f"Class: {cls}")
+    print("="*40)
+    
+    # Optional: Save all Pareto solutions to file
+    print("\n" + "="*50)
+    print("Saving all Pareto solutions to 'pareto_solutions.csv'")
+    print("="*50)
+    pareto_data = []
+    for trial in pareto_trials:
+        row = {
+            'Trial': trial.number,
+            'Profit': trial.values[0],
+            'CV_Score': trial.values[1],
+            **trial.params
+        }
+        pareto_data.append(row)
+    pd.DataFrame(pareto_data).to_csv('pareto_solutions.csv', index=False)
+    print("Done!")

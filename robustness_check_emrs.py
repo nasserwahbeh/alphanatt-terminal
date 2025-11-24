@@ -21,13 +21,21 @@ ASSETS = {
 
 # Base parameters from daily_update_emrs.py
 BASE_PARAMS = {
-    "HURST_LENGTH": {"value": 25, "type": int},
-    "MOMENTUM_LENGTH": {"value": 25, "type": int},
-    "LOOKBACK": {"value": 60, "type": int},
-    "SMOOTHING": {"value": 14, "type": int},
-    "LAG_GAMMA": {"value": 0.2057018295539909, "type": float},
-    "LAG_ADAPTIVE": {"value": 27, "type": int}
+    "HURST_LENGTH": {"value": 56, "type": int},
+    "MOMENTUM_LENGTH": {"value": 28, "type": int},
+    "LOOKBACK": {"value": 86, "type": int},
+    "SMOOTHING": {"value": 6, "type": int},
+    "LAG_GAMMA": {"value": 0.36480003937535865, "type": float},
+    "LAG_ADAPTIVE": {"value": 77, "type": int}
 }
+
+#{'HURST_LENGTH': 54, 'MOMENTUM_LENGTH': 24, 'LOOKBACK': 19, 'SMOOTHING': 20, 'LAG_GAMMA': 0.19060890747488138, 'LAG_ADAPTIVE': 23},
+#5 is 13.72%
+
+
+#{'HURST_LENGTH': 56, 'MOMENTUM_LENGTH': 28, 'LOOKBACK': 86, 'SMOOTHING': 6, 'LAG_GAMMA': 0.36480003937535865, 'LAG_ADAPTIVE': 77},
+
+
 
 # ==========================================
 # 2. DATA LOADING
