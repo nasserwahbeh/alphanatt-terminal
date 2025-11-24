@@ -12,7 +12,7 @@ from utils import inject_custom_css
 # --- PAGE CONFIG ---
 st.set_page_config(
     page_title="EMRS | COCKPIT",
-    page_icon="⚡",
+    page_icon=" ",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -289,8 +289,8 @@ sys_gold = sys_vals.copy()
 sys_gold[~is_gold] = np.nan
 
 # --- GLOW EFFECT GENERATION (Layered Underneath Main Lines) ---
-glow_steps = 50
-glow_step_size = 0.0025
+glow_steps = 10
+glow_step_size = 0.01
 
 # 1. White Glow (Continuous Base)
 for i in range(glow_steps):
