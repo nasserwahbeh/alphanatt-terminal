@@ -18,7 +18,6 @@ st.set_page_config(
     layout="wide", 
     initial_sidebar_state="collapsed"
 )
-
 # --- LIQUID AETHER CSS ---
 st.markdown("""
 <style>
@@ -28,6 +27,24 @@ st.markdown("""
     .stApp {
         background-color: #030712;
         font-family: 'Inter', sans-serif;
+    }
+
+    /* === SIDEBAR STYLING === */
+    section[data-testid="stSidebar"] {
+        /* Match the main page background for seamless look */
+        background: linear-gradient(135deg, #030712 0%, #050914 50%, #0b1021 100%);
+        border-right: 1px solid rgba(255, 255, 255, 0.05); /* Subtle edge */
+    }
+    
+    /* Sidebar Text Color */
+    section[data-testid="stSidebar"] .css-17lntkn, 
+    section[data-testid="stSidebar"] h1, 
+    section[data-testid="stSidebar"] h2, 
+    section[data-testid="stSidebar"] h3, 
+    section[data-testid="stSidebar"] span,
+    section[data-testid="stSidebar"] label,
+    section[data-testid="stSidebar"] div {
+        color: #94a3b8 !important; /* Slate-400 text */
     }
 
     /* Atmospheric Glows (Fixed Background) */

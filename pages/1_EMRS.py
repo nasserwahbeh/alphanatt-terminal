@@ -23,20 +23,6 @@ st.markdown("""
     
     /* === GLOBAL & BACKGROUND === */
     .stApp {
-        /* MINIMAL Diagonal Gradient - Matching TPAS */
-        background: linear-gradient(135deg, #030712 0%, #050914 50%, #0b1021 100%);
-        font-family: 'Inter', sans-serif;
-        color: #e2e8f0;
-    }
-
-    /* Force Streamlit Header to be transparent */
-    header[data-testid="stHeader"] {
-        background-color: transparent !important;
-    }
-
-    /* Atmospheric Glows */
-    .glow-container {
-        position: fixed;
         top: 0; left: 0; width: 100%; height: 100%;
         z-index: -1;
         pointer-events: none;
