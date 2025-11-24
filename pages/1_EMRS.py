@@ -4,6 +4,7 @@ import numpy as np
 import plotly.graph_objects as go
 import sys
 import os
+import time
 
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -16,6 +17,33 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed"
 )
+
+# --- AUTO-REFRESH SETTINGS ---
+CSV_FILE = "backtest_results.csv"
+full_file_path = os.path.join(os.path.dirname(__file__), '..', CSV_FILE)
+
+with st.sidebar:
+    st.header("⚙️ Settings")
+    auto_refresh = st.toggle("🔴 Live Updates", value=True, help="Automatically refresh when data changes")
+    refresh_rate = st.slider("Poll Interval (s)", 1, 60, 3)
+    if st.button("🔄 Force Refresh"):
+        st.cache_data.clear()
+        st.rerun()
+
+# --- FILE WATCHER (Check immediately on load) ---
+if auto_refresh:
+    try:
+        current_mtime = os.path.getmtime(full_file_path)
+        if 'last_mtime' not in st.session_state:
+            st.session_state.last_mtime = current_mtime
+        
+        # If file changed since last run, update state and continue (data load will pick it up)
+        if current_mtime != st.session_state.last_mtime:
+            st.session_state.last_mtime = current_mtime
+            # No need to rerun here, we are about to load data anyway.
+            # But if we are in a sleep loop, the rerun triggers this check.
+    except Exception:
+        pass
 
 # --- INJECT THEME ---
 inject_custom_css()
@@ -121,7 +149,6 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # --- DATA LOADING ---
-CSV_FILE = "backtest_results.csv"
 TRADING_START_DATE = "2020-01-01"
 
 # @st.cache_data(ttl=1) # Removed to force update
@@ -451,3 +478,8 @@ with c3:
         </div>
     </div>
     """, unsafe_allow_html=True)
+
+# --- AUTO-REFRESH LOOP (Bottom of script) ---
+if auto_refresh:
+    time.sleep(refresh_rate)
+    st.rerun()
