@@ -404,12 +404,12 @@ sys_gold = sys_vals.copy()
 sys_gold[~is_gold] = np.nan
 
 # --- GLOW EFFECT GENERATION (Layered Underneath Main Lines) ---
-glow_steps = 10
-glow_step_size = 0.025 
+glow_steps = 50
+glow_step_size = 0.01
 
 # 1. White Glow (Continuous Base)
 for i in range(glow_steps):
-    alpha = 0.3 * (1 - (i / glow_steps))
+    alpha = 0.5 * (1 - (i / glow_steps))
     offset_vals = sys_vals * (1 - (i * glow_step_size))
     fig.add_trace(go.Scatter(
         x=dates, y=offset_vals, mode='lines',
@@ -419,7 +419,7 @@ for i in range(glow_steps):
 
 # 2. Crypto Glow (Blue - Masked)
 for i in range(glow_steps):
-    alpha = 0.2 * (1 - (i / glow_steps))
+    alpha = 0.5 * (1 - (i / glow_steps))
     offset_vals = sys_crypto * (1 - (i * glow_step_size))
     fig.add_trace(go.Scatter(
         x=dates, y=offset_vals, mode='lines',
