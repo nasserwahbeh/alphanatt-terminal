@@ -7,6 +7,7 @@ import os
 
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from utils import inject_custom_css
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -16,142 +17,12 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- LIQUID AETHER CSS ---
+# --- INJECT THEME ---
+inject_custom_css()
+
+# --- PAGE-SPECIFIC CSS (Pills, Ratios, Allocation) ---
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-    
-    /* === GLOBAL & BACKGROUND === */
-    .stApp {
-        background: linear-gradient(135deg, #030712 0%, #050914 50%, #0b1021 100%);
-        font-family: 'Inter', sans-serif;
-        color: #e2e8f0;
-    }
-
-    /* === SIDEBAR STYLING === */
-    section[data-testid="stSidebar"] {
-        background: linear-gradient(135deg, #030712 0%, #050914 50%, #0b1021 100%);
-        border-right: 1px solid rgba(255, 255, 255, 0.05);
-    }
-    
-    /* Sidebar Text Color */
-    section[data-testid="stSidebar"] .css-17lntkn, 
-    section[data-testid="stSidebar"] h1, 
-    section[data-testid="stSidebar"] h2, 
-    section[data-testid="stSidebar"] h3, 
-    section[data-testid="stSidebar"] span,
-    section[data-testid="stSidebar"] label,
-    section[data-testid="stSidebar"] div {
-        color: #94a3b8 !important;
-    }
-    
-    .glow-blob {
-        position: absolute;
-        border-radius: 50%;
-        filter: blur(120px);
-        opacity: 0.3; 
-    }
-    .blob-1 { top: -20%; left: 10%; width: 600px; height: 600px; background: rgba(37, 99, 235, 0.15); animation: pulse 8s infinite alternate; }
-    .blob-2 { bottom: -10%; right: 10%; width: 500px; height: 500px; background: rgba(147, 51, 234, 0.15); animation: pulse 12s infinite alternate; }
-    .blob-3 { top: 40%; left: 40%; width: 300px; height: 300px; background: rgba(6, 182, 212, 0.05); }
-
-    @keyframes pulse {
-        0% { opacity: 0.2; transform: scale(1); }
-        100% { opacity: 0.4; transform: scale(1.1); }
-    }
-
-    /* Hide specific Streamlit elements */
-    .stDeployButton { display: none !important; }
-    footer { display: none !important; }
-    
-    .block-container { padding-top: 1rem !important; max-width: 1400px !important; }
-
-    /* === HEADER STYLES === */
-    .header-container {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        width: 100%;
-        padding-top: 1rem;
-    }
-
-    .main-title {
-        font-size: 4rem;
-        font-weight: 200;
-        color: white;
-        letter-spacing: -0.02em;
-        line-height: 1;
-        margin: 0;
-        text-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
-    }
-    .title-gradient {
-        font-weight: 700;
-        background: linear-gradient(to right, #67e8f9, #c084fc);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 0 25px rgba(34,211,238,0.6));
-    }
-
-    .lorem-text {
-        text-align: left;
-        color: #94a3b8;
-        font-size: 1rem;
-        font-weight: 500;
-        letter-spacing: 0.05em;
-        margin-top: 0.5rem;
-        width: 100%;
-        opacity: 0.9;
-        text-shadow: 0 0 10px rgba(148, 163, 184, 0.2);
-        white-space: pre-wrap;
-    }
-
-    /* Top Right Info */
-    .top-right-info {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 6px;
-    }
-    
-    /* Live Indicator */
-    .live-indicator {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 12px;
-        font-weight: 800;
-        letter-spacing: 0.1em;
-        color: #22d3ee;
-        text-transform: uppercase;
-        background: rgba(34, 211, 238, 0.15);
-        padding: 8px 16px;
-        border-radius: 99px;
-        border: 1px solid rgba(34, 211, 238, 0.4);
-        box-shadow: 0 0 20px rgba(34, 211, 238, 0.4);
-        text-shadow: 0 0 8px rgba(34, 211, 238, 0.8);
-    }
-    .ping-dot {
-        position: relative;
-        width: 8px;
-        height: 8px;
-        background: #22d3ee;
-        border-radius: 50%;
-        box-shadow: 0 0 10px #22d3ee;
-    }
-    .ping-dot::after {
-        content: ''; position: absolute; inset: -4px; border-radius: 50%;
-        background: #22d3ee; opacity: 0.4; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
-    }
-    @keyframes ping { 75%, 100% { transform: scale(2); opacity: 0; } }
-
-    .update-text {
-        font-size: 11px;
-        font-weight: 600;
-        color: #94a3b8;
-        font-family: monospace;
-        text-shadow: 0 0 5px rgba(148, 163, 184, 0.5);
-    }
-
     /* === PILL METRICS === */
     .pill-container {
         display: flex;
@@ -247,13 +118,6 @@ st.markdown("""
         text-shadow: 0 0 12px rgba(255, 255, 255, 0.3); 
     }
 </style>
-
-<!-- Background Blobs -->
-<div class="glow-container">
-    <div class="glow-blob blob-1"></div>
-    <div class="glow-blob blob-2"></div>
-    <div class="glow-blob blob-3"></div>
-</div>
 """, unsafe_allow_html=True)
 
 # --- DATA LOADING ---
