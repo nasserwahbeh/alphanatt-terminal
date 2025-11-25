@@ -194,17 +194,17 @@ fig = go.Figure()
 
 # CoinGlass-style colorscale
 colorscale = [
-    [0.00, 'rgb(10, 0, 20)'],     # Deepest Void Violet
-    [0.10, 'rgb(30, 10, 50)'],    # Dark Indigo
-    [0.20, 'rgb(60, 20, 90)'],    # Deep Purple
-    [0.30, 'rgb(100, 30, 120)'],  # Violet
-    [0.40, 'rgb(140, 40, 140)'],  # Purple-Pink
-    [0.50, 'rgb(180, 50, 140)'],  # Magenta
-    [0.60, 'rgb(210, 70, 120)'],  # Hot Pink
-    [0.70, 'rgb(230, 100, 150)'], # Soft Pink
-    [0.80, 'rgb(100, 200, 220)'], # Electric Cyan transition
-    [0.90, 'rgb(180, 240, 250)'], # Bright Cyan
-    [1.00, 'rgb(255, 255, 255)'], # Pure White
+    [0.00, 'rgb(2, 5, 15)'],      # Abyss
+    [0.10, 'rgb(5, 15, 40)'],     # Deep Navy
+    [0.20, 'rgb(10, 30, 70)'],    # Navy
+    [0.30, 'rgb(20, 50, 100)'],   # Royal Blue
+    [0.40, 'rgb(30, 80, 140)'],   # Medium Blue
+    [0.50, 'rgb(40, 110, 180)'],  # Ocean Blue
+    [0.60, 'rgb(50, 150, 210)'],  # Azure
+    [0.70, 'rgb(70, 190, 230)'],  # Sky Blue
+    [0.80, 'rgb(120, 220, 240)'], # Ice Blue
+    [0.90, 'rgb(200, 240, 250)'], # Pale Ice
+    [1.00, 'rgb(255, 255, 255)'], # White
 ]
 
 # Heatmap
@@ -268,6 +268,16 @@ fig.update_layout(
         side='right',
     ),
     hovermode='x unified',
+    annotations=[
+        dict(
+            text="AlphaNatt",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5,
+            showarrow=False,
+            font=dict(size=90, color='rgba(255, 255, 255, 0.06)', family="Inter, sans-serif"),
+            textangle=0
+        )
+    ]
 )
 
 fig.update_xaxes(rangeslider_visible=False)
