@@ -1,6 +1,7 @@
 """
 Liquidation Heatmap - CoinGlass Model 2 Style
 Sharp horizontal bands that stream to the right until price crosses them
+Dynamic resolution based on timeframe to maintain ~365 bars
 """
 
 import numpy as np
@@ -9,39 +10,78 @@ import yfinance as yf
 from datetime import datetime, timedelta
 
 
+# Timeframe configurations
+# Format: (label, hours, bar_interval_hours)
+# Bar interval chosen so total bars ≈ 365
+TIMEFRAMES = {
+    "12 hour": (12, 1),        # 12 bars at 1H
+    "24 hour": (24, 1),        # 24 bars at 1H
+    "48 hour": (48, 1),        # 48 bars at 1H
+    "3 day": (72, 1),          # 72 bars at 1H
+    "1 week": (168, 1),        # 168 bars at 1H
+    "2 week": (336, 1),        # 336 bars at 1H
+    "1 month": (720, 2),       # 360 bars at 2H
+    "3 month": (2160, 6),      # 360 bars at 6H
+    "6 month": (4320, 12),     # 360 bars at 12H
+    "1 year": (8760, 24),      # 365 bars at 24H (1D)
+}
+
+
+def resample_ohlc(df, interval_hours):
+    """Resample OHLC data to larger intervals."""
+    if interval_hours <= 1:
+        return df
+    
+    rule = f'{interval_hours}h'
+    
+    resampled = df.resample(rule).agg({
+        'Open': 'first',
+        'High': 'max',
+        'Low': 'min',
+        'Close': 'last',
+    }).dropna()
+    
+    return resampled
+
+
 def calculate_liquidation_heatmap(
     symbol: str = "BTC-USD",
-    days: int = 30,
+    timeframe: str = "1 month",
     price_buckets: int = 200,
 ) -> dict:
     """
     Calculate liquidation heatmap with CoinGlass Model 2 style.
-    Sharp horizontal bands that persist until price crosses them.
     """
     
-    # Leverage levels (Model 2 = all levels, weighted)
+    if timeframe not in TIMEFRAMES:
+        timeframe = "1 month"
+    
+    total_hours, interval_hours = TIMEFRAMES[timeframe]
+    
+    # Leverage levels with weights
     leverage_configs = [
-        (2, 0.05),    # 2x - very few people use this
+        (2, 0.05),
         (3, 0.08),
         (5, 0.15),
-        (10, 0.25),   # 10x - popular
+        (10, 0.25),
         (15, 0.20),
-        (20, 0.25),   # 20x - very popular
-        (25, 0.30),   # 25x - popular
-        (50, 0.35),   # 50x - popular for degens
+        (20, 0.25),
+        (25, 0.30),
+        (50, 0.35),
         (75, 0.20),
-        (100, 0.25),  # 100x - popular max leverage
+        (100, 0.25),
         (125, 0.15),
     ]
     
-    # Fetch hourly data
+    # Fetch data - always fetch at 1H, then resample if needed
     end_date = datetime.now()
-    start_date = end_date - timedelta(days=days + 5)
+    start_date = end_date - timedelta(hours=total_hours + 48)  # Extra buffer
     
-    df = yf.download(symbol, start=start_date, end=end_date, interval="1h", progress=False)
-    
-    if df.empty or len(df) < 50:
+    # For longer timeframes, fetch daily data
+    if interval_hours >= 24:
         df = yf.download(symbol, start=start_date, end=end_date, interval="1d", progress=False)
+    else:
+        df = yf.download(symbol, start=start_date, end=end_date, interval="1h", progress=False)
     
     if df.empty:
         raise ValueError(f"Could not fetch data for {symbol}")
@@ -50,39 +90,55 @@ def calculate_liquidation_heatmap(
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     
-    # Limit data
-    max_candles = days * 24
-    df = df.tail(max_candles) if len(df) > max_candles else df
+    # Ensure we have the required columns
+    required_cols = ['Open', 'High', 'Low', 'Close']
+    for col in required_cols:
+        if col not in df.columns:
+            raise ValueError(f"Missing column: {col}")
+    
+    # Resample to target interval
+    if interval_hours > 1 and interval_hours < 24:
+        df = resample_ohlc(df, interval_hours)
+    
+    # Limit to target number of bars
+    target_bars = int(total_hours / interval_hours)
+    df = df.tail(target_bars)
+    
+    # Forward fill any gaps
+    df = df.ffill()
     
     n_candles = len(df)
+    if n_candles < 10:
+        raise ValueError(f"Not enough data: only {n_candles} candles")
+    
     timestamps = df.index
     
     # Get OHLCV
-    highs = df['High'].values
-    lows = df['Low'].values
-    closes = df['Close'].values
+    highs = df['High'].values.astype(float)
+    lows = df['Low'].values.astype(float)
+    closes = df['Close'].values.astype(float)
+    opens = df['Open'].values.astype(float)
     
     current_price = closes[-1]
     
-    # Define price range - tighter around actual price action
-    price_min = lows.min() * 0.90
-    price_max = highs.max() * 1.10
+    # Define price range
+    price_min = np.nanmin(lows) * 0.90
+    price_max = np.nanmax(highs) * 1.10
     price_levels = np.linspace(price_min, price_max, price_buckets)
     price_step = price_levels[1] - price_levels[0]
     
     # Initialize heatmap
     heatmap = np.zeros((n_candles, price_buckets))
     
-    # Track liquidation levels that are "active" (haven't been hit by price yet)
-    # Structure: list of (bucket_idx, strength, start_candle)
-    active_liquidations = []
+    # Track all liquidation events: (start_candle, end_candle, bucket, strength)
+    liq_events = []
     
     for i in range(n_candles):
         candle_close = closes[i]
-        candle_high = highs[i]
-        candle_low = lows[i]
         
-        # Add new liquidation levels based on positions opened at this candle
+        if np.isnan(candle_close):
+            continue
+            
         for leverage, weight in leverage_configs:
             # Long liquidation (below entry price)
             long_liq = candle_close * (1 - 1/leverage)
@@ -93,84 +149,17 @@ def calculate_liquidation_heatmap(
             if price_min <= long_liq <= price_max:
                 bucket = int((long_liq - price_min) / price_step)
                 bucket = min(max(bucket, 0), price_buckets - 1)
-                active_liquidations.append({
-                    'bucket': bucket,
-                    'strength': weight,
-                    'start': i,
-                    'type': 'long'
-                })
-            
-            # Add short liquidation level
-            if price_min <= short_liq <= price_max:
-                bucket = int((short_liq - price_min) / price_step)
-                bucket = min(max(bucket, 0), price_buckets - 1)
-                active_liquidations.append({
-                    'bucket': bucket,
-                    'strength': weight,
-                    'start': i,
-                    'type': 'short'
-                })
-        
-        # Check which liquidations have been triggered by price crossing them
-        surviving = []
-        for liq in active_liquidations:
-            bucket_price = price_levels[liq['bucket']]
-            
-            # Check if price crossed this level
-            triggered = False
-            if liq['type'] == 'long' and candle_low <= bucket_price:
-                triggered = True
-            elif liq['type'] == 'short' and candle_high >= bucket_price:
-                triggered = True
-            
-            if not triggered:
-                surviving.append(liq)
-        
-        active_liquidations = surviving
-        
-        # Write active liquidations to heatmap
-        # Each liquidation creates a horizontal band from its start to current candle
-        for liq in active_liquidations:
-            # Only draw from start candle to current
-            bucket = liq['bucket']
-            strength = liq['strength']
-            
-            # Accumulate strength at this bucket for current time
-            heatmap[i, bucket] += strength
-    
-    # Now we need to create the "streaming" effect
-    # Each liquidation should appear as a horizontal line from when it was created
-    # until now (or until it was triggered)
-    
-    # Re-process to create proper horizontal bands
-    heatmap_final = np.zeros((n_candles, price_buckets))
-    
-    # Track all liquidation events
-    liq_events = []  # (start_candle, end_candle, bucket, strength)
-    
-    for i in range(n_candles):
-        candle_close = closes[i]
-        candle_high = highs[i]
-        candle_low = lows[i]
-        
-        for leverage, weight in leverage_configs:
-            # Long liquidation
-            long_liq = candle_close * (1 - 1/leverage)
-            if price_min <= long_liq <= price_max:
-                bucket = int((long_liq - price_min) / price_step)
-                bucket = min(max(bucket, 0), price_buckets - 1)
                 
                 # Find when this liquidation gets triggered
-                end_candle = n_candles  # Default: never triggered
+                end_candle = n_candles
                 for j in range(i + 1, n_candles):
-                    if lows[j] <= long_liq:
+                    if not np.isnan(lows[j]) and lows[j] <= long_liq:
                         end_candle = j
                         break
                 
                 liq_events.append((i, end_candle, bucket, weight))
             
-            # Short liquidation
-            short_liq = candle_close * (1 + 1/leverage)
+            # Add short liquidation level
             if price_min <= short_liq <= price_max:
                 bucket = int((short_liq - price_min) / price_step)
                 bucket = min(max(bucket, 0), price_buckets - 1)
@@ -178,7 +167,7 @@ def calculate_liquidation_heatmap(
                 # Find when this liquidation gets triggered
                 end_candle = n_candles
                 for j in range(i + 1, n_candles):
-                    if highs[j] >= short_liq:
+                    if not np.isnan(highs[j]) and highs[j] >= short_liq:
                         end_candle = j
                         break
                 
@@ -190,24 +179,18 @@ def calculate_liquidation_heatmap(
         for b_offset in [-1, 0, 1]:
             b = bucket + b_offset
             if 0 <= b < price_buckets:
-                # Strength decreases with offset
                 s = strength if b_offset == 0 else strength * 0.5
-                heatmap_final[start:end, b] += s
-    
-    # Apply decay - older liquidations fade slightly
-    for i in range(n_candles):
-        decay = 0.995 ** (n_candles - i)
-        heatmap_final[i, :] *= (0.3 + 0.7 * decay)
+                heatmap[start:end, b] += s
     
     # Normalize
-    if heatmap_final.max() > 0:
-        heatmap_final = heatmap_final / heatmap_final.max()
+    if heatmap.max() > 0:
+        heatmap = heatmap / heatmap.max()
     
-    # Apply power transform for more contrast (make darks darker, brights brighter)
-    heatmap_final = np.power(heatmap_final, 0.7)
+    # Apply power transform for contrast
+    heatmap = np.power(heatmap, 0.7)
     
-    # Find liquidation zones (strongest current levels)
-    final_col = heatmap_final[-1, :]
+    # Find liquidation zones
+    final_col = heatmap[-1, :]
     current_bucket = int((current_price - price_min) / price_step)
     current_bucket = min(max(current_bucket, 0), price_buckets - 1)
     
@@ -215,7 +198,7 @@ def calculate_liquidation_heatmap(
     long_zone = None
     if current_bucket > 5:
         below = final_col[:current_bucket]
-        if len(below) > 0 and below.max() > 0.1:
+        if len(below) > 0 and np.max(below) > 0.1:
             peak_idx = np.argmax(below)
             long_zone = {
                 'price': price_levels[peak_idx],
@@ -226,7 +209,7 @@ def calculate_liquidation_heatmap(
     short_zone = None
     if current_bucket < price_buckets - 5:
         above = final_col[current_bucket:]
-        if len(above) > 0 and above.max() > 0.1:
+        if len(above) > 0 and np.max(above) > 0.1:
             peak_idx = np.argmax(above) + current_bucket
             short_zone = {
                 'price': price_levels[peak_idx],
@@ -234,21 +217,22 @@ def calculate_liquidation_heatmap(
             }
     
     return {
-        'heatmap': heatmap_final,
+        'heatmap': heatmap,
         'price_levels': price_levels,
         'timestamps': timestamps,
         'ohlc': df[['Open', 'High', 'Low', 'Close']],
         'current_price': current_price,
         'long_zone': long_zone,
         'short_zone': short_zone,
+        'interval': f"{interval_hours}H" if interval_hours < 24 else "1D",
+        'n_bars': n_candles,
     }
 
 
 if __name__ == "__main__":
-    data = calculate_liquidation_heatmap("BTC-USD", days=30)
-    print(f"Heatmap shape: {data['heatmap'].shape}")
-    print(f"Current: ${data['current_price']:,.2f}")
-    if data['long_zone']:
-        print(f"Long zone: ${data['long_zone']['price']:,.0f}")
-    if data['short_zone']:
-        print(f"Short zone: ${data['short_zone']['price']:,.0f}")
+    for tf in TIMEFRAMES.keys():
+        try:
+            data = calculate_liquidation_heatmap("BTC-USD", timeframe=tf)
+            print(f"{tf}: {data['n_bars']} bars at {data['interval']}")
+        except Exception as e:
+            print(f"{tf}: ERROR - {e}")

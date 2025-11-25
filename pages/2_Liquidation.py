@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
-from liquidation_heatmap import calculate_liquidation_heatmap
+from liquidation_heatmap import calculate_liquidation_heatmap, TIMEFRAMES
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -29,29 +29,19 @@ inject_custom_css()
 # --- MINIMAL CSS ---
 st.markdown("""
 <style>
-    .metric-row {
-        display: flex;
-        gap: 20px;
-        margin-bottom: 20px;
-    }
     .metric-card {
-        flex: 1;
         background: rgba(255, 255, 255, 0.02);
         border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 12px;
         padding: 16px 20px;
         text-align: center;
     }
-    .metric-card.long {
-        border-left: 3px solid #ec4899;
-    }
+    .metric-card.long { border-left: 3px solid #ec4899; }
     .metric-card.current {
         border: 1px solid rgba(34, 211, 238, 0.4);
         background: rgba(34, 211, 238, 0.05);
     }
-    .metric-card.short {
-        border-left: 3px solid #22d3ee;
-    }
+    .metric-card.short { border-left: 3px solid #22d3ee; }
     .metric-label {
         font-size: 10px;
         font-weight: 700;
@@ -65,12 +55,17 @@ st.markdown("""
         font-weight: 600;
         color: #f1f5f9;
     }
-    .metric-sub {
-        font-size: 11px;
-        margin-top: 2px;
-    }
+    .metric-sub { font-size: 11px; margin-top: 2px; }
     .metric-sub.down { color: #ec4899; }
     .metric-sub.up { color: #22d3ee; }
+    
+    /* Timeframe selector styling */
+    .timeframe-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -79,7 +74,6 @@ st.markdown("""
 with st.sidebar:
     st.header("⚙️ Settings")
     symbol = st.selectbox("Asset", ["BTC-USD", "ETH-USD", "SOL-USD"], index=0)
-    days = st.slider("Lookback (Days)", 7, 90, 30)
     
     if st.button("🔄 Refresh"):
         st.cache_data.clear()
@@ -91,21 +85,41 @@ asset = symbol.replace("-USD", "")
 st.markdown(f"""
 <div class="header-container">
     <h1 class="main-title"><span class="title-gradient">{asset}</span> Liquidation Heatmap</h1>
-    <div class="update-text" style="color: #64748b;">Model 2 • {days}D</div>
 </div>
 """, unsafe_allow_html=True)
+
+# --- TIMEFRAME SELECTOR ---
+timeframe_options = list(TIMEFRAMES.keys())
+cols = st.columns(len(timeframe_options))
+
+# Get current selection from session state
+if 'selected_timeframe' not in st.session_state:
+    st.session_state.selected_timeframe = "1 month"
+
+for i, tf in enumerate(timeframe_options):
+    with cols[i]:
+        if st.button(
+            tf, 
+            key=f"tf_{tf}",
+            use_container_width=True,
+            type="primary" if tf == st.session_state.selected_timeframe else "secondary"
+        ):
+            st.session_state.selected_timeframe = tf
+            st.rerun()
+
+selected_timeframe = st.session_state.selected_timeframe
 
 st.markdown("---")
 
 
 # --- LOAD DATA ---
 @st.cache_data(ttl=300)
-def load_data(sym, d):
-    return calculate_liquidation_heatmap(sym, days=d)
+def load_data(sym, tf):
+    return calculate_liquidation_heatmap(sym, timeframe=tf)
 
 try:
     with st.spinner("Calculating liquidation levels..."):
-        data = load_data(symbol, days)
+        data = load_data(symbol, selected_timeframe)
 except Exception as e:
     st.error(f"Error: {e}")
     st.stop()
@@ -117,6 +131,8 @@ ohlc = data['ohlc']
 current_price = data['current_price']
 long_zone = data['long_zone']
 short_zone = data['short_zone']
+interval = data['interval']
+n_bars = data['n_bars']
 
 
 # --- METRICS ROW ---
@@ -149,6 +165,7 @@ with col2:
     <div class="metric-card current">
         <div class="metric-label">Current Price</div>
         <div class="metric-value" style="color: #22d3ee;">${current_price:,.2f}</div>
+        <div class="metric-sub" style="color: #64748b;">{n_bars} bars @ {interval}</div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -175,22 +192,22 @@ st.markdown("<br>", unsafe_allow_html=True)
 # --- MAIN CHART ---
 fig = go.Figure()
 
-# CoinGlass-style colorscale (exact match)
+# CoinGlass-style colorscale
 colorscale = [
-    [0.00, 'rgb(13, 8, 35)'],        # Very dark purple (background)
-    [0.10, 'rgb(35, 23, 80)'],       # Dark purple
-    [0.20, 'rgb(55, 40, 120)'],      # Purple
-    [0.30, 'rgb(40, 80, 130)'],      # Blue-purple
-    [0.40, 'rgb(30, 120, 130)'],     # Teal
-    [0.50, 'rgb(35, 155, 120)'],     # Cyan-teal
-    [0.60, 'rgb(60, 180, 90)'],      # Green
-    [0.70, 'rgb(120, 200, 60)'],     # Yellow-green
-    [0.80, 'rgb(180, 210, 50)'],     # Yellow
-    [0.90, 'rgb(230, 225, 50)'],     # Bright yellow
-    [1.00, 'rgb(255, 255, 120)'],    # White-yellow (hottest)
+    [0.00, 'rgb(13, 8, 35)'],
+    [0.10, 'rgb(35, 23, 80)'],
+    [0.20, 'rgb(55, 40, 120)'],
+    [0.30, 'rgb(40, 80, 130)'],
+    [0.40, 'rgb(30, 120, 130)'],
+    [0.50, 'rgb(35, 155, 120)'],
+    [0.60, 'rgb(60, 180, 90)'],
+    [0.70, 'rgb(120, 200, 60)'],
+    [0.80, 'rgb(180, 210, 50)'],
+    [0.90, 'rgb(230, 225, 50)'],
+    [1.00, 'rgb(255, 255, 120)'],
 ]
 
-# Heatmap - NO SMOOTHING for sharp bands
+# Heatmap
 fig.add_trace(
     go.Heatmap(
         z=heatmap.T,
@@ -198,7 +215,7 @@ fig.add_trace(
         y=price_levels,
         colorscale=colorscale,
         showscale=True,
-        zsmooth=False,  # CRITICAL: No smoothing for sharp bands
+        zsmooth=False,
         colorbar=dict(
             title="",
             thickness=15,
@@ -206,14 +223,14 @@ fig.add_trace(
             y=0.5,
             tickfont=dict(color='#64748b', size=9),
             borderwidth=0,
-            tickvals=[0, 0.25, 0.5, 0.75, 1],
-            ticktext=['Low', '', 'Med', '', 'High'],
+            tickvals=[0, 0.5, 1],
+            ticktext=['Low', 'Med', 'High'],
         ),
         hovertemplate="<b>$%{y:,.0f}</b><br>Intensity: %{z:.2f}<extra></extra>",
     )
 )
 
-# Candlesticks - using Plotly's native candlestick for cleaner look
+# Candlesticks
 fig.add_trace(
     go.Candlestick(
         x=ohlc.index,
@@ -230,18 +247,18 @@ fig.add_trace(
 
 # Layout
 fig.update_layout(
-    height=600,
+    height=550,
     template="plotly_dark",
-    paper_bgcolor='rgb(13, 8, 35)',  # Match heatmap background
+    paper_bgcolor='rgb(13, 8, 35)',
     plot_bgcolor='rgb(13, 8, 35)',
-    margin=dict(l=10, r=80, t=20, b=40),
+    margin=dict(l=10, r=80, t=10, b=40),
     showlegend=False,
     xaxis=dict(
         showgrid=False,
         showline=False,
         tickfont=dict(color='#64748b', size=10),
         tickformat='%b %d',
-        rangeslider=dict(visible=False),  # Hide range slider
+        rangeslider=dict(visible=False),
     ),
     yaxis=dict(
         showgrid=False,
@@ -253,12 +270,10 @@ fig.update_layout(
     hovermode='x unified',
 )
 
-# Remove xaxis range slider that comes with candlestick
 fig.update_xaxes(rangeslider_visible=False)
 
 st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 
 
 # --- FOOTER ---
-st.markdown("---")
-st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • Liquidation estimates based on historical price action and leverage levels")
+st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • Model 2 • {selected_timeframe}")
