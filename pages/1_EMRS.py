@@ -21,8 +21,11 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- GITHUB RAW URL ---
-GITHUB_CSV_URL = "https://raw.githubusercontent.com/nasserwahbeh/alphanatt-terminal/main/backtest_results.csv"
+# --- GITHUB CONFIG (PRIVATE REPO) ---
+GITHUB_RAW_URL = "https://raw.githubusercontent.com/nasserwahbeh/alphanatt-terminal/main/backtest_results.csv"
+
+# Get token from Streamlit secrets
+GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", None)
 
 # --- SIDEBAR SETTINGS ---
 with st.sidebar:
@@ -142,18 +145,22 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# --- DATA LOADING FROM GITHUB ---
+# --- DATA LOADING FROM PRIVATE GITHUB REPO ---
 TRADING_START_DATE = "2020-01-01"
 
-def fetch_csv_from_github(url: str) -> pd.DataFrame:
+def fetch_csv_from_github(url: str, token: str = None) -> pd.DataFrame:
     """
     Fetch CSV directly from GitHub raw URL.
-    This bypasses the need for Streamlit redeploy.
+    For private repos, requires a Personal Access Token.
     """
     try:
+        headers = {}
+        if token:
+            headers["Authorization"] = f"token {token}"
+        
         # Add cache-busting parameter to avoid GitHub CDN caching
         cache_buster = f"?t={int(time.time())}"
-        response = requests.get(url + cache_buster, timeout=30)
+        response = requests.get(url + cache_buster, headers=headers, timeout=30)
         response.raise_for_status()
         
         df = pd.read_csv(StringIO(response.text), index_col="Date", parse_dates=True)
@@ -166,13 +173,13 @@ def fetch_csv_from_github(url: str) -> pd.DataFrame:
         return pd.DataFrame()
 
 
-@st.cache_data(ttl=300)  # Default 5 min cache, overridden by slider
-def load_data(url: str, _cache_key: int = 0) -> pd.DataFrame:
+@st.cache_data(ttl=300)
+def load_data(url: str, token: str = None, _cache_key: int = 0) -> pd.DataFrame:
     """
     Load and normalize data. Cached with TTL.
     _cache_key is used to force refresh when needed.
     """
-    df = fetch_csv_from_github(url)
+    df = fetch_csv_from_github(url, token)
     
     if df.empty:
         return df
@@ -209,9 +216,15 @@ def calc_metrics(s):
 
 # --- MAIN APP LOGIC ---
 
+# Check for token
+if not GITHUB_TOKEN:
+    st.error("⚠️ Missing `GITHUB_TOKEN` in Streamlit secrets. Go to Settings → Secrets and add your GitHub Personal Access Token.")
+    st.code('GITHUB_TOKEN = "ghp_your_token_here"', language="toml")
+    st.stop()
+
 # Generate cache key based on TTL to respect user's cache setting
 cache_key = int(time.time() // cache_ttl)
-df = load_data(GITHUB_CSV_URL, _cache_key=cache_key)
+df = load_data(GITHUB_RAW_URL, GITHUB_TOKEN, _cache_key=cache_key)
 
 if df.empty:
     # Fallback mock data
