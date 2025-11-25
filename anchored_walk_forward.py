@@ -20,13 +20,13 @@ TEST_DAYS = 90              # Out-of-sample test window size
 N_TRIALS = 50               # Number of Optuna trials per walk-forward step
 
 # FIXED PARAMETERS
-FIXED_LOOKBACK = 60
-FIXED_SMOOTHING = 3
+FIXED_LOOKBACK = 32
+FIXED_SMOOTHING = 24
 FIXED_ADAPTIVE = 60
 
 # PORTFOLIO SETTINGS
-TOP_N = 3                   # Hold top 3 assets
-STOP_LOSS_PCT = 0.15        # 15% Trailing Stop Loss
+TOP_N = 1                  # Hold top 3 assets
+STOP_LOSS_PCT = 0.99        # 15% Trailing Stop Loss
 
 ASSETS = {
     "BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD", "XRP": "XRP-USD",
