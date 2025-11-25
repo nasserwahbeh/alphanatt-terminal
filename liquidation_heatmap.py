@@ -153,9 +153,11 @@ def calculate_liquidation_heatmap(
         # Create complete index
         full_index = pd.date_range(start=df.index[0], end=df.index[-1], freq=freq)
         
-        # Reindex and forward fill, but limit ffill to avoid long flat lines
+        # Reindex and forward fill
         df = df.reindex(full_index)
-        df = df.ffill(limit=3)  # Only fill small gaps
+        # CRITICAL: Use unbounded ffill to handle large data gaps (e.g. yfinance missing days)
+        # This prevents "broken" charts by drawing a flat line during gaps.
+        df = df.ffill().bfill()
         
         # Drop any remaining NaNs (large gaps)
         df = df.dropna()
