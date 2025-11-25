@@ -1,15 +1,6 @@
 """
-Liquidation Heatmap Indicator
-Based on CoinGlass Model 2 methodology - calculates all leverage levels
-
-Liquidation Formula:
-- LONG: Liquidation Price = Entry Price × (1 - 1/Leverage)
-- SHORT: Liquidation Price = Entry Price × (1 + 1/Leverage)
-
-The heatmap estimates where liquidations would cluster based on:
-1. Historical price action (where positions were likely opened)
-2. Common leverage levels used by traders
-3. Aggregation of liquidation levels into price buckets
+Liquidation Heatmap - CoinGlass Model 2 Style
+Horizontal streaming bands that accumulate over time
 """
 
 import numpy as np
@@ -18,207 +9,201 @@ import yfinance as yf
 from datetime import datetime, timedelta
 
 
-def calculate_liquidation_levels(
+def calculate_liquidation_heatmap(
     symbol: str = "BTC-USD",
     days: int = 30,
-    leverage_levels: list = None,
-    price_buckets: int = 100,
-    volume_weight: bool = True
+    price_buckets: int = 150,
 ) -> dict:
     """
-    Calculate liquidation heatmap data for a given symbol.
-    
-    Parameters:
-    -----------
-    symbol : str
-        Yahoo Finance ticker symbol (e.g., "BTC-USD", "ETH-USD")
-    days : int
-        Number of days of historical data to analyze
-    leverage_levels : list
-        List of leverage levels to calculate (Model 2 uses all levels)
-    price_buckets : int
-        Number of price levels to bucket liquidations into
-    volume_weight : bool
-        Whether to weight liquidation levels by volume
-        
-    Returns:
-    --------
-    dict with keys:
-        - 'heatmap_data': 2D numpy array (time x price)
-        - 'price_levels': array of price levels
-        - 'timestamps': array of timestamps
-        - 'ohlcv': DataFrame with OHLCV data
-        - 'current_price': latest price
-        - 'liquidation_zones': dict with key zones
+    Calculate liquidation heatmap with CoinGlass Model 2 style.
+    Creates horizontal streaming bands that accumulate over time.
     """
     
-    # Default leverage levels for Model 2 (all common levels)
-    if leverage_levels is None:
-        leverage_levels = [2, 3, 5, 10, 15, 20, 25, 50, 75, 100, 125]
+    # Leverage levels (Model 2 = all levels)
+    leverage_levels = [2, 3, 5, 10, 15, 20, 25, 50, 75, 100, 125]
     
-    # Fetch data
+    # Fetch hourly data
     end_date = datetime.now()
-    start_date = end_date - timedelta(days=days + 10)  # Extra buffer
+    start_date = end_date - timedelta(days=days + 5)
     
     df = yf.download(symbol, start=start_date, end=end_date, interval="1h", progress=False)
     
-    if df.empty:
-        # Try daily if hourly fails
+    if df.empty or len(df) < 50:
         df = yf.download(symbol, start=start_date, end=end_date, interval="1d", progress=False)
     
     if df.empty:
         raise ValueError(f"Could not fetch data for {symbol}")
     
-    # Handle multi-index columns from yfinance
+    # Handle multi-index
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     
-    df = df.tail(days * 24) if len(df) > days * 24 else df  # Limit to requested days
+    # Limit data
+    max_candles = days * 24
+    df = df.tail(max_candles) if len(df) > max_candles else df
     
-    close_prices = df['Close'].values
-    volumes = df['Volume'].values if 'Volume' in df.columns else np.ones(len(df))
+    n_candles = len(df)
     timestamps = df.index
     
-    current_price = close_prices[-1]
+    # Get OHLCV
+    opens = df['Open'].values
+    highs = df['High'].values
+    lows = df['Low'].values
+    closes = df['Close'].values
+    volumes = df['Volume'].values if 'Volume' in df.columns else np.ones(n_candles)
     
-    # Define price range for heatmap
-    price_min = close_prices.min() * 0.85
-    price_max = close_prices.max() * 1.15
+    current_price = closes[-1]
+    
+    # Define price range (wider range like CoinGlass)
+    price_min = lows.min() * 0.80
+    price_max = highs.max() * 1.20
     price_levels = np.linspace(price_min, price_max, price_buckets)
     price_step = price_levels[1] - price_levels[0]
     
-    # Initialize heatmap matrix
-    heatmap = np.zeros((len(timestamps), price_buckets))
+    # Initialize heatmap - this will store CUMULATIVE liquidation levels
+    heatmap = np.zeros((n_candles, price_buckets))
     
-    # Calculate liquidation levels for each candle
-    for i, (entry_price, volume) in enumerate(zip(close_prices, volumes)):
-        weight = np.log1p(volume) if volume_weight and volume > 0 else 1.0
+    # Track active liquidation levels
+    # Each entry: (price_bucket, remaining_strength)
+    active_longs = {}  # bucket_idx -> strength (liquidations below entry)
+    active_shorts = {}  # bucket_idx -> strength (liquidations above entry)
+    
+    for i in range(n_candles):
+        entry_price = closes[i]
+        candle_high = highs[i]
+        candle_low = lows[i]
+        vol = np.log1p(volumes[i]) if volumes[i] > 0 else 1.0
         
+        # Calculate liquidation levels for positions opened at this candle
         for leverage in leverage_levels:
-            # Long liquidation (price drops)
-            long_liq_price = entry_price * (1 - 1/leverage)
+            # Weight: higher leverage = more positions but less margin
+            # Model 2 weights them relatively equally
+            lev_weight = 1.0 / np.sqrt(leverage)  # Slight decrease for higher lev
             
-            # Short liquidation (price rises)
-            short_liq_price = entry_price * (1 + 1/leverage)
+            # Long liquidation (below entry)
+            long_liq = entry_price * (1 - 1/leverage)
+            # Short liquidation (above entry)  
+            short_liq = entry_price * (1 + 1/leverage)
             
-            # Leverage weight (higher leverage = more positions, but less margin)
-            # Model 2 weights all leverage equally for long-term view
-            lev_weight = 1.0
+            strength = vol * lev_weight
             
-            # Add to heatmap buckets
-            for liq_price in [long_liq_price, short_liq_price]:
-                if price_min <= liq_price <= price_max:
-                    bucket_idx = int((liq_price - price_min) / price_step)
-                    bucket_idx = min(bucket_idx, price_buckets - 1)
-                    
-                    # Accumulate with gaussian spread for smoother heatmap
-                    spread = 3  # Spread across nearby buckets
-                    for offset in range(-spread, spread + 1):
-                        adj_idx = bucket_idx + offset
-                        if 0 <= adj_idx < price_buckets:
-                            gaussian_weight = np.exp(-0.5 * (offset / (spread/2))**2)
-                            heatmap[i, adj_idx] += weight * lev_weight * gaussian_weight
-    
-    # Apply cumulative sum with decay for "liquidation buildup" effect
-    decay_factor = 0.98
-    cumulative_heatmap = np.zeros_like(heatmap)
-    cumulative_heatmap[0] = heatmap[0]
-    
-    for i in range(1, len(heatmap)):
-        # Decay previous levels, add new ones
-        cumulative_heatmap[i] = cumulative_heatmap[i-1] * decay_factor + heatmap[i]
+            # Add to active liquidations
+            if price_min <= long_liq <= price_max:
+                bucket = int((long_liq - price_min) / price_step)
+                bucket = min(max(bucket, 0), price_buckets - 1)
+                if bucket not in active_longs:
+                    active_longs[bucket] = 0
+                active_longs[bucket] += strength
+            
+            if price_min <= short_liq <= price_max:
+                bucket = int((short_liq - price_min) / price_step)
+                bucket = min(max(bucket, 0), price_buckets - 1)
+                if bucket not in active_shorts:
+                    active_shorts[bucket] = 0
+                active_shorts[bucket] += strength
         
-        # Remove liquidations that have been "hit" by price
-        current_bucket = int((close_prices[i] - price_min) / price_step)
-        current_bucket = min(max(current_bucket, 0), price_buckets - 1)
+        # Clear liquidations that price has crossed
+        current_bucket_low = int((candle_low - price_min) / price_step)
+        current_bucket_high = int((candle_high - price_min) / price_step)
+        current_bucket_low = min(max(current_bucket_low, 0), price_buckets - 1)
+        current_bucket_high = min(max(current_bucket_high, 0), price_buckets - 1)
         
-        # Clear liquidations within ±2% of current price (they've been triggered)
-        clear_range = int(price_buckets * 0.02)
-        for j in range(max(0, current_bucket - clear_range), 
-                       min(price_buckets, current_bucket + clear_range)):
-            cumulative_heatmap[i, j] *= 0.3  # Reduce but don't fully clear
+        # Long liquidations triggered (price went down through them)
+        buckets_to_clear = []
+        for bucket in active_longs:
+            if bucket >= current_bucket_low and bucket <= current_bucket_high:
+                buckets_to_clear.append(bucket)
+        for bucket in buckets_to_clear:
+            active_longs[bucket] *= 0.1  # Reduce significantly but leave trace
+        
+        # Short liquidations triggered (price went up through them)
+        buckets_to_clear = []
+        for bucket in active_shorts:
+            if bucket >= current_bucket_low and bucket <= current_bucket_high:
+                buckets_to_clear.append(bucket)
+        for bucket in buckets_to_clear:
+            active_shorts[bucket] *= 0.1
+        
+        # Write current state to heatmap row
+        for bucket, strength in active_longs.items():
+            heatmap[i, bucket] += strength
+        for bucket, strength in active_shorts.items():
+            heatmap[i, bucket] += strength
+        
+        # Apply slight decay to simulate positions closing
+        for bucket in list(active_longs.keys()):
+            active_longs[bucket] *= 0.995
+            if active_longs[bucket] < 0.01:
+                del active_longs[bucket]
+        for bucket in list(active_shorts.keys()):
+            active_shorts[bucket] *= 0.995
+            if active_shorts[bucket] < 0.01:
+                del active_shorts[bucket]
     
-    # Normalize heatmap
-    if cumulative_heatmap.max() > 0:
-        cumulative_heatmap = cumulative_heatmap / cumulative_heatmap.max()
+    # Normalize
+    if heatmap.max() > 0:
+        heatmap = heatmap / heatmap.max()
     
-    # Find key liquidation zones (highest concentration areas)
-    final_row = cumulative_heatmap[-1]
+    # Apply horizontal smoothing (makes the bands more continuous)
+    # Simple moving average smoothing without scipy
+    def smooth_2d(arr, kernel_h=3, kernel_v=2):
+        result = arr.copy()
+        # Horizontal smoothing
+        for i in range(kernel_h, arr.shape[0] - kernel_h):
+            result[i, :] = np.mean(arr[i-kernel_h:i+kernel_h+1, :], axis=0)
+        # Vertical smoothing
+        for j in range(kernel_v, arr.shape[1] - kernel_v):
+            result[:, j] = np.mean(result[:, j-kernel_v:j+kernel_v+1], axis=1)
+        return result
     
-    # Find peaks above current price (short liquidations)
-    above_current = int((current_price - price_min) / price_step)
-    below_current = above_current
+    heatmap = smooth_2d(heatmap, kernel_h=3, kernel_v=1)
     
-    short_liq_zone = None
-    long_liq_zone = None
+    # Re-normalize after smoothing
+    if heatmap.max() > 0:
+        heatmap = heatmap / heatmap.max()
     
-    if above_current < price_buckets - 1:
-        above_prices = price_levels[above_current:]
-        above_values = final_row[above_current:]
-        if len(above_values) > 0 and above_values.max() > 0.3:
-            peak_idx = np.argmax(above_values)
-            short_liq_zone = {
-                'price': above_prices[peak_idx],
-                'intensity': above_values[peak_idx],
-                'type': 'SHORT'
+    # Find liquidation zones
+    final_col = heatmap[-1, :]
+    current_bucket = int((current_price - price_min) / price_step)
+    
+    # Long zone (below current price)
+    long_zone = None
+    if current_bucket > 10:
+        below = final_col[:current_bucket]
+        if below.max() > 0.2:
+            peak_idx = np.argmax(below)
+            long_zone = {
+                'price': price_levels[peak_idx],
+                'intensity': below[peak_idx]
             }
     
-    if below_current > 0:
-        below_prices = price_levels[:below_current]
-        below_values = final_row[:below_current]
-        if len(below_values) > 0 and below_values.max() > 0.3:
-            peak_idx = np.argmax(below_values)
-            long_liq_zone = {
-                'price': below_prices[peak_idx],
-                'intensity': below_values[peak_idx],
-                'type': 'LONG'
+    # Short zone (above current price)
+    short_zone = None
+    if current_bucket < price_buckets - 10:
+        above = final_col[current_bucket:]
+        if above.max() > 0.2:
+            peak_idx = np.argmax(above) + current_bucket
+            short_zone = {
+                'price': price_levels[peak_idx],
+                'intensity': final_col[peak_idx]
             }
     
     return {
-        'heatmap_data': cumulative_heatmap,
+        'heatmap': heatmap,
         'price_levels': price_levels,
         'timestamps': timestamps,
-        'ohlcv': df,
+        'ohlc': df[['Open', 'High', 'Low', 'Close']],
         'current_price': current_price,
-        'liquidation_zones': {
-            'short': short_liq_zone,
-            'long': long_liq_zone
-        }
+        'long_zone': long_zone,
+        'short_zone': short_zone,
     }
 
 
-def get_liquidation_summary(data: dict) -> dict:
-    """
-    Get a summary of liquidation levels for display.
-    """
-    current = data['current_price']
-    zones = data['liquidation_zones']
-    
-    summary = {
-        'current_price': current,
-        'short_liq_price': None,
-        'short_liq_pct': None,
-        'long_liq_price': None,
-        'long_liq_pct': None,
-    }
-    
-    if zones['short']:
-        summary['short_liq_price'] = zones['short']['price']
-        summary['short_liq_pct'] = ((zones['short']['price'] - current) / current) * 100
-        
-    if zones['long']:
-        summary['long_liq_price'] = zones['long']['price']
-        summary['long_liq_pct'] = ((current - zones['long']['price']) / current) * 100
-    
-    return summary
-
-
-# Quick test
 if __name__ == "__main__":
-    data = calculate_liquidation_levels("BTC-USD", days=14)
-    summary = get_liquidation_summary(data)
-    print(f"Current Price: ${summary['current_price']:,.2f}")
-    if summary['short_liq_price']:
-        print(f"Short Liq Zone: ${summary['short_liq_price']:,.2f} (+{summary['short_liq_pct']:.1f}%)")
-    if summary['long_liq_price']:
-        print(f"Long Liq Zone: ${summary['long_liq_price']:,.2f} (-{summary['long_liq_pct']:.1f}%)")
+    data = calculate_liquidation_heatmap("BTC-USD", days=30)
+    print(f"Heatmap shape: {data['heatmap'].shape}")
+    print(f"Current: ${data['current_price']:,.2f}")
+    if data['long_zone']:
+        print(f"Long zone: ${data['long_zone']['price']:,.0f}")
+    if data['short_zone']:
+        print(f"Short zone: ${data['short_zone']['price']:,.0f}")
