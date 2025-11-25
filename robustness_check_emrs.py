@@ -37,6 +37,7 @@ BASE_PARAMS = {
 print("--- 1. Downloading Data ---")
 tickers = list(ASSETS.values())
 
+
 try:
     df_all = yf.download(tickers, start=DOWNLOAD_START, progress=False, threads=True)
     
