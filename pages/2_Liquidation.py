@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
-from liquidation_heatmap_v2 import calculate_liquidation_heatmap
+from liquidation_heatmap import calculate_liquidation_heatmap
 
 # --- PAGE CONFIG ---
 st.set_page_config(
