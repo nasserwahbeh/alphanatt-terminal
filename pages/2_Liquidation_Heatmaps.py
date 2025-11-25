@@ -195,17 +195,17 @@ fig = go.Figure()
 
 # CoinGlass-style colorscale
 colorscale = [
-    [0.00, 'rgb(13, 8, 35)'],
-    [0.10, 'rgb(35, 23, 80)'],
-    [0.20, 'rgb(55, 40, 120)'],
-    [0.30, 'rgb(40, 80, 130)'],
-    [0.40, 'rgb(30, 120, 130)'],
-    [0.50, 'rgb(35, 155, 120)'],
-    [0.60, 'rgb(60, 180, 90)'],
-    [0.70, 'rgb(120, 200, 60)'],
-    [0.80, 'rgb(180, 210, 50)'],
-    [0.90, 'rgb(230, 225, 50)'],
-    [1.00, 'rgb(255, 255, 120)'],
+    [0.00, 'rgb(2, 5, 15)'],      # Abyss
+    [0.10, 'rgb(5, 15, 40)'],     # Deep Navy
+    [0.20, 'rgb(10, 30, 70)'],    # Navy
+    [0.30, 'rgb(20, 50, 100)'],   # Royal Blue
+    [0.40, 'rgb(30, 80, 140)'],   # Medium Blue
+    [0.50, 'rgb(40, 110, 180)'],  # Ocean Blue
+    [0.60, 'rgb(50, 150, 210)'],  # Azure
+    [0.70, 'rgb(70, 190, 230)'],  # Sky Blue
+    [0.80, 'rgb(120, 220, 240)'], # Ice Blue
+    [0.90, 'rgb(200, 240, 250)'], # Pale Ice
+    [1.00, 'rgb(255, 255, 255)'], # White
 ]
 
 # CRITICAL FIX: Use integer indices for x-axis to prevent gaps
@@ -291,4 +291,4 @@ st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 
 
 # --- FOOTER ---
-st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • Model 2 • {selected_timeframe}")
+st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • AlphaNatt Model 1 • {selected_timeframe}")

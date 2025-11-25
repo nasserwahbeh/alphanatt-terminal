@@ -20,14 +20,6 @@ ASSETS = {
     "HYPE": "HYPE32196-USD", "SUI": "SUI-USD", "GOLD": "XAUT-USD"
 }
 
-# only combo for 1st class : 25 25 60 14 0.2057018295539909 27
-
-#{'HURST_LENGTH': 54, 'MOMENTUM_LENGTH': 24, 'LOOKBACK': 19, 'SMOOTHING': 20, 'LAG_GAMMA': 0.19060890747488138, 'LAG_ADAPTIVE': 23},
-#^ is 13.72%
-
-#49,25,32,24,0.24599580192693182,60
-#^ is 12.19%
-
 # --- PARAMETERS ---
 HURST_LENGTH = 49
 MOMENTUM_LENGTH = 25    
@@ -38,10 +30,6 @@ LAG_ADAPTIVE = 60
 
 # --- HELPER FUNCTIONS (Vectorized) ---
 def calc_laguerre_adaptive(close_series):
-    # This function was already mostly vectorized but had a loop. 
-    # Since it depends on previous values (recursive), it's hard to fully vectorize without Numba.
-    # However, it runs once per asset, so it's not the main bottleneck.
-    # We will keep it as is for now, or optimize if needed.
     prices = close_series.values
     n = len(prices)
     L0, L1, L2, L3 = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
@@ -90,9 +78,7 @@ def calculate_hurst_oscillator(series):
     """
     rolling_hurst_sum = pd.Series(0.0, index=series.index)
     
-    # Vectorized Hurst Calculation
     for scale in range(2, 11):
-        # Rolling max/min/std are efficient
         high = series.rolling(scale).max()
         low = series.rolling(scale).min()
         rng = high - low
@@ -106,7 +92,6 @@ def calculate_hurst_oscillator(series):
         
     hurst = (rolling_hurst_sum / 9.0).clip(0, 1)
     
-    # Momentum and Normalization
     momentum = ta.roc(series, length=MOMENTUM_LENGTH)
     adj_momentum = momentum * (hurst * 2)
     
@@ -114,7 +99,7 @@ def calculate_hurst_oscillator(series):
     lowest = adj_momentum.rolling(LOOKBACK).min()
     
     div = highest - lowest
-    div = div.replace(0, 1) # Avoid division by zero
+    div = div.replace(0, 1)
     
     normalized = ((adj_momentum - lowest) / div - 0.5) * 200
     normalized = normalized.fillna(0)
@@ -123,7 +108,6 @@ def calculate_hurst_oscillator(series):
     return oscillator
 
 def get_binary_trend(series):
-    # This is essentially the same as calculate_hurst_oscillator but returns binary
     osc = calculate_hurst_oscillator(series)
     return (osc > 0).astype(int)
 
@@ -152,10 +136,11 @@ def run_update():
         if name not in df_close.columns:
             df_close[name] = np.nan
 
+    # FIX: Gold should only use ffill, NOT bfill (bfill is look-ahead bias)
     if "GOLD" in df_close.columns:
-        df_close["GOLD"] = df_close["GOLD"].bfill().ffill()            
+        df_close["GOLD"] = df_close["GOLD"].ffill()
     
-    # CRITICAL FIX: ONLY FFILL. NO BFILL.
+    # CRITICAL: ONLY FFILL. NO BFILL.
     aligned_closes = df_close.ffill()
     aligned_closes = aligned_closes[aligned_closes.index >= DOWNLOAD_START_DATE]
     
@@ -170,12 +155,9 @@ def run_update():
     
     asset_trends = {}
     for col in crypto_cols:
-        # FIX: Do not bfill. Pass the raw series.
-        # The indicator functions handle NaNs by propagating them or resulting in 0/NaN.
         asset_trends[col] = get_binary_trend(aligned_closes[col])
         
     if "GOLD" in aligned_closes.columns:
-        # FIX: Do not bfill Gold either
         gold_laguerre = calc_laguerre_adaptive(aligned_closes["GOLD"])
     else:
         gold_laguerre = pd.Series(0, index=aligned_closes.index)
@@ -188,13 +170,10 @@ def run_update():
         for asset_b in crypto_cols:
             if asset_a == asset_b: continue
             
-            # NaNs here are fine. operations with NaN result in NaN.
             with np.errstate(divide='ignore', invalid='ignore'):
                 ratio = aligned_closes[asset_a] / aligned_closes[asset_b]
             
             score_series = calculate_hurst_oscillator(ratio)
-            
-            # We only add scores where we actually have data
             pair_scores[asset_a] = pair_scores[asset_a].add(score_series.fillna(0), fill_value=0)
 
     scores_df = pd.DataFrame(pair_scores)
@@ -232,7 +211,6 @@ def run_update():
             p_now = price_map[a][i]
             p_prev = price_map[a][i-50] if i >= 50 else np.nan
             
-            # STRICT CHECK: Ensure data exists
             if not np.isnan(p_now) and not np.isnan(p_prev):
                 current_valid_assets.append(a)
         
@@ -275,7 +253,6 @@ def run_update():
             asset = prev_holdings[0]
             curr_p = price_map[asset][i]
             prev_p = price_map[asset][i-1]
-            # Safety check to prevent NaN propagation
             if not np.isnan(curr_p) and not np.isnan(prev_p) and prev_p != 0:
                 daily_ret = (curr_p - prev_p) / prev_p
         
