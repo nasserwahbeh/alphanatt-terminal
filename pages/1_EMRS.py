@@ -5,12 +5,14 @@ import plotly.graph_objects as go
 import sys
 import os
 import time
+import subprocess
 from datetime import datetime, timezone, timedelta
 
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
-import daily_update_emrs  # Import the update script
+
+# REMOVED: import daily_update_emrs  # This causes module caching issues
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -31,6 +33,30 @@ with st.sidebar:
     if st.button("🔄 Force Refresh"):
         st.cache_data.clear()
         st.rerun()
+
+
+# --- SUBPROCESS-BASED UPDATE (FIXES MODULE CACHING) ---
+def run_daily_update():
+    """
+    Run the update script as a subprocess to avoid Python module caching.
+    This ensures the latest version of the script from GitHub is always used.
+    """
+    script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    script_path = os.path.join(script_dir, "daily_update_emrs.py")
+    
+    result = subprocess.run(
+        [sys.executable, script_path],
+        cwd=script_dir,
+        capture_output=True,
+        text=True,
+        timeout=300  # 5 minute timeout
+    )
+    
+    if result.returncode != 0:
+        raise Exception(f"Update failed: {result.stderr}")
+    
+    return result.stdout
+
 
 # --- SMART AUTO-UPDATE LOGIC ---
 def check_and_update_data():
@@ -56,8 +82,15 @@ def check_and_update_data():
                 if last_date < cutoff_date:
                     st.toast("⚠️ Data is stale. Running Daily Update...", icon="🔄")
                     with st.spinner("Fetching latest market data... This may take ~30 seconds."):
-                        daily_update_emrs.run_update()
-                    st.toast("✅ Update Complete!", icon="fq")
+                        try:
+                            run_daily_update()  # CHANGED: Now uses subprocess
+                        except subprocess.TimeoutExpired:
+                            st.error("Update timed out. Please try again.")
+                            return
+                        except Exception as e:
+                            st.error(f"Update failed: {e}")
+                            return
+                    st.toast("✅ Update Complete!", icon="✓")
                     st.cache_data.clear()
                     st.rerun()
     except Exception as e:
