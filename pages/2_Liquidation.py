@@ -1,12 +1,11 @@
 """
-Liquidation Heatmap Dashboard - CoinGlass Model 2 Style
+Liquidation Heatmap Dashboard - CoinGlass Style
 """
 
 import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 import sys
 import os
 from datetime import datetime, timezone
@@ -105,7 +104,7 @@ def load_data(sym, d):
     return calculate_liquidation_heatmap(sym, days=d)
 
 try:
-    with st.spinner("Loading..."):
+    with st.spinner("Calculating liquidation levels..."):
         data = load_data(symbol, days)
 except Exception as e:
     st.error(f"Error: {e}")
@@ -129,18 +128,21 @@ short_pct = ((short_price - current_price) / current_price * 100) if short_price
 col1, col2, col3 = st.columns(3)
 
 with col1:
-    st.markdown(f"""
-    <div class="metric-card long">
-        <div class="metric-label">🔻 Long Liquidation Zone</div>
-        <div class="metric-value">${long_price:,.0f}</div>
-        <div class="metric-sub down">-{long_pct:.1f}% below</div>
-    </div>
-    """ if long_price else """
-    <div class="metric-card long">
-        <div class="metric-label">🔻 Long Liquidation Zone</div>
-        <div class="metric-value" style="color: #475569;">—</div>
-    </div>
-    """, unsafe_allow_html=True)
+    if long_price:
+        st.markdown(f"""
+        <div class="metric-card long">
+            <div class="metric-label">🔻 Long Liquidation Zone</div>
+            <div class="metric-value">${long_price:,.0f}</div>
+            <div class="metric-sub down">-{long_pct:.1f}% below</div>
+        </div>
+        """, unsafe_allow_html=True)
+    else:
+        st.markdown("""
+        <div class="metric-card long">
+            <div class="metric-label">🔻 Long Liquidation Zone</div>
+            <div class="metric-value" style="color: #475569;">—</div>
+        </div>
+        """, unsafe_allow_html=True)
 
 with col2:
     st.markdown(f"""
@@ -151,18 +153,21 @@ with col2:
     """, unsafe_allow_html=True)
 
 with col3:
-    st.markdown(f"""
-    <div class="metric-card short">
-        <div class="metric-label">🔺 Short Liquidation Zone</div>
-        <div class="metric-value">${short_price:,.0f}</div>
-        <div class="metric-sub up">+{short_pct:.1f}% above</div>
-    </div>
-    """ if short_price else """
-    <div class="metric-card short">
-        <div class="metric-label">🔺 Short Liquidation Zone</div>
-        <div class="metric-value" style="color: #475569;">—</div>
-    </div>
-    """, unsafe_allow_html=True)
+    if short_price:
+        st.markdown(f"""
+        <div class="metric-card short">
+            <div class="metric-label">🔺 Short Liquidation Zone</div>
+            <div class="metric-value">${short_price:,.0f}</div>
+            <div class="metric-sub up">+{short_pct:.1f}% above</div>
+        </div>
+        """, unsafe_allow_html=True)
+    else:
+        st.markdown("""
+        <div class="metric-card short">
+            <div class="metric-label">🔺 Short Liquidation Zone</div>
+            <div class="metric-value" style="color: #475569;">—</div>
+        </div>
+        """, unsafe_allow_html=True)
 
 st.markdown("<br>", unsafe_allow_html=True)
 
@@ -170,22 +175,22 @@ st.markdown("<br>", unsafe_allow_html=True)
 # --- MAIN CHART ---
 fig = go.Figure()
 
-# CoinGlass-style colorscale (purple → teal → green → yellow)
+# CoinGlass-style colorscale (exact match)
 colorscale = [
-    [0.00, 'rgb(48, 18, 59)'],      # Deep purple
-    [0.15, 'rgb(70, 35, 122)'],     # Purple
-    [0.25, 'rgb(68, 78, 153)'],     # Blue-purple
-    [0.35, 'rgb(45, 112, 142)'],    # Teal
-    [0.45, 'rgb(40, 140, 130)'],    # Cyan-teal
-    [0.55, 'rgb(54, 166, 108)'],    # Green-teal
-    [0.65, 'rgb(94, 188, 69)'],     # Green
-    [0.75, 'rgb(148, 203, 45)'],    # Yellow-green
-    [0.85, 'rgb(200, 213, 40)'],    # Yellow
-    [0.95, 'rgb(245, 230, 50)'],    # Bright yellow
-    [1.00, 'rgb(252, 255, 164)'],   # White-yellow
+    [0.00, 'rgb(13, 8, 35)'],        # Very dark purple (background)
+    [0.10, 'rgb(35, 23, 80)'],       # Dark purple
+    [0.20, 'rgb(55, 40, 120)'],      # Purple
+    [0.30, 'rgb(40, 80, 130)'],      # Blue-purple
+    [0.40, 'rgb(30, 120, 130)'],     # Teal
+    [0.50, 'rgb(35, 155, 120)'],     # Cyan-teal
+    [0.60, 'rgb(60, 180, 90)'],      # Green
+    [0.70, 'rgb(120, 200, 60)'],     # Yellow-green
+    [0.80, 'rgb(180, 210, 50)'],     # Yellow
+    [0.90, 'rgb(230, 225, 50)'],     # Bright yellow
+    [1.00, 'rgb(255, 255, 120)'],    # White-yellow (hottest)
 ]
 
-# Heatmap
+# Heatmap - NO SMOOTHING for sharp bands
 fig.add_trace(
     go.Heatmap(
         z=heatmap.T,
@@ -193,87 +198,67 @@ fig.add_trace(
         y=price_levels,
         colorscale=colorscale,
         showscale=True,
+        zsmooth=False,  # CRITICAL: No smoothing for sharp bands
         colorbar=dict(
             title="",
-            thickness=12,
-            len=0.6,
+            thickness=15,
+            len=0.8,
             y=0.5,
             tickfont=dict(color='#64748b', size=9),
             borderwidth=0,
+            tickvals=[0, 0.25, 0.5, 0.75, 1],
+            ticktext=['Low', '', 'Med', '', 'High'],
         ),
         hovertemplate="<b>$%{y:,.0f}</b><br>Intensity: %{z:.2f}<extra></extra>",
-        zsmooth='best',  # Smooth interpolation
     )
 )
 
-# Candlesticks
-colors = ['#22d3ee' if c >= o else '#ec4899' for o, c in zip(ohlc['Open'], ohlc['Close'])]
-
-# Candle bodies
-for i, (ts, row) in enumerate(ohlc.iterrows()):
-    o, h, l, c = row['Open'], row['High'], row['Low'], row['Close']
-    color = '#22d3ee' if c >= o else '#ec4899'
-    
-    # Wick
-    fig.add_trace(go.Scatter(
-        x=[ts, ts],
-        y=[l, h],
-        mode='lines',
-        line=dict(color=color, width=1),
-        hoverinfo='skip',
+# Candlesticks - using Plotly's native candlestick for cleaner look
+fig.add_trace(
+    go.Candlestick(
+        x=ohlc.index,
+        open=ohlc['Open'],
+        high=ohlc['High'],
+        low=ohlc['Low'],
+        close=ohlc['Close'],
+        increasing=dict(line=dict(color='#22d3ee', width=1), fillcolor='#22d3ee'),
+        decreasing=dict(line=dict(color='#ec4899', width=1), fillcolor='#ec4899'),
+        name='Price',
         showlegend=False,
-    ))
-    
-    # Body
-    fig.add_trace(go.Scatter(
-        x=[ts, ts],
-        y=[min(o, c), max(o, c)],
-        mode='lines',
-        line=dict(color=color, width=4),
-        hoverinfo='skip',
-        showlegend=False,
-    ))
-
-# Current price line
-fig.add_hline(
-    y=current_price,
-    line=dict(color='#ffffff', width=1, dash='dot'),
-    annotation=dict(
-        text=f"${current_price:,.0f}",
-        font=dict(color='#ffffff', size=10),
-        bgcolor='rgba(0,0,0,0.5)',
-        x=1.01,
-        xanchor='left',
-    ),
+    )
 )
 
 # Layout
 fig.update_layout(
     height=600,
     template="plotly_dark",
-    paper_bgcolor='rgba(0,0,0,0)',
-    plot_bgcolor='rgba(0,0,0,0)',
-    margin=dict(l=60, r=80, t=20, b=40),
+    paper_bgcolor='rgb(13, 8, 35)',  # Match heatmap background
+    plot_bgcolor='rgb(13, 8, 35)',
+    margin=dict(l=10, r=80, t=20, b=40),
     showlegend=False,
     xaxis=dict(
         showgrid=False,
         showline=False,
         tickfont=dict(color='#64748b', size=10),
         tickformat='%b %d',
+        rangeslider=dict(visible=False),  # Hide range slider
     ),
     yaxis=dict(
         showgrid=False,
         showline=False,
-        tickfont=dict(color='#64748b', size=10),
+        tickfont=dict(color='#94a3b8', size=10),
         tickformat='$,.0f',
         side='right',
     ),
-    hovermode='closest',
+    hovermode='x unified',
 )
+
+# Remove xaxis range slider that comes with candlestick
+fig.update_xaxes(rangeslider_visible=False)
 
 st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 
 
 # --- FOOTER ---
 st.markdown("---")
-st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • Liquidation estimates based on historical price action and common leverage levels")
+st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • Liquidation estimates based on historical price action and leverage levels")
