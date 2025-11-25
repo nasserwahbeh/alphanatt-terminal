@@ -2,37 +2,34 @@
 Liquidation Heatmap - CoinGlass Model 2 Style
 Sharp horizontal bands that stream to the right until price crosses them
 Dynamic resolution based on timeframe to maintain ~365 bars
+FIXED: Robust gap filling for missing data
 """
 
 import numpy as np
 import pandas as pd
 import yfinance as yf
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 
 # Timeframe configurations
-# Format: (label, total_hours, yfinance_interval, expected_bars)
-# Intervals: 1m, 2m, 5m, 15m, 30m, 60m, 90m, 1h, 1d
+# Format: (total_hours, yfinance_interval, resample_to_hours)
 TIMEFRAMES = {
-    "12 hour": (12, "2m", 360),
-    "24 hour": (24, "5m", 288),
-    "48 hour": (48, "5m", 576),
-    "3 day": (72, "15m", 288),
-    "1 week": (168, "30m", 336),
-    "2 week": (336, "1h", 336),
-    "1 month": (720, "1h", 720),
-    "3 month": (2160, "1h", 720),
-    "6 month": (4320, "1h", 720),
-    "1 year": (8760, "1d", 365),
+    "12 hour": (12, "5m", None),       # 5m native, ~144 bars
+    "24 hour": (24, "5m", None),       # 5m native, ~288 bars
+    "48 hour": (48, "15m", None),      # 15m native, ~192 bars
+    "3 day": (72, "15m", None),        # 15m native, ~288 bars
+    "1 week": (168, "1h", None),       # 1h native, ~168 bars
+    "2 week": (336, "1h", None),       # 1h native, ~336 bars
+    "1 month": (720, "1h", 2),         # 1h -> 2h, ~360 bars
+    "3 month": (2160, "1h", 6),        # 1h -> 6h, ~360 bars
+    "6 month": (4320, "1h", 12),       # 1h -> 12h, ~360 bars
+    "1 year": (8760, "1d", None),      # 1d native, ~365 bars
 }
 
 
-def resample_ohlc(df, target_interval_hours):
+def resample_ohlc(df: pd.DataFrame, hours: int) -> pd.DataFrame:
     """Resample OHLC data to larger intervals."""
-    if target_interval_hours <= 1:
-        return df
-    
-    rule = f'{target_interval_hours}h'
+    rule = f'{hours}h'
     
     resampled = df.resample(rule).agg({
         'Open': 'first',
@@ -42,6 +39,44 @@ def resample_ohlc(df, target_interval_hours):
     }).dropna()
     
     return resampled
+
+
+def fill_gaps(df: pd.DataFrame, interval_str: str) -> pd.DataFrame:
+    """
+    Fill gaps in OHLC data by creating a complete datetime index
+    and forward-filling missing values.
+    """
+    if len(df) < 2:
+        return df
+    
+    # Determine frequency from interval string
+    freq_map = {
+        '1m': '1min', '2m': '2min', '5m': '5min', '15m': '15min', '30m': '30min',
+        '60m': '1h', '90m': '90min', '1h': '1h', '1d': '1D',
+    }
+    
+    freq = freq_map.get(interval_str, '1h')
+    
+    # Create complete datetime index
+    try:
+        full_index = pd.date_range(
+            start=df.index[0],
+            end=df.index[-1],
+            freq=freq
+        )
+        
+        # Reindex and fill
+        df = df.reindex(full_index)
+        
+        # Forward fill, then backward fill for any remaining NaNs at start
+        df = df.ffill()
+        df = df.bfill()
+        
+    except Exception as e:
+        # If date_range fails, just ffill/bfill the existing data
+        df = df.ffill().bfill()
+    
+    return df
 
 
 def calculate_liquidation_heatmap(
@@ -56,7 +91,7 @@ def calculate_liquidation_heatmap(
     if timeframe not in TIMEFRAMES:
         timeframe = "1 month"
     
-    total_hours, yf_interval, expected_bars = TIMEFRAMES[timeframe]
+    total_hours, yf_interval, resample_hours = TIMEFRAMES[timeframe]
     
     # Leverage levels with weights
     leverage_configs = [
@@ -73,68 +108,58 @@ def calculate_liquidation_heatmap(
         (125, 0.15),
     ]
     
-    # Fetch data
-    end_date = datetime.now(timezone.utc)
-    start_date = end_date - timedelta(hours=total_hours + 48)
+    # Fetch data with extra buffer
+    end_date = datetime.now()
+    start_date = end_date - timedelta(hours=total_hours + 72)
     
-    try:
-        df = yf.download(
-            symbol, 
-            start=start_date, 
-            end=end_date, 
-            interval=yf_interval, 
-            progress=False,
-            auto_adjust=True
-        )
-    except Exception as e:
-        raise ValueError(f"Error fetching data: {e}")
+    df = yf.download(
+        symbol,
+        start=start_date,
+        end=end_date,
+        interval=yf_interval,
+        progress=False
+    )
     
     if df.empty:
         raise ValueError(f"Could not fetch data for {symbol}")
     
-    # Handle multi-index columns (yfinance update)
+    # Handle multi-index
     if isinstance(df.columns, pd.MultiIndex):
-        try:
-            # Try to get the specific symbol level
-            if symbol in df.columns.get_level_values(1):
-                df = df.xs(symbol, axis=1, level=1)
-            else:
-                # Fallback: just drop the top level if it's the only one
-                df.columns = df.columns.get_level_values(0)
-        except Exception:
-            # Last resort: just take the first level
-            df.columns = df.columns.get_level_values(0)
-            
-    # Normalize index to UTC
-    if df.index.tz is None:
-        df.index = df.index.tz_localize('UTC')
-    else:
-        df.index = df.index.tz_convert('UTC')
+        df.columns = df.columns.get_level_values(0)
     
-    # Ensure we have required columns
+    # Ensure required columns
     required_cols = ['Open', 'High', 'Low', 'Close']
     for col in required_cols:
         if col not in df.columns:
             raise ValueError(f"Missing column: {col}")
-            
-    # Clean data: replace 0s with NaN
-    df[required_cols] = df[required_cols].replace(0, np.nan)
-    df = df.dropna(subset=['Close'])
     
-    # For longer timeframes with 1h data, resample
-    if timeframe == "1 month":
-        df = resample_ohlc(df, 2)  # 2H bars
-    elif timeframe == "3 month":
-        df = resample_ohlc(df, 6)  # 6H bars
-    elif timeframe == "6 month":
-        df = resample_ohlc(df, 12)  # 12H bars
+    # Keep only OHLC
+    df = df[required_cols].copy()
     
-        # CRITICAL: Use unbounded ffill to handle large data gaps (e.g. yfinance missing days)
-        # This prevents "broken" charts by drawing a flat line during gaps.
+    # STEP 1: Fill gaps in raw data BEFORE resampling
+    df = fill_gaps(df, yf_interval)
+    
+    # STEP 2: Resample if needed
+    if resample_hours is not None:
+        df = resample_ohlc(df, resample_hours)
+        # Fill any gaps created by resampling
         df = df.ffill().bfill()
-        
-        # Drop any remaining NaNs (large gaps)
-        df = df.dropna()
+    
+    # STEP 3: Limit to target number of bars
+    target_bars = int(total_hours / (resample_hours if resample_hours else 1))
+    if yf_interval == '1d':
+        target_bars = int(total_hours / 24)
+    elif yf_interval in ['5m', '15m', '30m']:
+        mins = int(yf_interval.replace('m', ''))
+        target_bars = int(total_hours * 60 / mins)
+    
+    df = df.tail(min(target_bars, len(df)))
+    
+    # STEP 4: Final gap fill and validation
+    df = df.ffill().bfill()
+    
+    # Remove any remaining NaN rows
+    df = df.dropna()
     
     n_candles = len(df)
     if n_candles < 10:
@@ -165,6 +190,7 @@ def calculate_liquidation_heatmap(
     for i in range(n_candles):
         candle_close = closes[i]
         
+        # Skip if still NaN somehow
         if np.isnan(candle_close):
             continue
             
@@ -245,13 +271,9 @@ def calculate_liquidation_heatmap(
             }
     
     # Determine actual interval string for display
-    if timeframe == "1 month":
-        interval_str = "2H"
-    elif timeframe == "3 month":
-        interval_str = "6H"
-    elif timeframe == "6 month":
-        interval_str = "12H"
-    elif timeframe == "1 year":
+    if resample_hours:
+        interval_str = f"{resample_hours}H"
+    elif yf_interval == '1d':
         interval_str = "1D"
     else:
         interval_str = yf_interval.upper()
