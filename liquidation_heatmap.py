@@ -11,28 +11,28 @@ from datetime import datetime, timedelta
 
 
 # Timeframe configurations
-# Format: (label, hours, bar_interval_hours)
-# Bar interval chosen so total bars ≈ 365
+# Format: (label, total_hours, yfinance_interval, expected_bars)
+# Intervals: 1m, 2m, 5m, 15m, 30m, 60m, 90m, 1h, 1d
 TIMEFRAMES = {
-    "12 hour": (12, 1),        # 12 bars at 1H
-    "24 hour": (24, 1),        # 24 bars at 1H
-    "48 hour": (48, 1),        # 48 bars at 1H
-    "3 day": (72, 1),          # 72 bars at 1H
-    "1 week": (168, 1),        # 168 bars at 1H
-    "2 week": (336, 1),        # 336 bars at 1H
-    "1 month": (720, 2),       # 360 bars at 2H
-    "3 month": (2160, 6),      # 360 bars at 6H
-    "6 month": (4320, 12),     # 360 bars at 12H
-    "1 year": (8760, 24),      # 365 bars at 24H (1D)
+    "12 hour": (12, "2m", 360),
+    "24 hour": (24, "5m", 288),
+    "48 hour": (48, "10m", 288),
+    "3 day": (72, "15m", 288),
+    "1 week": (168, "30m", 336),
+    "2 week": (336, "1h", 336),
+    "1 month": (720, "2h", 360),
+    "3 month": (2160, "6h", 360),
+    "6 month": (4320, "12h", 360),
+    "1 year": (8760, "1d", 365),
 }
 
 
-def resample_ohlc(df, interval_hours):
+def resample_ohlc(df, target_interval_hours):
     """Resample OHLC data to larger intervals."""
-    if interval_hours <= 1:
+    if target_interval_hours <= 1:
         return df
     
-    rule = f'{interval_hours}h'
+    rule = f'{target_interval_hours}h'
     
     resampled = df.resample(rule).agg({
         'Open': 'first',
@@ -56,7 +56,7 @@ def calculate_liquidation_heatmap(
     if timeframe not in TIMEFRAMES:
         timeframe = "1 month"
     
-    total_hours, interval_hours = TIMEFRAMES[timeframe]
+    total_hours, yf_interval, expected_bars = TIMEFRAMES[timeframe]
     
     # Leverage levels with weights
     leverage_configs = [
@@ -73,15 +73,17 @@ def calculate_liquidation_heatmap(
         (125, 0.15),
     ]
     
-    # Fetch data - always fetch at 1H, then resample if needed
+    # Fetch data
     end_date = datetime.now()
-    start_date = end_date - timedelta(hours=total_hours + 48)  # Extra buffer
+    start_date = end_date - timedelta(hours=total_hours + 48)
     
-    # For longer timeframes, fetch daily data
-    if interval_hours >= 24:
-        df = yf.download(symbol, start=start_date, end=end_date, interval="1d", progress=False)
-    else:
-        df = yf.download(symbol, start=start_date, end=end_date, interval="1h", progress=False)
+    df = yf.download(
+        symbol, 
+        start=start_date, 
+        end=end_date, 
+        interval=yf_interval, 
+        progress=False
+    )
     
     if df.empty:
         raise ValueError(f"Could not fetch data for {symbol}")
@@ -90,22 +92,40 @@ def calculate_liquidation_heatmap(
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     
-    # Ensure we have the required columns
+    # Ensure we have required columns
     required_cols = ['Open', 'High', 'Low', 'Close']
     for col in required_cols:
         if col not in df.columns:
             raise ValueError(f"Missing column: {col}")
     
-    # Resample to target interval
-    if interval_hours > 1 and interval_hours < 24:
-        df = resample_ohlc(df, interval_hours)
+    # For longer timeframes with 1h data, resample
+    if timeframe == "1 month":
+        df = resample_ohlc(df, 2)  # 2H bars
+    elif timeframe == "3 month":
+        df = resample_ohlc(df, 6)  # 6H bars
+    elif timeframe == "6 month":
+        df = resample_ohlc(df, 12)  # 12H bars
     
-    # Limit to target number of bars
-    target_bars = int(total_hours / interval_hours)
+    # Limit data and fill gaps
+    target_bars = min(expected_bars, len(df))
     df = df.tail(target_bars)
     
-    # Forward fill any gaps
-    df = df.ffill()
+    # CRITICAL: Create complete datetime index and reindex to fill gaps
+    if len(df) > 1:
+        # Infer frequency from data
+        freq = pd.infer_freq(df.index)
+        if freq is None:
+            # Estimate frequency from median diff
+            diffs = pd.Series(df.index).diff().dropna()
+            median_diff = diffs.median()
+            freq = median_diff
+        
+        # Create complete index
+        full_index = pd.date_range(start=df.index[0], end=df.index[-1], freq=freq)
+        
+        # Reindex and forward fill
+        df = df.reindex(full_index)
+        df = df.ffill().bfill()
     
     n_candles = len(df)
     if n_candles < 10:
@@ -113,7 +133,7 @@ def calculate_liquidation_heatmap(
     
     timestamps = df.index
     
-    # Get OHLCV
+    # Get OHLCV as float arrays
     highs = df['High'].values.astype(float)
     lows = df['Low'].values.astype(float)
     closes = df['Close'].values.astype(float)
@@ -130,7 +150,7 @@ def calculate_liquidation_heatmap(
     # Initialize heatmap
     heatmap = np.zeros((n_candles, price_buckets))
     
-    # Track all liquidation events: (start_candle, end_candle, bucket, strength)
+    # Track all liquidation events
     liq_events = []
     
     for i in range(n_candles):
@@ -175,7 +195,6 @@ def calculate_liquidation_heatmap(
     
     # Draw horizontal bands for each liquidation event
     for start, end, bucket, strength in liq_events:
-        # Spread across a few buckets for visibility
         for b_offset in [-1, 0, 1]:
             b = bucket + b_offset
             if 0 <= b < price_buckets:
@@ -216,6 +235,18 @@ def calculate_liquidation_heatmap(
                 'intensity': final_col[peak_idx]
             }
     
+    # Determine actual interval string for display
+    if timeframe == "1 month":
+        interval_str = "2H"
+    elif timeframe == "3 month":
+        interval_str = "6H"
+    elif timeframe == "6 month":
+        interval_str = "12H"
+    elif timeframe == "1 year":
+        interval_str = "1D"
+    else:
+        interval_str = yf_interval.upper()
+    
     return {
         'heatmap': heatmap,
         'price_levels': price_levels,
@@ -224,7 +255,7 @@ def calculate_liquidation_heatmap(
         'current_price': current_price,
         'long_zone': long_zone,
         'short_zone': short_zone,
-        'interval': f"{interval_hours}H" if interval_hours < 24 else "1D",
+        'interval': interval_str,
         'n_bars': n_candles,
     }
 
