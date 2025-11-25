@@ -136,11 +136,8 @@ def run_update():
         if name not in df_close.columns:
             df_close[name] = np.nan
 
-    # FIX: Gold should only use ffill, NOT bfill (bfill is look-ahead bias)
-    if "GOLD" in df_close.columns:
-        df_close["GOLD"] = df_close["GOLD"].ffill()
-    
-    # CRITICAL: ONLY FFILL. NO BFILL.
+    # NO bfill for Gold - we'll handle it specially below
+    # Just ffill what we can
     aligned_closes = df_close.ffill()
     aligned_closes = aligned_closes[aligned_closes.index >= DOWNLOAD_START_DATE]
     
@@ -156,9 +153,28 @@ def run_update():
     asset_trends = {}
     for col in crypto_cols:
         asset_trends[col] = get_binary_trend(aligned_closes[col])
-        
+    
+    # FIX: Handle Gold specially - only calculate from when data exists
     if "GOLD" in aligned_closes.columns:
-        gold_laguerre = calc_laguerre_adaptive(aligned_closes["GOLD"])
+        gold_series = aligned_closes["GOLD"]
+        first_valid_idx = gold_series.first_valid_index()
+        
+        if first_valid_idx is not None:
+            print(f"Gold data starts from: {first_valid_idx}")
+            # Get only the valid portion of Gold data
+            gold_valid = gold_series.loc[first_valid_idx:].copy()
+            # Forward fill any gaps within the valid range
+            gold_valid = gold_valid.ffill()
+            
+            # Calculate Laguerre only on valid data
+            gold_laguerre_valid = calc_laguerre_adaptive(gold_valid)
+            
+            # Create full series with 0s before Gold data exists
+            gold_laguerre = pd.Series(0, index=aligned_closes.index)
+            gold_laguerre.loc[first_valid_idx:] = gold_laguerre_valid.values
+        else:
+            print("WARNING: No valid Gold data found!")
+            gold_laguerre = pd.Series(0, index=aligned_closes.index)
     else:
         gold_laguerre = pd.Series(0, index=aligned_closes.index)
 
@@ -276,6 +292,10 @@ def run_update():
     export_df.set_index('Date', inplace=True)
     export_df.to_csv(CSV_FILENAME)
     print(f"Successfully updated {CSV_FILENAME}")
+    
+    # Print some stats about Gold allocation
+    gold_days = sum(1 for s in state_log if "GOLD" in str(s).upper())
+    print(f"Gold allocation days: {gold_days} / {len(state_log)}")
 
 if __name__ == "__main__":
     run_update()
