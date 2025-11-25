@@ -5,10 +5,12 @@ import plotly.graph_objects as go
 import sys
 import os
 import time
+from datetime import datetime, timezone, timedelta
 
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
+import daily_update_emrs  # Import the update script
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -29,6 +31,41 @@ with st.sidebar:
     if st.button("🔄 Force Refresh"):
         st.cache_data.clear()
         st.rerun()
+
+# --- SMART AUTO-UPDATE LOGIC ---
+def check_and_update_data():
+    """
+    Checks if the data is stale (missing yesterday's close) and runs the update if needed.
+    """
+    # 1. Get current UTC date
+    now_utc = datetime.now(timezone.utc)
+    
+    # 2. Check last date in CSV
+    try:
+        if os.path.exists(full_file_path):
+            df_check = pd.read_csv(full_file_path, index_col="Date", parse_dates=True)
+            if not df_check.empty:
+                last_date = df_check.index[-1].replace(tzinfo=timezone.utc)
+                
+                # Expected: Last date should be yesterday (since we use daily close)
+                # If it's before yesterday, it's definitely stale.
+                # Example: It's Nov 25th. We expect data up to Nov 24th.
+                # If last date is Nov 23rd, we need to update.
+                cutoff_date = now_utc - timedelta(days=1, hours=12) # Buffer for close times
+                
+                if last_date < cutoff_date:
+                    st.toast("⚠️ Data is stale. Running Daily Update...", icon="🔄")
+                    with st.spinner("Fetching latest market data... This may take ~30 seconds."):
+                        daily_update_emrs.run_update()
+                    st.toast("✅ Update Complete!", icon="fq")
+                    st.cache_data.clear()
+                    st.rerun()
+    except Exception as e:
+        st.error(f"Auto-Update Failed: {e}")
+
+# Run the check immediately on load
+check_and_update_data()
+
 
 # --- FILE WATCHER (Check immediately on load) ---
 if auto_refresh:
