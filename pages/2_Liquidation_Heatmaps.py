@@ -194,17 +194,17 @@ fig = go.Figure()
 
 # CoinGlass-style colorscale
 colorscale = [
-    [0.00, 'rgb(13, 8, 35)'],
-    [0.10, 'rgb(35, 23, 80)'],
-    [0.20, 'rgb(55, 40, 120)'],
-    [0.30, 'rgb(40, 80, 130)'],
-    [0.40, 'rgb(30, 120, 130)'],
-    [0.50, 'rgb(35, 155, 120)'],
-    [0.60, 'rgb(60, 180, 90)'],
-    [0.70, 'rgb(120, 200, 60)'],
-    [0.80, 'rgb(180, 210, 50)'],
-    [0.90, 'rgb(230, 225, 50)'],
-    [1.00, 'rgb(255, 255, 120)'],
+    [0.00, 'rgb(10, 0, 20)'],     # Deepest Void Violet
+    [0.10, 'rgb(30, 10, 50)'],    # Dark Indigo
+    [0.20, 'rgb(60, 20, 90)'],    # Deep Purple
+    [0.30, 'rgb(100, 30, 120)'],  # Violet
+    [0.40, 'rgb(140, 40, 140)'],  # Purple-Pink
+    [0.50, 'rgb(180, 50, 140)'],  # Magenta
+    [0.60, 'rgb(210, 70, 120)'],  # Hot Pink
+    [0.70, 'rgb(230, 100, 150)'], # Soft Pink
+    [0.80, 'rgb(100, 200, 220)'], # Electric Cyan transition
+    [0.90, 'rgb(180, 240, 250)'], # Bright Cyan
+    [1.00, 'rgb(255, 255, 255)'], # Pure White
 ]
 
 # Heatmap
