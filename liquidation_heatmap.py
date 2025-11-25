@@ -129,32 +129,6 @@ def calculate_liquidation_heatmap(
     elif timeframe == "6 month":
         df = resample_ohlc(df, 12)  # 12H bars
     
-    # Limit data
-    target_bars = min(expected_bars, len(df))
-    df = df.tail(target_bars)
-    
-    # CRITICAL: Create complete datetime index and reindex to fill gaps
-    if len(df) > 1:
-        # Infer frequency from data
-        freq = pd.infer_freq(df.index)
-        if freq is None:
-            # Estimate frequency from median diff
-            diffs = pd.Series(df.index).diff().dropna()
-            median_diff = diffs.median()
-            # Round to nearest minute/hour to be clean
-            seconds = median_diff.total_seconds()
-            if seconds >= 3600:
-                hours = round(seconds / 3600)
-                freq = f"{hours}h"
-            else:
-                minutes = round(seconds / 60)
-                freq = f"{minutes}min"
-        
-        # Create complete index
-        full_index = pd.date_range(start=df.index[0], end=df.index[-1], freq=freq)
-        
-        # Reindex and forward fill
-        df = df.reindex(full_index)
         # CRITICAL: Use unbounded ffill to handle large data gaps (e.g. yfinance missing days)
         # This prevents "broken" charts by drawing a flat line during gaps.
         df = df.ffill().bfill()
