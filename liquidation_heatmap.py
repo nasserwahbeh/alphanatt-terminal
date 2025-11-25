@@ -7,7 +7,7 @@ Dynamic resolution based on timeframe to maintain ~365 bars
 import numpy as np
 import pandas as pd
 import yfinance as yf
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 
 # Timeframe configurations
@@ -74,29 +74,52 @@ def calculate_liquidation_heatmap(
     ]
     
     # Fetch data
-    end_date = datetime.now()
+    end_date = datetime.now(timezone.utc)
     start_date = end_date - timedelta(hours=total_hours + 48)
     
-    df = yf.download(
-        symbol, 
-        start=start_date, 
-        end=end_date, 
-        interval=yf_interval, 
-        progress=False
-    )
+    try:
+        df = yf.download(
+            symbol, 
+            start=start_date, 
+            end=end_date, 
+            interval=yf_interval, 
+            progress=False,
+            auto_adjust=True
+        )
+    except Exception as e:
+        raise ValueError(f"Error fetching data: {e}")
     
     if df.empty:
         raise ValueError(f"Could not fetch data for {symbol}")
     
-    # Handle multi-index
+    # Handle multi-index columns (yfinance update)
     if isinstance(df.columns, pd.MultiIndex):
-        df.columns = df.columns.get_level_values(0)
+        try:
+            # Try to get the specific symbol level
+            if symbol in df.columns.get_level_values(1):
+                df = df.xs(symbol, axis=1, level=1)
+            else:
+                # Fallback: just drop the top level if it's the only one
+                df.columns = df.columns.get_level_values(0)
+        except Exception:
+            # Last resort: just take the first level
+            df.columns = df.columns.get_level_values(0)
+            
+    # Normalize index to UTC
+    if df.index.tz is None:
+        df.index = df.index.tz_localize('UTC')
+    else:
+        df.index = df.index.tz_convert('UTC')
     
     # Ensure we have required columns
     required_cols = ['Open', 'High', 'Low', 'Close']
     for col in required_cols:
         if col not in df.columns:
             raise ValueError(f"Missing column: {col}")
+            
+    # Clean data: replace 0s with NaN
+    df[required_cols] = df[required_cols].replace(0, np.nan)
+    df = df.dropna(subset=['Close'])
     
     # For longer timeframes with 1h data, resample
     if timeframe == "1 month":
@@ -106,7 +129,7 @@ def calculate_liquidation_heatmap(
     elif timeframe == "6 month":
         df = resample_ohlc(df, 12)  # 12H bars
     
-    # Limit data and fill gaps
+    # Limit data
     target_bars = min(expected_bars, len(df))
     df = df.tail(target_bars)
     
@@ -118,14 +141,24 @@ def calculate_liquidation_heatmap(
             # Estimate frequency from median diff
             diffs = pd.Series(df.index).diff().dropna()
             median_diff = diffs.median()
-            freq = median_diff
+            # Round to nearest minute/hour to be clean
+            seconds = median_diff.total_seconds()
+            if seconds >= 3600:
+                hours = round(seconds / 3600)
+                freq = f"{hours}h"
+            else:
+                minutes = round(seconds / 60)
+                freq = f"{minutes}min"
         
         # Create complete index
         full_index = pd.date_range(start=df.index[0], end=df.index[-1], freq=freq)
         
-        # Reindex and forward fill
+        # Reindex and forward fill, but limit ffill to avoid long flat lines
         df = df.reindex(full_index)
-        df = df.ffill().bfill()
+        df = df.ffill(limit=3)  # Only fill small gaps
+        
+        # Drop any remaining NaNs (large gaps)
+        df = df.dropna()
     
     n_candles = len(df)
     if n_candles < 10:
