@@ -2,17 +2,16 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
+import requests
+from io import StringIO
 import sys
 import os
 import time
-import subprocess
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
-
-# REMOVED: import daily_update_emrs  # This causes module caching issues
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -22,98 +21,22 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- AUTO-REFRESH SETTINGS ---
-CSV_FILE = "backtest_results.csv"
-full_file_path = os.path.join(os.path.dirname(__file__), '..', CSV_FILE)
+# --- GITHUB RAW URL ---
+GITHUB_CSV_URL = "https://raw.githubusercontent.com/nasserwahbeh/alphanatt-terminal/main/backtest_results.csv"
 
+# --- SIDEBAR SETTINGS ---
 with st.sidebar:
     st.header("⚙️ Settings")
-    auto_refresh = st.toggle("🔴 Live Updates", value=True, help="Automatically refresh when data changes")
-    refresh_rate = st.slider("Poll Interval (s)", 1, 60, 3)
+    auto_refresh = st.toggle("🔴 Live Updates", value=True, help="Automatically refresh data")
+    refresh_rate = st.slider("Refresh Interval (s)", 10, 300, 60)
+    cache_ttl = st.slider("Cache TTL (s)", 60, 600, 300, help="How long to cache data before fetching fresh")
+    
     if st.button("🔄 Force Refresh"):
         st.cache_data.clear()
         st.rerun()
-
-
-# --- SUBPROCESS-BASED UPDATE (FIXES MODULE CACHING) ---
-def run_daily_update():
-    """
-    Run the update script as a subprocess to avoid Python module caching.
-    This ensures the latest version of the script from GitHub is always used.
-    """
-    script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    script_path = os.path.join(script_dir, "daily_update_emrs.py")
     
-    result = subprocess.run(
-        [sys.executable, script_path],
-        cwd=script_dir,
-        capture_output=True,
-        text=True,
-        timeout=300  # 5 minute timeout
-    )
-    
-    if result.returncode != 0:
-        raise Exception(f"Update failed: {result.stderr}")
-    
-    return result.stdout
-
-
-# --- SMART AUTO-UPDATE LOGIC ---
-def check_and_update_data():
-    """
-    Checks if the data is stale (missing yesterday's close) and runs the update if needed.
-    """
-    # 1. Get current UTC date
-    now_utc = datetime.now(timezone.utc)
-    
-    # 2. Check last date in CSV
-    try:
-        if os.path.exists(full_file_path):
-            df_check = pd.read_csv(full_file_path, index_col="Date", parse_dates=True)
-            if not df_check.empty:
-                last_date = df_check.index[-1].replace(tzinfo=timezone.utc)
-                
-                # Expected: Last date should be yesterday (since we use daily close)
-                # If it's before yesterday, it's definitely stale.
-                # Example: It's Nov 25th. We expect data up to Nov 24th.
-                # If last date is Nov 23rd, we need to update.
-                cutoff_date = now_utc - timedelta(days=1, hours=12) # Buffer for close times
-                
-                if last_date < cutoff_date:
-                    st.toast("⚠️ Data is stale. Running Daily Update...", icon="🔄")
-                    with st.spinner("Fetching latest market data... This may take ~30 seconds."):
-                        try:
-                            run_daily_update()  # CHANGED: Now uses subprocess
-                        except subprocess.TimeoutExpired:
-                            st.error("Update timed out. Please try again.")
-                            return
-                        except Exception as e:
-                            st.error(f"Update failed: {e}")
-                            return
-                    st.toast("✅ Update Complete!", icon="✓")
-                    st.cache_data.clear()
-                    st.rerun()
-    except Exception as e:
-        st.error(f"Auto-Update Failed: {e}")
-
-# Run the check immediately on load
-check_and_update_data()
-
-
-# --- FILE WATCHER (Check immediately on load) ---
-if auto_refresh:
-    try:
-        current_mtime = os.path.getmtime(full_file_path)
-        if 'last_mtime' not in st.session_state:
-            st.session_state.last_mtime = current_mtime
-        
-        # If file changed since last run, update state and continue (data load will pick it up)
-        if current_mtime != st.session_state.last_mtime:
-            st.session_state.last_mtime = current_mtime
-            # No need to rerun here, we are about to load data anyway.
-            # But if we are in a sleep loop, the rerun triggers this check.
-    except Exception:
-        pass
+    st.markdown("---")
+    st.caption("Data fetched directly from GitHub")
 
 # --- INJECT THEME ---
 inject_custom_css()
@@ -218,29 +141,56 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- DATA LOADING ---
+
+# --- DATA LOADING FROM GITHUB ---
 TRADING_START_DATE = "2020-01-01"
 
-# @st.cache_data(ttl=1) # Removed to force update
-def load_data(file_path, last_modified=None):
+def fetch_csv_from_github(url: str) -> pd.DataFrame:
+    """
+    Fetch CSV directly from GitHub raw URL.
+    This bypasses the need for Streamlit redeploy.
+    """
     try:
-        if not os.path.exists(os.path.join(os.path.dirname(__file__), '..', file_path)):
-            return pd.DataFrame() 
-            
-        df = pd.read_csv(os.path.join(os.path.dirname(__file__), '..', file_path), index_col="Date", parse_dates=True)
-        df = df[df.index >= TRADING_START_DATE]
-        if not df.empty:
-            start_sys = df['System_Equity'].iloc[0]
-            start_btc = df['BTC_Equity'].iloc[0]
-            
-            if start_sys > 0.000001:
-                df['System_Equity'] = df['System_Equity'] / start_sys
-            
-            if start_btc > 0.000001:
-                df['BTC_Equity'] = df['BTC_Equity'] / start_btc
+        # Add cache-busting parameter to avoid GitHub CDN caching
+        cache_buster = f"?t={int(time.time())}"
+        response = requests.get(url + cache_buster, timeout=30)
+        response.raise_for_status()
+        
+        df = pd.read_csv(StringIO(response.text), index_col="Date", parse_dates=True)
         return df
-    except: 
+    except requests.RequestException as e:
+        st.error(f"Failed to fetch data from GitHub: {e}")
         return pd.DataFrame()
+    except Exception as e:
+        st.error(f"Error parsing CSV: {e}")
+        return pd.DataFrame()
+
+
+@st.cache_data(ttl=300)  # Default 5 min cache, overridden by slider
+def load_data(url: str, _cache_key: int = 0) -> pd.DataFrame:
+    """
+    Load and normalize data. Cached with TTL.
+    _cache_key is used to force refresh when needed.
+    """
+    df = fetch_csv_from_github(url)
+    
+    if df.empty:
+        return df
+    
+    df = df[df.index >= TRADING_START_DATE]
+    
+    if not df.empty:
+        start_sys = df['System_Equity'].iloc[0]
+        start_btc = df['BTC_Equity'].iloc[0]
+        
+        if start_sys > 0.000001:
+            df['System_Equity'] = df['System_Equity'] / start_sys
+        
+        if start_btc > 0.000001:
+            df['BTC_Equity'] = df['BTC_Equity'] / start_btc
+    
+    return df
+
 
 def calc_metrics(s):
     if s.empty: 
@@ -256,20 +206,19 @@ def calc_metrics(s):
     omega = pos/neg_sum if neg_sum!=0 else 0
     return net, sharpe, sortino, omega, mdd
 
-# --- MAIN APP LOGIC ---
-try:
-    last_mod_time = os.path.getmtime(os.path.join(os.path.dirname(__file__), '..', CSV_FILE))
-except:
-    last_mod_time = 0
 
-df = load_data(CSV_FILE, last_modified=last_mod_time)
+# --- MAIN APP LOGIC ---
+
+# Generate cache key based on TTL to respect user's cache setting
+cache_key = int(time.time() // cache_ttl)
+df = load_data(GITHUB_CSV_URL, _cache_key=cache_key)
 
 if df.empty:
+    # Fallback mock data
     dates = pd.date_range(start="2023-01-01", periods=100)
     sys_vals = pd.Series(np.linspace(1, 1.84, 100) + np.random.normal(0, 0.02, 100))
     btc_vals = pd.Series(np.linspace(1, 1.42, 100) + np.random.normal(0, 0.05, 100))
     
-    # Mock States for EMRS
     states = pd.Series(["BTC"] * 100)
     states.iloc[20:40] = "CASH"
     states.iloc[70:80] = "GOLD" 
@@ -277,7 +226,9 @@ if df.empty:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = 84.3, 2.85, 3.12, 2.45, -12.4
     btc_ret = 42.1
     current_position = "GOLD" 
-    last_update = "2023-12-15 14:30"
+    last_update = "No data"
+    
+    st.warning("⚠️ Could not fetch data from GitHub. Showing mock data.")
 else:
     sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
     btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
@@ -295,9 +246,10 @@ else:
         current_position = str(raw_state).replace("MDS_", "").replace("MRS_", "")
     
     try:
-        last_update = df.index[-1].strftime('%Y-%m-%d %H:%M')
+        last_update = df.index[-1].strftime('%Y-%m-%d')
     except:
-        last_update = str(df.index[-1])[:16]
+        last_update = str(df.index[-1])[:10]
+
 
 # --- DYNAMIC ALLOCATION LOGIC ---
 pos_upper = str(current_position).upper()
@@ -312,7 +264,7 @@ alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
 
 if "GOLD" in pos_upper:
     risk_status = "RISK ON"
-    risk_color = "#FFD700" # Gold
+    risk_color = "#FFD700"
     bar_gradient = "linear-gradient(90deg, #FDB931, #FFD700)"
     alloc_legend_html = f'<span style="color: #FFD700;">GOLD 100%</span>'
     shadow_color = "rgba(255, 215, 0, 0.6)"
@@ -320,16 +272,15 @@ if "GOLD" in pos_upper:
 
 elif "CASH" in pos_upper or "WAIT" in pos_upper:
     risk_status = "RISK OFF"
-    risk_color = "#94a3b8" # Slate
+    risk_color = "#94a3b8"
     bar_gradient = "linear-gradient(90deg, #334155, #64748b)"
     alloc_legend_html = f'<span style="color: #94a3b8;">CASH 100%</span>'
     shadow_color = "rgba(148, 163, 184, 0.2)"
     alloc_box_shadow = "0 0 25px rgba(148, 163, 184, 0.15)"
 
 else:
-    # Default/Risk On (Cyan for generic assets like BTC/ETH if they appear)
     risk_status = "RISK ON"
-    risk_color = "#22d3ee" # Neon Cyan
+    risk_color = "#22d3ee"
     bar_gradient = "linear-gradient(90deg, #0099FF, #00F0FF)"
     alloc_legend_html = f'<span style="color: #00F0FF;">{pos_upper} 100%</span>'
     shadow_color = "rgba(0, 240, 255, 0.6)"
@@ -337,6 +288,9 @@ else:
 
 
 # === LAYOUT STRUCTURE ===
+
+# Get current time for display
+fetch_time = datetime.now(timezone.utc).strftime('%H:%M UTC')
 
 st.markdown(f"""
 <div style="width: 100%;">
@@ -347,7 +301,7 @@ st.markdown(f"""
                 <div class="ping-dot"></div>
                 <span>Live Model</span>
             </div>
-            <div class="update-text">Upd: {last_update} UTC</div>
+            <div class="update-text">Data: {last_update} | Fetched: {fetch_time}</div>
         </div>
     </div>
     <div class="lorem-text">
@@ -428,7 +382,7 @@ fig.add_trace(go.Scatter(
     name='System', 
     line=dict(color='#ffffff', width=1.5),
     showlegend=True, 
-    customdata=states, # Passing state data for hover
+    customdata=states,
     hovertemplate="<b>System: %{y:.2f}</b><br>Alloc: %{customdata}<extra></extra>"
 ))
 
@@ -499,7 +453,6 @@ st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 c1, c2, c3 = st.columns([5, 3, 4])
 
 with c1:
-    # Added 'pill-glow-cyan' class to Net Profit
     st.markdown(f"""
     <div class="pill-container">
         <div class="floating-pill pill-glow-cyan">
@@ -549,7 +502,7 @@ with c3:
     </div>
     """, unsafe_allow_html=True)
 
-# --- AUTO-REFRESH LOOP (Bottom of script) ---
+# --- AUTO-REFRESH LOOP ---
 if auto_refresh:
     time.sleep(refresh_rate)
     st.rerun()
