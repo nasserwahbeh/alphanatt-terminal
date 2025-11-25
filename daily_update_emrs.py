@@ -142,12 +142,12 @@ def run_update():
     aligned_closes = aligned_closes[aligned_closes.index >= DOWNLOAD_START_DATE]
     
     crypto_cols = [c for c in aligned_closes.columns if c != "GOLD" and c in ASSETS]
-    market_index = aligned_closes[crypto_cols].mean(axis=1, skipna=True)
-
+    #market_index = aligned_closes[crypto_cols].mean(axis=1, skipna=True)
+    market_index = aligned_closes["BTC"]
     # 2. Pre-calculate Indicators
     print("Calculating Indicators...")
     
-    market_laguerre = calc_laguerre_adaptive(market_index)
+    market_laguerre = calc_laguerre_adaptive(aligned_closes["BTC"])
     market_risk_on = (market_laguerre > 0)
     
     asset_trends = {}
