@@ -54,8 +54,13 @@ def fetch_ohlcv_binance(symbol: str, timeframe: str, since_hours: int) -> pd.Dat
     Returns:
         DataFrame with Open, High, Low, Close columns
     """
-    exchange = ccxt.binance({'enableRateLimit': True})
-    
+    # print(f"DEBUG: fetch_ohlcv_binance called for {symbol}, tf={timeframe}, hours={since_hours}")
+    try:
+        exchange = ccxt.binance({'enableRateLimit': True})
+    except Exception as e:
+        print(f"DEBUG: Failed to init exchange: {e}")
+        raise
+
     # Calculate start timestamp
     since_dt = datetime.now(timezone.utc) - timedelta(hours=since_hours + 24)
     since_ms = int(since_dt.timestamp() * 1000)
@@ -301,63 +306,55 @@ def calculate_liquidation_heatmap(
     # Normalize
     if heatmap.max() > 0:
         heatmap = heatmap / heatmap.max()
-    
-    # Apply power transform for contrast
-    heatmap = np.power(heatmap, 0.7)
-    
-    # Find liquidation zones
-    final_col = heatmap[-1, :]
+        
+    # Find significant liquidation zones (peaks in the latest heatmap slice)
+    latest_heatmap = heatmap[-1, :]
     current_bucket = int((current_price - price_min) / price_step)
     current_bucket = min(max(current_bucket, 0), price_buckets - 1)
     
-    # Long zone (below current price)
+    # Long zone (below price)
     long_zone = None
-    if current_bucket > 5:
-        below = final_col[:current_bucket]
-        if len(below) > 0 and np.max(below) > 0.1:
-            peak_idx = np.argmax(below)
-            long_zone = {
-                'price': price_levels[peak_idx],
-                'intensity': below[peak_idx]
-            }
-    
-    # Short zone (above current price)
+    if current_bucket > 0:
+        below_slice = latest_heatmap[:current_bucket]
+        if below_slice.max() > 0.1:  # Threshold to avoid noise
+            max_idx = below_slice.argmax()
+            long_zone_price = price_levels[max_idx]
+            long_zone = {"price": long_zone_price, "strength": below_slice[max_idx]}
+
+    # Short zone (above price)
     short_zone = None
-    if current_bucket < price_buckets - 5:
-        above = final_col[current_bucket:]
-        if len(above) > 0 and np.max(above) > 0.1:
-            peak_idx = np.argmax(above) + current_bucket
-            short_zone = {
-                'price': price_levels[peak_idx],
-                'intensity': final_col[peak_idx]
-            }
-    
-    # Determine actual interval string for display
-    if resample_hours:
-        interval_str = f"{resample_hours}H"
-    elif ccxt_tf == '1d':
-        interval_str = "1D"
-    else:
-        interval_str = ccxt_tf.upper()
+    if current_bucket < price_buckets - 1:
+        above_slice = latest_heatmap[current_bucket:]
+        if above_slice.max() > 0.1:
+            max_idx = above_slice.argmax() + current_bucket
+            short_zone_price = price_levels[max_idx]
+            short_zone = {"price": short_zone_price, "strength": above_slice[max_idx]}
     
     return {
-        'heatmap': heatmap,
-        'price_levels': price_levels,
-        'timestamps': timestamps,
-        'ohlc': df[['Open', 'High', 'Low', 'Close']],
-        'current_price': current_price,
-        'long_zone': long_zone,
-        'short_zone': short_zone,
-        'interval': interval_str,
-        'n_bars': n_candles,
+        "heatmap": heatmap.T,  # Transpose for plotting (price on y-axis)
+        "price_levels": price_levels,
+        "timestamps": timestamps,
+        "ohlc": df,
+        "current_price": current_price,
+        "price_min": price_min,
+        "price_max": price_max,
+        "long_zone": long_zone,
+        "short_zone": short_zone,
+        "interval": timeframe,
+        "n_bars": n_candles,
     }
 
 
 if __name__ == "__main__":
-    # Test all timeframes
-    for tf in TIMEFRAMES.keys():
-        try:
-            data = calculate_liquidation_heatmap("BTC", timeframe=tf)
-            print(f"{tf}: {data['n_bars']} bars at {data['interval']}, price=${data['current_price']:,.2f}")
-        except Exception as e:
-            print(f"{tf}: ERROR - {e}")
+    print("Testing Liquidation Heatmap calculation...")
+    try:
+        result = calculate_liquidation_heatmap("BTC", "1 month")
+        print(f"Success! Heatmap shape: {result['heatmap'].shape}")
+        print(f"Current Price: {result['current_price']}")
+        print(f"Price Range: {result['price_min']:.2f} - {result['price_max']:.2f}")
+        if result['long_zone']:
+            print(f"Long Zone: {result['long_zone']['price']:.2f}")
+        if result['short_zone']:
+            print(f"Short Zone: {result['short_zone']['price']:.2f}")
+    except Exception as e:
+        print(f"Error: {e}")
