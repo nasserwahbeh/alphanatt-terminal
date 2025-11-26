@@ -1,18 +1,18 @@
 """
 Liquidation Heatmap - CoinGlass Model 2 Style
-Sharp horizontal bands that stream to the right until price crosses them
-Dynamic resolution based on timeframe to maintain ~365 bars
-Uses CCXT/Binance for data, with yfinance fallback
+Uses direct Binance REST API (no CCXT dependency)
+More reliable than yfinance with no data gaps
 """
 
 import numpy as np
 import pandas as pd
+import requests
 from datetime import datetime, timedelta, timezone
 import time
 
 
 # Timeframe configurations
-# Format: (total_hours, ccxt_timeframe, resample_to_hours)
+# Format: (total_hours, binance_interval, resample_to_hours)
 TIMEFRAMES = {
     "12 hour": (12, "5m", None),       # 5m native, ~144 bars
     "24 hour": (24, "5m", None),       # 5m native, ~288 bars
@@ -28,161 +28,139 @@ TIMEFRAMES = {
 
 # Symbol mapping (display name -> Binance symbol)
 SYMBOLS = {
-    "BTC": "BTC/USDT",
-    "ETH": "ETH/USDT",
-    "SOL": "SOL/USDT",
-    "XRP": "XRP/USDT",
-    "BNB": "BNB/USDT",
-    "DOGE": "DOGE/USDT",
-    "ADA": "ADA/USDT",
-    "LINK": "LINK/USDT",
-    "AVAX": "AVAX/USDT",
-    "MATIC": "MATIC/USDT",
+    "BTC": "BTCUSDT",
+    "ETH": "ETHUSDT",
+    "SOL": "SOLUSDT",
+    "XRP": "XRPUSDT",
+    "BNB": "BNBUSDT",
+    "DOGE": "DOGEUSDT",
+    "ADA": "ADAUSDT",
+    "LINK": "LINKUSDT",
+    "AVAX": "AVAXUSDT",
+    "MATIC": "MATICUSDT",
+    "SUI": "SUIUSDT",
+    "HYPE": "HYPEUSDT",
 }
 
-# yfinance symbol mapping (for fallback)
-YF_SYMBOLS = {
-    "BTC": "BTC-USD",
-    "ETH": "ETH-USD",
-    "SOL": "SOL-USD",
-    "XRP": "XRP-USD",
-    "BNB": "BNB-USD",
-    "DOGE": "DOGE-USD",
-    "ADA": "ADA-USD",
-    "LINK": "LINK-USD",
-    "AVAX": "AVAX-USD",
-    "MATIC": "MATIC-USD",
-}
+# Binance API base URL
+BINANCE_API = "https://api.binance.com/api/v3/klines"
 
 
-def fetch_ohlcv_binance(symbol: str, timeframe: str, since_hours: int) -> pd.DataFrame:
+def fetch_binance_klines(symbol: str, interval: str, start_time: int, end_time: int = None, limit: int = 1000) -> list:
     """
-    Fetch OHLCV data from Binance using CCXT.
+    Fetch klines (candlestick) data directly from Binance REST API.
+    No API key needed for public market data.
+    
+    Args:
+        symbol: Binance symbol (e.g., "BTCUSDT")
+        interval: Binance interval (e.g., "1h", "15m", "1d")
+        start_time: Start timestamp in milliseconds
+        end_time: End timestamp in milliseconds (optional)
+        limit: Max candles per request (max 1000)
+    
+    Returns:
+        List of kline data
     """
-    import ccxt
+    params = {
+        "symbol": symbol,
+        "interval": interval,
+        "startTime": start_time,
+        "limit": limit,
+    }
     
-    exchange = ccxt.binance({
-        'enableRateLimit': True,
-        'timeout': 30000,
-    })
+    if end_time:
+        params["endTime"] = end_time
     
-    # Calculate start timestamp
-    since_dt = datetime.now(timezone.utc) - timedelta(hours=since_hours + 24)
-    since_ms = int(since_dt.timestamp() * 1000)
+    response = requests.get(BINANCE_API, params=params, timeout=30)
+    response.raise_for_status()
+    
+    return response.json()
+
+
+def fetch_ohlcv_binance(symbol: str, interval: str, since_hours: int) -> pd.DataFrame:
+    """
+    Fetch complete OHLCV history from Binance using pagination.
+    
+    Args:
+        symbol: Binance symbol (e.g., "BTCUSDT")
+        interval: Binance interval string
+        since_hours: How many hours of history to fetch
+    
+    Returns:
+        DataFrame with Open, High, Low, Close columns
+    """
+    # Calculate timestamps
+    end_dt = datetime.now(timezone.utc)
+    start_dt = end_dt - timedelta(hours=since_hours + 24)
+    
+    start_ms = int(start_dt.timestamp() * 1000)
+    end_ms = int(end_dt.timestamp() * 1000)
     
     all_candles = []
-    limit = 1000
-    max_retries = 3
+    current_start = start_ms
     
-    for attempt in range(max_retries):
+    # Paginate through all data
+    max_iterations = 50  # Safety limit
+    iteration = 0
+    
+    while current_start < end_ms and iteration < max_iterations:
+        iteration += 1
+        
         try:
-            while True:
-                candles = exchange.fetch_ohlcv(symbol, timeframe, since=since_ms, limit=limit)
-                
-                if not candles:
-                    break
-                
-                all_candles.extend(candles)
-                
-                # Move to next batch
-                last_ts = candles[-1][0]
-                since_ms = last_ts + 1
-                
-                # If we got less than limit, we've reached the end
-                if len(candles) < limit:
-                    break
-                
-                # Rate limiting
-                time.sleep(exchange.rateLimit / 1000)
+            klines = fetch_binance_klines(
+                symbol=symbol,
+                interval=interval,
+                start_time=current_start,
+                end_time=end_ms,
+                limit=1000
+            )
             
-            break  # Success, exit retry loop
+            if not klines:
+                break
             
-        except Exception as e:
-            if attempt < max_retries - 1:
-                print(f"Binance attempt {attempt + 1} failed: {e}, retrying...")
-                time.sleep(2)
-            else:
-                raise e
+            all_candles.extend(klines)
+            
+            # Move start to after last candle
+            last_timestamp = klines[-1][0]
+            current_start = last_timestamp + 1
+            
+            # If we got less than limit, we're done
+            if len(klines) < 1000:
+                break
+            
+            # Small delay to be nice to the API
+            time.sleep(0.1)
+            
+        except requests.exceptions.RequestException as e:
+            print(f"Binance API error: {e}")
+            raise
     
     if not all_candles:
         raise ValueError(f"No data returned from Binance for {symbol}")
     
     # Convert to DataFrame
-    df = pd.DataFrame(all_candles, columns=['timestamp', 'Open', 'High', 'Low', 'Close', 'Volume'])
+    # Binance kline format: [open_time, open, high, low, close, volume, close_time, ...]
+    df = pd.DataFrame(all_candles, columns=[
+        'timestamp', 'Open', 'High', 'Low', 'Close', 'Volume',
+        'close_time', 'quote_volume', 'trades', 'taker_buy_base',
+        'taker_buy_quote', 'ignore'
+    ])
+    
+    # Convert types
     df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
+    df['Open'] = df['Open'].astype(float)
+    df['High'] = df['High'].astype(float)
+    df['Low'] = df['Low'].astype(float)
+    df['Close'] = df['Close'].astype(float)
+    
+    # Set index and remove timezone
     df.set_index('timestamp', inplace=True)
-    df.index = df.index.tz_localize(None)  # Remove timezone for consistency
+    df.index = df.index.tz_localize(None)
     
     # Remove duplicates
     df = df[~df.index.duplicated(keep='last')]
     
     return df[['Open', 'High', 'Low', 'Close']]
-
-
-def fetch_ohlcv_yfinance(symbol: str, timeframe: str, since_hours: int) -> pd.DataFrame:
-    """
-    Fallback: Fetch OHLCV data using yfinance.
-    """
-    import yfinance as yf
-    
-    # Map CCXT timeframes to yfinance intervals
-    tf_map = {
-        '1m': '1m', '3m': '5m', '5m': '5m', '15m': '15m', '30m': '30m',
-        '1h': '1h', '2h': '1h', '4h': '1h', '1d': '1d',
-    }
-    yf_interval = tf_map.get(timeframe, '1h')
-    
-    end_date = datetime.now()
-    start_date = end_date - timedelta(hours=since_hours + 24)
-    
-    df = yf.download(
-        symbol,
-        start=start_date,
-        end=end_date,
-        interval=yf_interval,
-        progress=False
-    )
-    
-    if df.empty:
-        raise ValueError(f"No data returned from yfinance for {symbol}")
-    
-    # Handle multi-index columns
-    if isinstance(df.columns, pd.MultiIndex):
-        df.columns = df.columns.get_level_values(0)
-    
-    # Ensure timezone-naive index
-    if df.index.tz is not None:
-        df.index = df.index.tz_localize(None)
-    
-    return df[['Open', 'High', 'Low', 'Close']]
-
-
-def fetch_ohlcv(asset: str, timeframe: str, since_hours: int) -> pd.DataFrame:
-    """
-    Fetch OHLCV data, trying Binance first then yfinance as fallback.
-    """
-    # Get symbols
-    binance_symbol = SYMBOLS.get(asset, f"{asset}/USDT")
-    yf_symbol = YF_SYMBOLS.get(asset, f"{asset}-USD")
-    
-    # Try Binance first
-    try:
-        print(f"Trying Binance for {asset}...")
-        df = fetch_ohlcv_binance(binance_symbol, timeframe, since_hours)
-        print(f"  Success: {len(df)} candles from Binance")
-        return df
-    except Exception as e:
-        print(f"  Binance failed: {e}")
-    
-    # Fallback to yfinance
-    try:
-        print(f"Trying yfinance for {asset}...")
-        df = fetch_ohlcv_yfinance(yf_symbol, timeframe, since_hours)
-        print(f"  Success: {len(df)} candles from yfinance")
-        return df
-    except Exception as e:
-        print(f"  yfinance failed: {e}")
-        raise ValueError(f"Could not fetch data for {asset} from any source")
 
 
 def resample_ohlc(df: pd.DataFrame, hours: int) -> pd.DataFrame:
@@ -199,7 +177,7 @@ def resample_ohlc(df: pd.DataFrame, hours: int) -> pd.DataFrame:
     return resampled
 
 
-def fill_gaps(df: pd.DataFrame, freq: str) -> pd.DataFrame:
+def fill_gaps(df: pd.DataFrame, interval: str) -> pd.DataFrame:
     """
     Fill gaps in OHLC data by creating a complete datetime index
     and forward-filling missing values.
@@ -207,14 +185,14 @@ def fill_gaps(df: pd.DataFrame, freq: str) -> pd.DataFrame:
     if len(df) < 2:
         return df
     
-    # Map CCXT timeframes to pandas frequencies
+    # Map Binance intervals to pandas frequencies
     freq_map = {
         '1m': '1min', '3m': '3min', '5m': '5min', '15m': '15min', '30m': '30min',
         '1h': '1h', '2h': '2h', '4h': '4h', '6h': '6h', '12h': '12h',
         '1d': '1D', '1w': '1W',
     }
     
-    pd_freq = freq_map.get(freq, '1h')
+    pd_freq = freq_map.get(interval, '1h')
     
     try:
         full_index = pd.date_range(
@@ -241,7 +219,7 @@ def calculate_liquidation_heatmap(
     Calculate liquidation heatmap with CoinGlass Model 2 style.
     
     Args:
-        symbol: Asset symbol (e.g., "BTC", "ETH") - NOT the full pair
+        symbol: Asset symbol (e.g., "BTC", "ETH")
         timeframe: One of the TIMEFRAMES keys
         price_buckets: Number of price levels for the heatmap
     
@@ -252,10 +230,11 @@ def calculate_liquidation_heatmap(
     if timeframe not in TIMEFRAMES:
         timeframe = "1 month"
     
-    total_hours, ccxt_tf, resample_hours = TIMEFRAMES[timeframe]
+    total_hours, binance_interval, resample_hours = TIMEFRAMES[timeframe]
     
-    # Clean up symbol format (handle both "BTC" and "BTC-USD" formats)
-    clean_symbol = symbol.replace("-USD", "").replace("/USDT", "").upper()
+    # Clean up symbol format and get Binance symbol
+    clean_symbol = symbol.replace("-USD", "").replace("/USDT", "").replace("USDT", "").upper()
+    binance_symbol = SYMBOLS.get(clean_symbol, f"{clean_symbol}USDT")
     
     # Leverage levels with weights
     leverage_configs = [
@@ -272,14 +251,16 @@ def calculate_liquidation_heatmap(
         (125, 0.15),
     ]
     
-    # Fetch data (with automatic fallback)
-    df = fetch_ohlcv(clean_symbol, ccxt_tf, total_hours + 72)
+    # Fetch data from Binance
+    print(f"Fetching {binance_symbol} from Binance...")
+    df = fetch_ohlcv_binance(binance_symbol, binance_interval, total_hours + 72)
+    print(f"  Got {len(df)} candles")
     
     if df.empty:
         raise ValueError(f"Could not fetch data for {symbol}")
     
     # STEP 1: Fill gaps in raw data BEFORE resampling
-    df = fill_gaps(df, ccxt_tf)
+    df = fill_gaps(df, binance_interval)
     
     # STEP 2: Resample if needed
     if resample_hours is not None:
@@ -289,13 +270,13 @@ def calculate_liquidation_heatmap(
     # STEP 3: Limit to target number of bars
     if resample_hours:
         target_bars = int(total_hours / resample_hours)
-    elif ccxt_tf == '1d':
+    elif binance_interval == '1d':
         target_bars = int(total_hours / 24)
-    elif ccxt_tf.endswith('m'):
-        mins = int(ccxt_tf.replace('m', ''))
+    elif binance_interval.endswith('m'):
+        mins = int(binance_interval.replace('m', ''))
         target_bars = int(total_hours * 60 / mins)
-    elif ccxt_tf.endswith('h'):
-        hrs = int(ccxt_tf.replace('h', ''))
+    elif binance_interval.endswith('h'):
+        hrs = int(binance_interval.replace('h', ''))
         target_bars = int(total_hours / hrs)
     else:
         target_bars = 365
@@ -416,10 +397,10 @@ def calculate_liquidation_heatmap(
     # Determine actual interval string for display
     if resample_hours:
         interval_str = f"{resample_hours}H"
-    elif ccxt_tf == '1d':
+    elif binance_interval == '1d':
         interval_str = "1D"
     else:
-        interval_str = ccxt_tf.upper()
+        interval_str = binance_interval.upper()
     
     return {
         'heatmap': heatmap,
@@ -435,7 +416,7 @@ def calculate_liquidation_heatmap(
 
 
 if __name__ == "__main__":
-    # Test all timeframes
+    # Test
     for tf in ["1 week", "1 month"]:
         try:
             data = calculate_liquidation_heatmap("BTC", timeframe=tf)
