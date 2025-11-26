@@ -7,3 +7,4 @@ plotly
 tqdm
 scikit-learn
 ccxt
+requests

@@ -2,12 +2,11 @@
 Liquidation Heatmap - CoinGlass Model 2 Style
 Sharp horizontal bands that stream to the right until price crosses them
 Dynamic resolution based on timeframe to maintain ~365 bars
-Uses CCXT/Binance for data
+Uses CCXT/Binance for data, with yfinance fallback
 """
 
 import numpy as np
 import pandas as pd
-import ccxt
 from datetime import datetime, timedelta, timezone
 import time
 
@@ -41,59 +40,72 @@ SYMBOLS = {
     "MATIC": "MATIC/USDT",
 }
 
+# yfinance symbol mapping (for fallback)
+YF_SYMBOLS = {
+    "BTC": "BTC-USD",
+    "ETH": "ETH-USD",
+    "SOL": "SOL-USD",
+    "XRP": "XRP-USD",
+    "BNB": "BNB-USD",
+    "DOGE": "DOGE-USD",
+    "ADA": "ADA-USD",
+    "LINK": "LINK-USD",
+    "AVAX": "AVAX-USD",
+    "MATIC": "MATIC-USD",
+}
+
 
 def fetch_ohlcv_binance(symbol: str, timeframe: str, since_hours: int) -> pd.DataFrame:
     """
     Fetch OHLCV data from Binance using CCXT.
-    
-    Args:
-        symbol: Trading pair (e.g., "BTC/USDT")
-        timeframe: CCXT timeframe string (e.g., "1h", "15m", "1d")
-        since_hours: How many hours of history to fetch
-    
-    Returns:
-        DataFrame with Open, High, Low, Close columns
     """
-    # print(f"DEBUG: fetch_ohlcv_binance called for {symbol}, tf={timeframe}, hours={since_hours}")
-    try:
-        exchange = ccxt.binance({'enableRateLimit': True})
-    except Exception as e:
-        print(f"DEBUG: Failed to init exchange: {e}")
-        raise
-
+    import ccxt
+    
+    exchange = ccxt.binance({
+        'enableRateLimit': True,
+        'timeout': 30000,
+    })
+    
     # Calculate start timestamp
     since_dt = datetime.now(timezone.utc) - timedelta(hours=since_hours + 24)
     since_ms = int(since_dt.timestamp() * 1000)
     
     all_candles = []
     limit = 1000
+    max_retries = 3
     
-    while True:
+    for attempt in range(max_retries):
         try:
-            candles = exchange.fetch_ohlcv(symbol, timeframe, since=since_ms, limit=limit)
+            while True:
+                candles = exchange.fetch_ohlcv(symbol, timeframe, since=since_ms, limit=limit)
+                
+                if not candles:
+                    break
+                
+                all_candles.extend(candles)
+                
+                # Move to next batch
+                last_ts = candles[-1][0]
+                since_ms = last_ts + 1
+                
+                # If we got less than limit, we've reached the end
+                if len(candles) < limit:
+                    break
+                
+                # Rate limiting
+                time.sleep(exchange.rateLimit / 1000)
             
-            if not candles:
-                break
-            
-            all_candles.extend(candles)
-            
-            # Move to next batch
-            last_ts = candles[-1][0]
-            since_ms = last_ts + 1
-            
-            # If we got less than limit, we've reached the end
-            if len(candles) < limit:
-                break
-            
-            # Rate limiting
-            time.sleep(exchange.rateLimit / 1000)
+            break  # Success, exit retry loop
             
         except Exception as e:
-            print(f"Error fetching {symbol}: {e}")
-            break
+            if attempt < max_retries - 1:
+                print(f"Binance attempt {attempt + 1} failed: {e}, retrying...")
+                time.sleep(2)
+            else:
+                raise e
     
     if not all_candles:
-        raise ValueError(f"Could not fetch data for {symbol}")
+        raise ValueError(f"No data returned from Binance for {symbol}")
     
     # Convert to DataFrame
     df = pd.DataFrame(all_candles, columns=['timestamp', 'Open', 'High', 'Low', 'Close', 'Volume'])
@@ -105,6 +117,72 @@ def fetch_ohlcv_binance(symbol: str, timeframe: str, since_hours: int) -> pd.Dat
     df = df[~df.index.duplicated(keep='last')]
     
     return df[['Open', 'High', 'Low', 'Close']]
+
+
+def fetch_ohlcv_yfinance(symbol: str, timeframe: str, since_hours: int) -> pd.DataFrame:
+    """
+    Fallback: Fetch OHLCV data using yfinance.
+    """
+    import yfinance as yf
+    
+    # Map CCXT timeframes to yfinance intervals
+    tf_map = {
+        '1m': '1m', '3m': '5m', '5m': '5m', '15m': '15m', '30m': '30m',
+        '1h': '1h', '2h': '1h', '4h': '1h', '1d': '1d',
+    }
+    yf_interval = tf_map.get(timeframe, '1h')
+    
+    end_date = datetime.now()
+    start_date = end_date - timedelta(hours=since_hours + 24)
+    
+    df = yf.download(
+        symbol,
+        start=start_date,
+        end=end_date,
+        interval=yf_interval,
+        progress=False
+    )
+    
+    if df.empty:
+        raise ValueError(f"No data returned from yfinance for {symbol}")
+    
+    # Handle multi-index columns
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+    
+    # Ensure timezone-naive index
+    if df.index.tz is not None:
+        df.index = df.index.tz_localize(None)
+    
+    return df[['Open', 'High', 'Low', 'Close']]
+
+
+def fetch_ohlcv(asset: str, timeframe: str, since_hours: int) -> pd.DataFrame:
+    """
+    Fetch OHLCV data, trying Binance first then yfinance as fallback.
+    """
+    # Get symbols
+    binance_symbol = SYMBOLS.get(asset, f"{asset}/USDT")
+    yf_symbol = YF_SYMBOLS.get(asset, f"{asset}-USD")
+    
+    # Try Binance first
+    try:
+        print(f"Trying Binance for {asset}...")
+        df = fetch_ohlcv_binance(binance_symbol, timeframe, since_hours)
+        print(f"  Success: {len(df)} candles from Binance")
+        return df
+    except Exception as e:
+        print(f"  Binance failed: {e}")
+    
+    # Fallback to yfinance
+    try:
+        print(f"Trying yfinance for {asset}...")
+        df = fetch_ohlcv_yfinance(yf_symbol, timeframe, since_hours)
+        print(f"  Success: {len(df)} candles from yfinance")
+        return df
+    except Exception as e:
+        print(f"  yfinance failed: {e}")
+        raise ValueError(f"Could not fetch data for {asset} from any source")
 
 
 def resample_ohlc(df: pd.DataFrame, hours: int) -> pd.DataFrame:
@@ -176,10 +254,8 @@ def calculate_liquidation_heatmap(
     
     total_hours, ccxt_tf, resample_hours = TIMEFRAMES[timeframe]
     
-    # Get Binance symbol from display name
-    # Handle both "BTC" and "BTC-USD" formats for backwards compatibility
+    # Clean up symbol format (handle both "BTC" and "BTC-USD" formats)
     clean_symbol = symbol.replace("-USD", "").replace("/USDT", "").upper()
-    binance_symbol = SYMBOLS.get(clean_symbol, f"{clean_symbol}/USDT")
     
     # Leverage levels with weights
     leverage_configs = [
@@ -196,8 +272,8 @@ def calculate_liquidation_heatmap(
         (125, 0.15),
     ]
     
-    # Fetch data from Binance
-    df = fetch_ohlcv_binance(binance_symbol, ccxt_tf, total_hours + 72)
+    # Fetch data (with automatic fallback)
+    df = fetch_ohlcv(clean_symbol, ccxt_tf, total_hours + 72)
     
     if df.empty:
         raise ValueError(f"Could not fetch data for {symbol}")
@@ -306,55 +382,63 @@ def calculate_liquidation_heatmap(
     # Normalize
     if heatmap.max() > 0:
         heatmap = heatmap / heatmap.max()
-        
-    # Find significant liquidation zones (peaks in the latest heatmap slice)
-    latest_heatmap = heatmap[-1, :]
+    
+    # Apply power transform for contrast
+    heatmap = np.power(heatmap, 0.7)
+    
+    # Find liquidation zones
+    final_col = heatmap[-1, :]
     current_bucket = int((current_price - price_min) / price_step)
     current_bucket = min(max(current_bucket, 0), price_buckets - 1)
     
-    # Long zone (below price)
+    # Long zone (below current price)
     long_zone = None
-    if current_bucket > 0:
-        below_slice = latest_heatmap[:current_bucket]
-        if below_slice.max() > 0.1:  # Threshold to avoid noise
-            max_idx = below_slice.argmax()
-            long_zone_price = price_levels[max_idx]
-            long_zone = {"price": long_zone_price, "strength": below_slice[max_idx]}
-
-    # Short zone (above price)
+    if current_bucket > 5:
+        below = final_col[:current_bucket]
+        if len(below) > 0 and np.max(below) > 0.1:
+            peak_idx = np.argmax(below)
+            long_zone = {
+                'price': price_levels[peak_idx],
+                'intensity': below[peak_idx]
+            }
+    
+    # Short zone (above current price)
     short_zone = None
-    if current_bucket < price_buckets - 1:
-        above_slice = latest_heatmap[current_bucket:]
-        if above_slice.max() > 0.1:
-            max_idx = above_slice.argmax() + current_bucket
-            short_zone_price = price_levels[max_idx]
-            short_zone = {"price": short_zone_price, "strength": above_slice[max_idx]}
+    if current_bucket < price_buckets - 5:
+        above = final_col[current_bucket:]
+        if len(above) > 0 and np.max(above) > 0.1:
+            peak_idx = np.argmax(above) + current_bucket
+            short_zone = {
+                'price': price_levels[peak_idx],
+                'intensity': final_col[peak_idx]
+            }
+    
+    # Determine actual interval string for display
+    if resample_hours:
+        interval_str = f"{resample_hours}H"
+    elif ccxt_tf == '1d':
+        interval_str = "1D"
+    else:
+        interval_str = ccxt_tf.upper()
     
     return {
-        "heatmap": heatmap.T,  # Transpose for plotting (price on y-axis)
-        "price_levels": price_levels,
-        "timestamps": timestamps,
-        "ohlc": df,
-        "current_price": current_price,
-        "price_min": price_min,
-        "price_max": price_max,
-        "long_zone": long_zone,
-        "short_zone": short_zone,
-        "interval": timeframe,
-        "n_bars": n_candles,
+        'heatmap': heatmap,
+        'price_levels': price_levels,
+        'timestamps': timestamps,
+        'ohlc': df[['Open', 'High', 'Low', 'Close']],
+        'current_price': current_price,
+        'long_zone': long_zone,
+        'short_zone': short_zone,
+        'interval': interval_str,
+        'n_bars': n_candles,
     }
 
 
 if __name__ == "__main__":
-    print("Testing Liquidation Heatmap calculation...")
-    try:
-        result = calculate_liquidation_heatmap("BTC", "1 month")
-        print(f"Success! Heatmap shape: {result['heatmap'].shape}")
-        print(f"Current Price: {result['current_price']}")
-        print(f"Price Range: {result['price_min']:.2f} - {result['price_max']:.2f}")
-        if result['long_zone']:
-            print(f"Long Zone: {result['long_zone']['price']:.2f}")
-        if result['short_zone']:
-            print(f"Short Zone: {result['short_zone']['price']:.2f}")
-    except Exception as e:
-        print(f"Error: {e}")
+    # Test all timeframes
+    for tf in ["1 week", "1 month"]:
+        try:
+            data = calculate_liquidation_heatmap("BTC", timeframe=tf)
+            print(f"{tf}: {data['n_bars']} bars at {data['interval']}, price=${data['current_price']:,.2f}")
+        except Exception as e:
+            print(f"{tf}: ERROR - {e}")

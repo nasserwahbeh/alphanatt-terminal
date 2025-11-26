@@ -1,6 +1,6 @@
 """
 Liquidation Heatmap Dashboard - CoinGlass Style
-Uses CCXT/Binance for data
+Uses CCXT/Binance with yfinance fallback
 FIXED: Uses integer indices for heatmap to prevent gaps
 """
 
@@ -117,15 +117,23 @@ st.markdown("---")
 
 
 # --- LOAD DATA ---
-@st.cache_data(ttl=300)
+@st.cache_data(ttl=300, show_spinner=False)
 def load_data(sym, tf):
     return calculate_liquidation_heatmap(sym, timeframe=tf)
 
 try:
-    with st.spinner("Fetching data from Binance..."):
+    with st.spinner(f"Fetching {symbol} data..."):
         data = load_data(symbol, selected_timeframe)
 except Exception as e:
-    st.error(f"Error: {e}")
+    st.error(f"❌ Error loading data: {e}")
+    st.info("""
+    **Troubleshooting:**
+    - Check your internet connection
+    - Binance may be temporarily unavailable in your region
+    - Try refreshing the page
+    
+    The system will automatically try yfinance as a fallback.
+    """)
     st.stop()
 
 heatmap = data['heatmap']
@@ -294,4 +302,4 @@ st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 
 
 # --- FOOTER ---
-st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • Binance Data • {selected_timeframe}")
+st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • {selected_timeframe}")
