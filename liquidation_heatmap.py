@@ -23,7 +23,7 @@ TIMEFRAMES = {
     "3 month": (2160, "1h", 6),
     "6 month": (4320, "1h", 12),
     "1 year": (8760, "1d", None),
-    "2 year": (17520, "2d", None),
+    "2 year": (17520, "2d", 48),
 }
 
 # Symbol mapping
