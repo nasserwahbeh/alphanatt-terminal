@@ -67,7 +67,7 @@ except Exception as e:
 aligned = df_close.ffill()
 aligned = aligned[aligned.index >= DOWNLOAD_START]
 crypto_cols = [c for c in aligned.columns if c != "GOLD" and c in ASSETS]
-market_index = aligned[crypto_cols].mean(axis=1, skipna=True)
+market_index = aligned["BTC"]
 
 # ==========================================
 # 3. HELPER FUNCTIONS
