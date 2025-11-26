@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Optional, Tuple, List, Dict
 from datetime import datetime, timedelta
 import warnings
+import time
 
 warnings.filterwarnings("ignore")
 
@@ -704,38 +705,100 @@ class BitcoinDCATool:
 
 
 # =============================================================================
-# DATA FETCHING
+# DATA FETCHING (with exchange fallback)
 # =============================================================================
 
-def fetch_bitcoin_data(days: int = 1500) -> pd.DataFrame:
-    """Fetch Bitcoin OHLCV data using CCXT."""
+def get_exchange():
+    """Get a working exchange - tries multiple options."""
+    import ccxt
+    
+    exchanges_to_try = [
+        ('binance', {}),
+        ('binanceus', {}),
+        ('kraken', {}),
+        ('coinbasepro', {}),
+        ('bybit', {}),
+    ]
+    
+    last_error = None
+    for exchange_id, config in exchanges_to_try:
+        try:
+            exchange_class = getattr(ccxt, exchange_id)
+            exchange = exchange_class({
+                'enableRateLimit': True,
+                'timeout': 30000,
+                **config
+            })
+            exchange.load_markets()
+            print(f"Using exchange: {exchange_id}")
+            return exchange, exchange_id
+        except Exception as e:
+            print(f"  {exchange_id} failed: {e}")
+            last_error = e
+            continue
+    
+    raise Exception(f"No working exchange found. Last error: {last_error}")
+
+
+def fetch_bitcoin_data(days: int = 1500, max_retries: int = 3) -> pd.DataFrame:
+    """Fetch Bitcoin OHLCV data using CCXT with exchange fallback."""
     import ccxt
     from datetime import datetime, timezone
     
-    exchange = ccxt.binance({'enableRateLimit': True})
-    
-    since = exchange.parse8601(
-        (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    )
-    
-    all_candles = []
-    limit = 1000
-    
-    while True:
-        candles = exchange.fetch_ohlcv('BTC/USDT', '1d', since=since, limit=limit)
-        if not candles:
-            break
-        all_candles.extend(candles)
-        since = candles[-1][0] + 1
-        if len(candles) < limit:
-            break
-    
-    df = pd.DataFrame(all_candles, columns=['timestamp', 'Open', 'High', 'Low', 'Close', 'Volume'])
-    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
-    df.set_index('timestamp', inplace=True)
-    df.index = df.index.tz_localize(None)
-    
-    return df
+    for attempt in range(max_retries):
+        try:
+            exchange, exchange_id = get_exchange()
+            
+            # Symbol mapping per exchange
+            symbol_map = {
+                'binance': 'BTC/USDT',
+                'binanceus': 'BTC/USDT',
+                'kraken': 'BTC/USD',
+                'coinbasepro': 'BTC/USD',
+                'bybit': 'BTC/USDT',
+            }
+            
+            symbol = symbol_map.get(exchange_id, 'BTC/USDT')
+            
+            since = exchange.parse8601(
+                (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+            )
+            
+            all_candles = []
+            limit = 1000
+            
+            while True:
+                try:
+                    candles = exchange.fetch_ohlcv(symbol, '1d', since=since, limit=limit)
+                    if not candles:
+                        break
+                    all_candles.extend(candles)
+                    since = candles[-1][0] + 1
+                    if len(candles) < limit:
+                        break
+                    time.sleep(exchange.rateLimit / 1000)
+                except Exception as e:
+                    print(f"Fetch error: {e}")
+                    break
+            
+            if not all_candles:
+                raise ValueError(f"No data fetched from {exchange_id}")
+            
+            df = pd.DataFrame(all_candles, columns=['timestamp', 'Open', 'High', 'Low', 'Close', 'Volume'])
+            df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
+            df.set_index('timestamp', inplace=True)
+            df.index = df.index.tz_localize(None)
+            df = df[~df.index.duplicated(keep='last')]
+            
+            print(f"Fetched {len(df)} candles from {exchange_id}")
+            return df
+            
+        except Exception as e:
+            print(f"Attempt {attempt + 1} failed: {e}")
+            if attempt < max_retries - 1:
+                time.sleep(2)  # Wait before retry
+            else:
+                raise
 
 
 if __name__ == "__main__":

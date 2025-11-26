@@ -1,763 +1,759 @@
 """
-Bitcoin DCA Tool - Valuation-Based Dollar Cost Averaging
-=========================================================
-Aggregates multiple technical indicators into a Z-score valuation oscillator
-Uses ML (KNN similarity matching) to determine optimal DCA periods
-Provides adaptive DCA signals based on changing market conditions
+Bitcoin DCA Tool Dashboard Page
+================================
+Visualizes valuation-based DCA signals with ML-optimized periods
+Features both Medium-Term and Long-Term views
 """
 
-import numpy as np
+import streamlit as st
 import pandas as pd
-import pandas_ta as ta
-from sklearn.neighbors import NearestNeighbors
-from sklearn.preprocessing import StandardScaler
-from dataclasses import dataclass
-from typing import Optional, Tuple, List, Dict
-from datetime import datetime, timedelta
-import warnings
+import numpy as np
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import sys
+import os
+from datetime import datetime, timezone
+import time
 
-warnings.filterwarnings("ignore")
+# --- PATH SETUP ---
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from utils import inject_custom_css
+from dca_tool import BitcoinDCATool, fetch_bitcoin_data
 
+# --- PAGE CONFIG ---
+st.set_page_config(
+    page_title="DCA Tool | COCKPIT",
+    page_icon="💰",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
 
-# =============================================================================
-# DATA CLASSES
-# =============================================================================
+# --- INJECT THEME ---
+inject_custom_css()
 
-@dataclass
-class DCASignal:
-    """Represents a DCA signal with all relevant information."""
-    signal_type: str  # 'BUY', 'SELL', 'NONE'
-    signal_status: str  # 'START', 'CONTINUE', 'NONE'
-    valuation_zscore: float
-    valuation_label: str  # 'Strongly Undervalued', 'Undervalued', etc.
+# --- PAGE-SPECIFIC CSS ---
+st.markdown("""
+<style>
+    /* Signal Cards */
+    .dca-card {
+        background: rgba(255, 255, 255, 0.02);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        padding: 24px;
+        margin-bottom: 16px;
+        position: relative;
+        overflow: hidden;
+    }
     
-    # Original DCA parameters (from signal start)
-    original_dca_days: int
-    original_daily_pct: float
-    days_elapsed: int
-    pct_allocated: float
+    .dca-card.buy {
+        border-left: 4px solid #22d3ee;
+        box-shadow: 0 0 40px rgba(34, 211, 238, 0.15);
+    }
     
-    # Current adaptive DCA parameters
-    remaining_days: int
-    remaining_pct: float
-    current_daily_pct: float
+    .dca-card.sell {
+        border-left: 4px solid #f97316;
+        box-shadow: 0 0 40px rgba(249, 115, 22, 0.15);
+    }
     
-    # For late starters
-    late_start_days: int
-    late_start_daily_pct: float
+    .dca-card.none {
+        border-left: 4px solid #64748b;
+    }
     
-    # Confidence and context
-    confidence: float  # 0-1
-    similar_periods_count: int
-    avg_return_similar: float
-
-
-@dataclass
-class ValuationResult:
-    """Result of valuation calculation."""
-    composite_zscore: float
-    label: str
-    color: str
-    individual_zscores: Dict[str, float]
-
-
-# =============================================================================
-# VALUATION INDICATOR - AGGREGATES MULTIPLE TECHNICAL INDICATORS
-# =============================================================================
-
-class BitcoinValuationIndicator:
-    """
-    Aggregates multiple technical indicators into a single Z-score valuation.
-    Similar to the VALOREM indicator shown in the reference image.
-    """
+    .dca-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+    }
     
-    def __init__(self, lookback_zscore: int = 252):
-        """
-        Args:
-            lookback_zscore: Period for calculating Z-scores (default 252 = ~1 year)
-        """
-        self.lookback = lookback_zscore
-        
-    def calculate_zscore(self, series: pd.Series, window: int = None) -> pd.Series:
-        """Calculate rolling Z-score of a series."""
-        window = window or self.lookback
-        mean = series.rolling(window).mean()
-        std = series.rolling(window).std()
-        return (series - mean) / std.replace(0, np.nan)
+    .dca-timeframe {
+        font-size: 11px;
+        font-weight: 800;
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+    }
     
-    def calculate_all_indicators(self, df: pd.DataFrame) -> pd.DataFrame:
-        """
-        Calculate all component indicators and their Z-scores.
-        
-        Args:
-            df: DataFrame with OHLCV data (columns: Open, High, Low, Close, Volume)
-        
-        Returns:
-            DataFrame with all indicator Z-scores
-        """
-        close = df['Close']
-        high = df['High']
-        low = df['Low']
-        volume = df.get('Volume', pd.Series(0, index=df.index))
-        
-        indicators = {}
-        
-        # 1. RSI Z-score
-        rsi = ta.rsi(close, length=14)
-        indicators['RSI_Z'] = self.calculate_zscore(rsi)
-        
-        # 2. MACD Histogram Z-score
-        macd = ta.macd(close)
-        if macd is not None and 'MACDh_12_26_9' in macd.columns:
-            indicators['MACD_Z'] = self.calculate_zscore(macd['MACDh_12_26_9'])
-        
-        # 3. Bollinger Band %B Z-score
-        bbands = ta.bbands(close, length=20)
-        if bbands is not None and 'BBP_20_2.0' in bbands.columns:
-            indicators['BB_PCT_Z'] = self.calculate_zscore(bbands['BBP_20_2.0'])
-        
-        # 4. CCI Z-score (already a Z-score-like indicator)
-        cci = ta.cci(high, low, close, length=20)
-        indicators['CCI_Z'] = self.calculate_zscore(cci)
-        
-        # 5. Stochastic %K Z-score
-        stoch = ta.stoch(high, low, close)
-        if stoch is not None and 'STOCHk_14_3_3' in stoch.columns:
-            indicators['STOCH_Z'] = self.calculate_zscore(stoch['STOCHk_14_3_3'])
-        
-        # 6. Williams %R Z-score
-        willr = ta.willr(high, low, close, length=14)
-        indicators['WILLR_Z'] = self.calculate_zscore(willr)
-        
-        # 7. Price vs SMA (multiple timeframes)
-        for period in [20, 50, 200]:
-            sma = ta.sma(close, length=period)
-            pct_from_sma = (close - sma) / sma * 100
-            indicators[f'SMA{period}_Z'] = self.calculate_zscore(pct_from_sma)
-        
-        # 8. ROC (Rate of Change) Z-score
-        roc = ta.roc(close, length=10)
-        indicators['ROC_Z'] = self.calculate_zscore(roc)
-        
-        # 9. Momentum Z-score
-        mom = ta.mom(close, length=10)
-        indicators['MOM_Z'] = self.calculate_zscore(mom)
-        
-        # 10. TEMA Z-score (deviation from TEMA)
-        tema = ta.tema(close, length=30)
-        tema_dev = (close - tema) / tema * 100
-        indicators['TEMA_Z'] = self.calculate_zscore(tema_dev)
-        
-        # 11. Chande Momentum Oscillator Z-score
-        cmo = ta.cmo(close, length=14)
-        indicators['CMO_Z'] = self.calculate_zscore(cmo)
-        
-        # 12. Ultimate Oscillator Z-score
-        uo = ta.uo(high, low, close)
-        indicators['UO_Z'] = self.calculate_zscore(uo)
-        
-        # 13. Relative Volatility (ATR-based)
-        atr = ta.atr(high, low, close, length=14)
-        rel_vol = atr / close * 100
-        indicators['ATR_Z'] = self.calculate_zscore(rel_vol)
-        
-        # 14. Price Disparity (from EMA)
-        ema21 = ta.ema(close, length=21)
-        disparity = (close - ema21) / ema21 * 100
-        indicators['DISPARITY_Z'] = self.calculate_zscore(disparity)
-        
-        # 15. MFI Z-score (if volume available)
-        if volume.sum() > 0:
-            mfi = ta.mfi(high, low, close, volume, length=14)
-            indicators['MFI_Z'] = self.calculate_zscore(mfi)
-        
-        # 16. Sharpe-like metric (rolling return / rolling std)
-        returns = close.pct_change()
-        rolling_sharpe = returns.rolling(20).mean() / returns.rolling(20).std()
-        indicators['SHARPE_Z'] = self.calculate_zscore(rolling_sharpe)
-        
-        return pd.DataFrame(indicators)
+    .dca-signal-badge {
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+    }
     
-    def calculate_composite_valuation(
-        self, 
-        df: pd.DataFrame,
-        timeframe: str = 'medium'  # 'medium' or 'long'
-    ) -> Tuple[pd.Series, pd.DataFrame]:
-        """
-        Calculate composite valuation Z-score.
-        
-        Args:
-            df: OHLCV DataFrame
-            timeframe: 'medium' (252-day lookback) or 'long' (504-day lookback)
-        
-        Returns:
-            Tuple of (composite_zscore Series, individual indicators DataFrame)
-        """
-        # Adjust lookback based on timeframe
-        if timeframe == 'long':
-            self.lookback = 504  # ~2 years
-        else:
-            self.lookback = 252  # ~1 year
-        
-        # Calculate all indicators
-        indicators_df = self.calculate_all_indicators(df)
-        
-        # Weights for different indicators (can be tuned)
-        weights = {
-            'RSI_Z': 1.0,
-            'MACD_Z': 1.0,
-            'BB_PCT_Z': 1.2,
-            'CCI_Z': 0.8,
-            'STOCH_Z': 0.9,
-            'WILLR_Z': 0.9,
-            'SMA20_Z': 1.0,
-            'SMA50_Z': 1.1,
-            'SMA200_Z': 1.3,
-            'ROC_Z': 0.8,
-            'MOM_Z': 0.8,
-            'TEMA_Z': 1.0,
-            'CMO_Z': 0.9,
-            'UO_Z': 0.8,
-            'ATR_Z': 0.7,
-            'DISPARITY_Z': 1.0,
-            'MFI_Z': 1.0,
-            'SHARPE_Z': 1.1,
-        }
-        
-        # Calculate weighted average
-        weighted_sum = pd.Series(0.0, index=df.index)
-        total_weight = 0
-        
-        for col in indicators_df.columns:
-            if col in weights:
-                # Invert certain indicators so negative = undervalued
-                invert = col in ['ATR_Z']  # High volatility = more undervalued opportunity
-                
-                indicator = indicators_df[col].fillna(0)
-                if invert:
-                    indicator = -indicator
-                
-                weighted_sum += indicator * weights[col]
-                total_weight += weights[col]
-        
-        composite = weighted_sum / total_weight
-        
-        # Invert so negative = undervalued, positive = overvalued
-        composite = -composite
-        
-        return composite, indicators_df
+    .badge-buy-start {
+        background: linear-gradient(135deg, rgba(34, 211, 238, 0.3), rgba(34, 211, 238, 0.1));
+        color: #22d3ee;
+        border: 1px solid rgba(34, 211, 238, 0.5);
+        animation: pulse-cyan 2s infinite;
+    }
     
-    def get_valuation_label(self, zscore: float) -> Tuple[str, str]:
-        """Get valuation label and color based on Z-score."""
-        if zscore <= -2.5:
-            return "Extremely Undervalued", "#00ff88"
-        elif zscore <= -1.8:
-            return "Strongly Undervalued", "#22d3ee"
-        elif zscore <= -1.0:
-            return "Undervalued", "#60a5fa"
-        elif zscore <= -0.5:
-            return "Slightly Undervalued", "#a5b4fc"
-        elif zscore <= 0.5:
-            return "Fair Value", "#94a3b8"
-        elif zscore <= 1.0:
-            return "Slightly Overvalued", "#fbbf24"
-        elif zscore <= 1.8:
-            return "Overvalued", "#f97316"
-        elif zscore <= 2.5:
-            return "Strongly Overvalued", "#ef4444"
-        else:
-            return "Extremely Overvalued", "#dc2626"
-
-
-# =============================================================================
-# ML-BASED DCA PERIOD OPTIMIZER
-# =============================================================================
-
-class DCAPeriodOptimizer:
-    """
-    Uses ML (K-Nearest Neighbors) to find optimal DCA periods
-    based on historical similar valuation zones.
-    """
+    .badge-buy-continue {
+        background: rgba(34, 211, 238, 0.15);
+        color: #22d3ee;
+        border: 1px solid rgba(34, 211, 238, 0.3);
+    }
     
-    def __init__(self, n_neighbors: int = 10):
-        self.n_neighbors = n_neighbors
-        self.scaler = StandardScaler()
-        self.knn = NearestNeighbors(n_neighbors=n_neighbors, metric='euclidean')
-        self.historical_dca_results = None
-        
-    def _calculate_features(self, df: pd.DataFrame, zscore: pd.Series) -> pd.DataFrame:
-        """Calculate features for similarity matching."""
-        features = pd.DataFrame(index=df.index)
-        
-        # Z-score level
-        features['zscore'] = zscore
-        
-        # Z-score momentum (how fast it's changing)
-        features['zscore_mom_5'] = zscore.diff(5)
-        features['zscore_mom_10'] = zscore.diff(10)
-        
-        # Z-score acceleration
-        features['zscore_accel'] = features['zscore_mom_5'].diff(5)
-        
-        # Distance from recent extremes
-        features['zscore_from_min_20'] = zscore - zscore.rolling(20).min()
-        features['zscore_from_max_20'] = zscore.rolling(20).max() - zscore
-        
-        # Price momentum context
-        close = df['Close']
-        features['price_roc_10'] = ta.roc(close, length=10)
-        features['price_roc_20'] = ta.roc(close, length=20)
-        
-        # Volatility context
-        returns = close.pct_change()
-        features['volatility_20'] = returns.rolling(20).std() * np.sqrt(365)
-        
-        return features.fillna(0)
+    .badge-sell-start {
+        background: linear-gradient(135deg, rgba(249, 115, 22, 0.3), rgba(249, 115, 22, 0.1));
+        color: #f97316;
+        border: 1px solid rgba(249, 115, 22, 0.5);
+        animation: pulse-orange 2s infinite;
+    }
     
-    def _simulate_dca_outcomes(
-        self, 
-        df: pd.DataFrame, 
-        zscore: pd.Series,
-        dca_periods: List[int] = [7, 14, 21, 30, 45, 60, 90]
-    ) -> pd.DataFrame:
-        """
-        Simulate DCA outcomes for historical data.
-        For each undervalued point, simulate different DCA periods and track returns.
-        """
-        close = df['Close']
-        results = []
-        
-        # Find undervalued zones (zscore < -1.0)
-        undervalued_mask = zscore < -1.0
-        
-        for i in range(len(df) - max(dca_periods) - 30):
-            if not undervalued_mask.iloc[i]:
-                continue
-            
-            entry_date = df.index[i]
-            entry_zscore = zscore.iloc[i]
-            entry_price = close.iloc[i]
-            
-            # Get features at entry
-            features = self._calculate_features(df, zscore).iloc[i]
-            
-            for period in dca_periods:
-                if i + period >= len(df):
-                    continue
-                
-                # Simulate DCA: average price over period
-                dca_prices = close.iloc[i:i+period]
-                avg_entry_price = dca_prices.mean()
-                
-                # Calculate returns at different horizons
-                for hold_days in [30, 60, 90, 180]:
-                    exit_idx = i + period + hold_days
-                    if exit_idx >= len(df):
-                        continue
-                    
-                    exit_price = close.iloc[exit_idx]
-                    dca_return = (exit_price - avg_entry_price) / avg_entry_price
-                    
-                    results.append({
-                        'entry_date': entry_date,
-                        'entry_zscore': entry_zscore,
-                        'dca_period': period,
-                        'hold_days': hold_days,
-                        'dca_return': dca_return,
-                        **features.to_dict()
-                    })
-        
-        return pd.DataFrame(results)
+    .badge-sell-continue {
+        background: rgba(249, 115, 22, 0.15);
+        color: #f97316;
+        border: 1px solid rgba(249, 115, 22, 0.3);
+    }
     
-    def fit(self, df: pd.DataFrame, zscore: pd.Series):
-        """
-        Train the optimizer on historical data.
-        """
-        # Simulate DCA outcomes
-        self.historical_dca_results = self._simulate_dca_outcomes(df, zscore)
-        
-        if len(self.historical_dca_results) < self.n_neighbors:
-            return self
-        
-        # Prepare features for KNN
-        feature_cols = [
-            'entry_zscore', 'zscore_mom_5', 'zscore_mom_10', 'zscore_accel',
-            'zscore_from_min_20', 'zscore_from_max_20', 
-            'price_roc_10', 'price_roc_20', 'volatility_20'
-        ]
-        
-        X = self.historical_dca_results[feature_cols].values
-        self.scaler.fit(X)
-        X_scaled = self.scaler.transform(X)
-        self.knn.fit(X_scaled)
-        self.feature_cols = feature_cols
-        
-        return self
+    .badge-none {
+        background: rgba(100, 116, 139, 0.2);
+        color: #94a3b8;
+        border: 1px solid rgba(100, 116, 139, 0.3);
+    }
     
-    def predict_optimal_dca_period(
-        self, 
-        current_features: Dict[str, float],
-        signal_type: str = 'BUY'
-    ) -> Tuple[int, float, int, float]:
-        """
-        Predict optimal DCA period based on current market conditions.
-        
-        Returns:
-            Tuple of (optimal_period, confidence, n_similar_periods, avg_return)
-        """
-        if self.historical_dca_results is None or len(self.historical_dca_results) < self.n_neighbors:
-            # Default if not enough data
-            return 30, 0.5, 0, 0.0
-        
-        # Prepare current features
-        X_current = np.array([[current_features.get(col, 0) for col in self.feature_cols]])
-        X_scaled = self.scaler.transform(X_current)
-        
-        # Find similar historical periods
-        distances, indices = self.knn.kneighbors(X_scaled)
-        
-        similar_results = self.historical_dca_results.iloc[indices[0]]
-        
-        # Weight by inverse distance
-        weights = 1 / (distances[0] + 1e-6)
-        weights = weights / weights.sum()
-        
-        # Find best performing DCA periods for similar situations
-        # Group by DCA period and calculate weighted average return
-        period_returns = {}
-        for period in similar_results['dca_period'].unique():
-            period_mask = similar_results['dca_period'] == period
-            period_weights = weights[period_mask.values]
-            period_returns[period] = (
-                similar_results[period_mask]['dca_return'].values * period_weights
-            ).sum()
-        
-        # Select period with best weighted return
-        best_period = max(period_returns.keys(), key=lambda x: period_returns[x])
-        
-        # Calculate confidence based on consistency
-        period_std = similar_results.groupby('dca_period')['dca_return'].std().mean()
-        confidence = max(0.3, min(0.95, 1 - period_std))
-        
-        avg_return = period_returns[best_period]
-        
-        return int(best_period), confidence, len(similar_results), avg_return
+    @keyframes pulse-cyan {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.4); }
+        50% { box-shadow: 0 0 0 8px rgba(34, 211, 238, 0); }
+    }
+    
+    @keyframes pulse-orange {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+        50% { box-shadow: 0 0 0 8px rgba(249, 115, 22, 0); }
+    }
+    
+    /* Valuation Display */
+    .valuation-display {
+        text-align: center;
+        margin: 20px 0;
+    }
+    
+    .valuation-zscore {
+        font-size: 3rem;
+        font-weight: 700;
+        text-shadow: 0 0 30px currentColor;
+    }
+    
+    .valuation-label {
+        font-size: 14px;
+        font-weight: 600;
+        margin-top: 4px;
+        opacity: 0.9;
+    }
+    
+    /* DCA Details Grid */
+    .dca-details-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-top: 20px;
+    }
+    
+    .dca-detail-item {
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 12px;
+        padding: 16px;
+        text-align: center;
+    }
+    
+    .dca-detail-value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: white;
+    }
+    
+    .dca-detail-label {
+        font-size: 10px;
+        font-weight: 700;
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-top: 4px;
+    }
+    
+    /* Progress Bar */
+    .progress-container {
+        margin: 20px 0;
+    }
+    
+    .progress-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        font-weight: 700;
+        color: #94a3b8;
+        margin-bottom: 8px;
+    }
+    
+    .progress-bar-bg {
+        height: 10px;
+        background: rgba(15, 23, 42, 0.6);
+        border-radius: 999px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .progress-bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.5s ease;
+    }
+    
+    .progress-bar-fill.buy {
+        background: linear-gradient(90deg, #0891b2, #22d3ee);
+        box-shadow: 0 0 15px rgba(34, 211, 238, 0.5);
+    }
+    
+    .progress-bar-fill.sell {
+        background: linear-gradient(90deg, #ea580c, #f97316);
+        box-shadow: 0 0 15px rgba(249, 115, 22, 0.5);
+    }
+    
+    /* Late Starter Box */
+    .late-starter-box {
+        background: rgba(139, 92, 246, 0.1);
+        border: 1px dashed rgba(139, 92, 246, 0.4);
+        border-radius: 12px;
+        padding: 16px;
+        margin-top: 16px;
+    }
+    
+    .late-starter-title {
+        font-size: 11px;
+        font-weight: 800;
+        color: #a78bfa;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-bottom: 8px;
+    }
+    
+    .late-starter-content {
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+    }
+    
+    .late-starter-item {
+        text-align: center;
+    }
+    
+    .late-starter-value {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #c4b5fd;
+    }
+    
+    .late-starter-label {
+        font-size: 9px;
+        color: #a78bfa;
+        text-transform: uppercase;
+    }
+    
+    /* Indicator Table */
+    .indicator-table {
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 12px;
+        padding: 16px;
+        margin-top: 16px;
+    }
+    
+    .indicator-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    
+    .indicator-row:last-child {
+        border-bottom: none;
+    }
+    
+    .indicator-name {
+        font-size: 12px;
+        color: #94a3b8;
+    }
+    
+    .indicator-value {
+        font-size: 12px;
+        font-weight: 700;
+    }
+    
+    /* Confidence Meter */
+    .confidence-container {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 16px;
+        padding: 12px;
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 10px;
+    }
+    
+    .confidence-label {
+        font-size: 10px;
+        font-weight: 700;
+        color: #94a3b8;
+        text-transform: uppercase;
+    }
+    
+    .confidence-bar-bg {
+        flex: 1;
+        height: 6px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 3px;
+    }
+    
+    .confidence-bar-fill {
+        height: 100%;
+        border-radius: 3px;
+        background: linear-gradient(90deg, #f97316, #22d3ee);
+    }
+    
+    .confidence-value {
+        font-size: 12px;
+        font-weight: 700;
+        color: white;
+        min-width: 40px;
+        text-align: right;
+    }
+</style>
+""", unsafe_allow_html=True)
 
 
-# =============================================================================
-# ADAPTIVE DCA MANAGER
-# =============================================================================
-
-class AdaptiveDCAManager:
-    """
-    Manages the adaptive DCA process, tracking progress and adjusting periods.
-    """
-    
-    def __init__(self):
-        self.active_dca = None  # Track active DCA state
-        
-    def reset(self):
-        """Reset DCA state."""
-        self.active_dca = None
-    
-    def update(
-        self,
-        current_date: datetime,
-        current_zscore: float,
-        optimal_period: int,
-        confidence: float,
-        signal_type: str  # 'BUY', 'SELL', 'NONE'
-    ) -> DCASignal:
-        """
-        Update DCA state and return current signal.
-        """
-        valuation_indicator = BitcoinValuationIndicator()
-        label, color = valuation_indicator.get_valuation_label(current_zscore)
-        
-        # Check if we should start a new DCA
-        should_dca = (
-            (signal_type == 'BUY' and current_zscore < -1.0) or
-            (signal_type == 'SELL' and current_zscore > 1.0)
-        )
-        
-        if not should_dca:
-            # No DCA signal
-            self.active_dca = None
-            return DCASignal(
-                signal_type='NONE',
-                signal_status='NONE',
-                valuation_zscore=current_zscore,
-                valuation_label=label,
-                original_dca_days=0,
-                original_daily_pct=0,
-                days_elapsed=0,
-                pct_allocated=0,
-                remaining_days=0,
-                remaining_pct=0,
-                current_daily_pct=0,
-                late_start_days=optimal_period,
-                late_start_daily_pct=100.0 / optimal_period if optimal_period > 0 else 0,
-                confidence=confidence,
-                similar_periods_count=0,
-                avg_return_similar=0
-            )
-        
-        # Check if this is a new DCA or continuation
-        if self.active_dca is None:
-            # Start new DCA
-            daily_pct = 100.0 / optimal_period
-            
-            self.active_dca = {
-                'start_date': current_date,
-                'original_period': optimal_period,
-                'original_daily_pct': daily_pct,
-                'days_elapsed': 1,
-                'pct_allocated': daily_pct,
-                'signal_type': signal_type
-            }
-            
-            return DCASignal(
-                signal_type=signal_type,
-                signal_status='START',
-                valuation_zscore=current_zscore,
-                valuation_label=label,
-                original_dca_days=optimal_period,
-                original_daily_pct=daily_pct,
-                days_elapsed=1,
-                pct_allocated=daily_pct,
-                remaining_days=optimal_period - 1,
-                remaining_pct=100.0 - daily_pct,
-                current_daily_pct=daily_pct,
-                late_start_days=optimal_period,
-                late_start_daily_pct=daily_pct,
-                confidence=confidence,
-                similar_periods_count=0,
-                avg_return_similar=0
-            )
-        else:
-            # Continue existing DCA with adaptive adjustment
-            self.active_dca['days_elapsed'] += 1
-            
-            # Calculate remaining allocation
-            remaining_pct = 100.0 - self.active_dca['pct_allocated']
-            
-            # Adaptive adjustment: recalculate remaining period based on current conditions
-            # If valuation improved (less undervalued), speed up DCA
-            # If valuation worsened (more undervalued), slow down DCA
-            
-            original_remaining = self.active_dca['original_period'] - self.active_dca['days_elapsed']
-            
-            # Adjustment factor based on z-score change
-            zscore_intensity = abs(current_zscore)
-            if zscore_intensity < 1.0:
-                # Value is normalizing, speed up
-                adjustment = 0.7
-            elif zscore_intensity > 2.0:
-                # Still very undervalued, slow down to get better average
-                adjustment = 1.3
-            else:
-                adjustment = 1.0
-            
-            adaptive_remaining = max(1, int(original_remaining * adjustment))
-            adaptive_remaining = min(adaptive_remaining, int(remaining_pct / 1))  # At least 1% per day
-            
-            # Calculate daily allocation for remaining period
-            if adaptive_remaining > 0 and remaining_pct > 0:
-                current_daily_pct = remaining_pct / adaptive_remaining
-            else:
-                current_daily_pct = remaining_pct
-            
-            # Update allocated amount
-            self.active_dca['pct_allocated'] += current_daily_pct
-            
-            # Calculate late starter parameters
-            # If someone starts now, how long should they DCA?
-            late_start_days = optimal_period  # Use fresh optimal period
-            late_start_daily_pct = 100.0 / late_start_days if late_start_days > 0 else 0
-            
-            # Check if DCA is complete
-            if self.active_dca['pct_allocated'] >= 99.9 or adaptive_remaining <= 0:
-                signal_status = 'COMPLETE'
-                self.active_dca = None
-            else:
-                signal_status = 'CONTINUE'
-            
-            return DCASignal(
-                signal_type=signal_type,
-                signal_status=signal_status,
-                valuation_zscore=current_zscore,
-                valuation_label=label,
-                original_dca_days=self.active_dca['original_period'] if self.active_dca else optimal_period,
-                original_daily_pct=self.active_dca['original_daily_pct'] if self.active_dca else 100.0/optimal_period,
-                days_elapsed=self.active_dca['days_elapsed'] if self.active_dca else 0,
-                pct_allocated=self.active_dca['pct_allocated'] if self.active_dca else 0,
-                remaining_days=adaptive_remaining,
-                remaining_pct=remaining_pct,
-                current_daily_pct=current_daily_pct,
-                late_start_days=late_start_days,
-                late_start_daily_pct=late_start_daily_pct,
-                confidence=confidence,
-                similar_periods_count=0,
-                avg_return_similar=0
-            )
-
-
-# =============================================================================
-# MAIN DCA TOOL
-# =============================================================================
-
-class BitcoinDCATool:
-    """
-    Main DCA Tool that combines valuation indicator, ML optimizer, and adaptive manager.
-    """
-    
-    def __init__(self):
-        self.valuation = BitcoinValuationIndicator()
-        self.optimizer = DCAPeriodOptimizer()
-        self.manager_medium = AdaptiveDCAManager()
-        self.manager_long = AdaptiveDCAManager()
-        
-        self.zscore_medium = None
-        self.zscore_long = None
-        self.indicators_medium = None
-        self.indicators_long = None
-        self.df = None
-        
-    def fit(self, df: pd.DataFrame):
-        """
-        Fit the DCA tool on historical data.
-        
-        Args:
-            df: DataFrame with OHLCV data
-        """
-        self.df = df.copy()
-        
-        # Calculate valuations
-        self.zscore_medium, self.indicators_medium = self.valuation.calculate_composite_valuation(
-            df, timeframe='medium'
-        )
-        self.zscore_long, self.indicators_long = self.valuation.calculate_composite_valuation(
-            df, timeframe='long'
-        )
-        
-        # Fit optimizers
-        self.optimizer.fit(df, self.zscore_medium)
-        
-        return self
-    
-    def get_current_signals(self) -> Tuple[DCASignal, DCASignal]:
-        """
-        Get current DCA signals for both medium and long term.
-        
-        Returns:
-            Tuple of (medium_term_signal, long_term_signal)
-        """
-        if self.df is None:
-            raise ValueError("Must call fit() first")
-        
-        current_date = self.df.index[-1]
-        
-        # Medium term
-        current_zscore_med = self.zscore_medium.iloc[-1]
-        signal_type_med = 'BUY' if current_zscore_med < -0.5 else ('SELL' if current_zscore_med > 0.5 else 'NONE')
-        
-        # Get features for optimizer
-        features_df = self.optimizer._calculate_features(self.df, self.zscore_medium)
-        current_features = features_df.iloc[-1].to_dict()
-        
-        optimal_period_med, confidence_med, n_similar, avg_return = self.optimizer.predict_optimal_dca_period(
-            current_features, signal_type_med
-        )
-        
-        signal_medium = self.manager_medium.update(
-            current_date, current_zscore_med, optimal_period_med, confidence_med, signal_type_med
-        )
-        signal_medium.similar_periods_count = n_similar
-        signal_medium.avg_return_similar = avg_return
-        
-        # Long term
-        current_zscore_long = self.zscore_long.iloc[-1]
-        signal_type_long = 'BUY' if current_zscore_long < -0.5 else ('SELL' if current_zscore_long > 0.5 else 'NONE')
-        
-        features_df_long = self.optimizer._calculate_features(self.df, self.zscore_long)
-        current_features_long = features_df_long.iloc[-1].to_dict()
-        
-        optimal_period_long, confidence_long, n_similar_long, avg_return_long = self.optimizer.predict_optimal_dca_period(
-            current_features_long, signal_type_long
-        )
-        
-        signal_long = self.manager_long.update(
-            current_date, current_zscore_long, optimal_period_long, confidence_long, signal_type_long
-        )
-        signal_long.similar_periods_count = n_similar_long
-        signal_long.avg_return_similar = avg_return_long
-        
-        return signal_medium, signal_long
-    
-    def get_valuation_history(self) -> Tuple[pd.Series, pd.Series]:
-        """Get historical valuation Z-scores."""
-        return self.zscore_medium, self.zscore_long
-    
-    def get_indicator_breakdown(self) -> Tuple[pd.DataFrame, pd.DataFrame]:
-        """Get individual indicator Z-scores."""
-        return self.indicators_medium, self.indicators_long
-
-
-# =============================================================================
-# DATA FETCHING
-# =============================================================================
-
-def fetch_bitcoin_data(days: int = 1500) -> pd.DataFrame:
-    """Fetch Bitcoin OHLCV data using CCXT."""
-    import ccxt
-    from datetime import datetime, timezone
-    
-    exchange = ccxt.binance({'enableRateLimit': True})
-    
-    since = exchange.parse8601(
-        (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    )
-    
-    all_candles = []
-    limit = 1000
-    
-    while True:
-        candles = exchange.fetch_ohlcv('BTC/USDT', '1d', since=since, limit=limit)
-        if not candles:
-            break
-        all_candles.extend(candles)
-        since = candles[-1][0] + 1
-        if len(candles) < limit:
-            break
-    
-    df = pd.DataFrame(all_candles, columns=['timestamp', 'Open', 'High', 'Low', 'Close', 'Volume'])
-    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
-    df.set_index('timestamp', inplace=True)
-    df.index = df.index.tz_localize(None)
-    
-    return df
-
-
-if __name__ == "__main__":
-    # Test
-    print("Fetching Bitcoin data...")
+# --- DATA LOADING ---
+@st.cache_data(ttl=3600)
+def load_dca_data():
+    """Load and process DCA data."""
     df = fetch_bitcoin_data(days=1500)
-    print(f"Got {len(df)} days of data")
-    
-    print("\nFitting DCA Tool...")
     tool = BitcoinDCATool()
     tool.fit(df)
     
-    print("\nGetting current signals...")
     signal_med, signal_long = tool.get_current_signals()
+    zscore_med, zscore_long = tool.get_valuation_history()
+    indicators_med, indicators_long = tool.get_indicator_breakdown()
     
-    print(f"\n=== Medium Term ===")
-    print(f"Z-Score: {signal_med.valuation_zscore:.2f} ({signal_med.valuation_label})")
-    print(f"Signal: {signal_med.signal_type} - {signal_med.signal_status}")
-    if signal_med.signal_type != 'NONE':
-        print(f"DCA Period: {signal_med.original_dca_days} days @ {signal_med.current_daily_pct:.2f}%/day")
-        print(f"Progress: {signal_med.pct_allocated:.1f}% allocated")
+    return {
+        'df': df,
+        'signal_med': signal_med,
+        'signal_long': signal_long,
+        'zscore_med': zscore_med,
+        'zscore_long': zscore_long,
+        'indicators_med': indicators_med,
+        'indicators_long': indicators_long,
+    }
+
+
+# --- HELPER FUNCTIONS ---
+def get_zscore_color(zscore: float) -> str:
+    """Get color based on Z-score."""
+    if zscore <= -2.5:
+        return "#00ff88"
+    elif zscore <= -1.8:
+        return "#22d3ee"
+    elif zscore <= -1.0:
+        return "#60a5fa"
+    elif zscore <= -0.5:
+        return "#a5b4fc"
+    elif zscore <= 0.5:
+        return "#94a3b8"
+    elif zscore <= 1.0:
+        return "#fbbf24"
+    elif zscore <= 1.8:
+        return "#f97316"
+    elif zscore <= 2.5:
+        return "#ef4444"
+    else:
+        return "#dc2626"
+
+
+def get_badge_class(signal_type: str, signal_status: str) -> str:
+    """Get CSS class for signal badge."""
+    if signal_type == 'NONE':
+        return 'badge-none'
+    elif signal_type == 'BUY':
+        return 'badge-buy-start' if signal_status == 'START' else 'badge-buy-continue'
+    else:
+        return 'badge-sell-start' if signal_status == 'START' else 'badge-sell-continue'
+
+
+def render_dca_card(signal, timeframe: str, is_medium: bool = True):
+    """Render a DCA signal card."""
+    card_class = signal.signal_type.lower() if signal.signal_type != 'NONE' else 'none'
+    badge_class = get_badge_class(signal.signal_type, signal.signal_status)
+    zscore_color = get_zscore_color(signal.valuation_zscore)
     
-    print(f"\n=== Long Term ===")
-    print(f"Z-Score: {signal_long.valuation_zscore:.2f} ({signal_long.valuation_label})")
-    print(f"Signal: {signal_long.signal_type} - {signal_long.signal_status}")
+    # Signal text
+    if signal.signal_type == 'NONE':
+        signal_text = "NO SIGNAL"
+    elif signal.signal_status == 'START':
+        signal_text = f"🚀 START DCA {signal.signal_type}"
+    elif signal.signal_status == 'CONTINUE':
+        signal_text = f"📈 CONTINUE DCA {signal.signal_type}"
+    else:
+        signal_text = f"✅ DCA COMPLETE"
+    
+    html = f"""
+    <div class="dca-card {card_class}">
+        <div class="dca-card-header">
+            <span class="dca-timeframe">{timeframe}</span>
+            <span class="dca-signal-badge {badge_class}">{signal_text}</span>
+        </div>
+        
+        <div class="valuation-display">
+            <div class="valuation-zscore" style="color: {zscore_color};">{signal.valuation_zscore:.2f}</div>
+            <div class="valuation-label" style="color: {zscore_color};">{signal.valuation_label}</div>
+        </div>
+    """
+    
+    if signal.signal_type != 'NONE':
+        # Progress bar
+        progress_pct = min(100, signal.pct_allocated)
+        progress_class = 'buy' if signal.signal_type == 'BUY' else 'sell'
+        
+        html += f"""
+        <div class="progress-container">
+            <div class="progress-label">
+                <span>DCA Progress</span>
+                <span>{progress_pct:.1f}% Allocated</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill {progress_class}" style="width: {progress_pct}%;"></div>
+            </div>
+        </div>
+        
+        <div class="dca-details-grid">
+            <div class="dca-detail-item">
+                <div class="dca-detail-value">{signal.remaining_days}</div>
+                <div class="dca-detail-label">Days Left</div>
+            </div>
+            <div class="dca-detail-item">
+                <div class="dca-detail-value">{signal.current_daily_pct:.2f}%</div>
+                <div class="dca-detail-label">Today's Allocation</div>
+            </div>
+            <div class="dca-detail-item">
+                <div class="dca-detail-value">{signal.days_elapsed}</div>
+                <div class="dca-detail-label">Days Elapsed</div>
+            </div>
+        </div>
+        
+        <div class="late-starter-box">
+            <div class="late-starter-title">🕐 If Starting Today</div>
+            <div class="late-starter-content">
+                <div class="late-starter-item">
+                    <div class="late-starter-value">{signal.late_start_days} days</div>
+                    <div class="late-starter-label">Recommended Period</div>
+                </div>
+                <div class="late-starter-item">
+                    <div class="late-starter-value">{signal.late_start_daily_pct:.2f}%</div>
+                    <div class="late-starter-label">Daily Allocation</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="confidence-container">
+            <span class="confidence-label">ML Confidence</span>
+            <div class="confidence-bar-bg">
+                <div class="confidence-bar-fill" style="width: {signal.confidence * 100}%;"></div>
+            </div>
+            <span class="confidence-value">{signal.confidence * 100:.0f}%</span>
+        </div>
+        """
+    else:
+        # Show what would trigger a signal
+        html += f"""
+        <div class="dca-details-grid" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="dca-detail-item">
+                <div class="dca-detail-value" style="color: #22d3ee;">< -1.0</div>
+                <div class="dca-detail-label">Buy Zone Threshold</div>
+            </div>
+            <div class="dca-detail-item">
+                <div class="dca-detail-value" style="color: #f97316;">> 1.0</div>
+                <div class="dca-detail-label">Sell Zone Threshold</div>
+            </div>
+        </div>
+        
+        <div style="text-align: center; margin-top: 20px; padding: 16px; background: rgba(0,0,0,0.2); border-radius: 12px;">
+            <div style="font-size: 12px; color: #94a3b8;">Market is at fair value. No DCA action recommended.</div>
+            <div style="font-size: 11px; color: #64748b; margin-top: 8px;">Wait for valuation to reach buy or sell zones.</div>
+        </div>
+        """
+    
+    html += "</div>"
+    return html
+
+
+def create_valuation_chart(df, zscore_med, zscore_long):
+    """Create the main valuation chart."""
+    fig = make_subplots(
+        rows=3, cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.05,
+        row_heights=[0.4, 0.3, 0.3],
+        subplot_titles=("Bitcoin Price", "Medium-Term Valuation", "Long-Term Valuation")
+    )
+    
+    # Price chart
+    fig.add_trace(
+        go.Scatter(
+            x=df.index, y=df['Close'],
+            mode='lines',
+            name='BTC Price',
+            line=dict(color='#22d3ee', width=1.5),
+            hovertemplate='$%{y:,.0f}<extra></extra>'
+        ),
+        row=1, col=1
+    )
+    
+    # Medium-term valuation with color gradient
+    colors_med = [get_zscore_color(z) for z in zscore_med.fillna(0)]
+    
+    fig.add_trace(
+        go.Scatter(
+            x=zscore_med.index, y=zscore_med,
+            mode='lines',
+            name='Medium-Term Z',
+            line=dict(color='#60a5fa', width=2),
+            fill='tozeroy',
+            fillcolor='rgba(96, 165, 250, 0.1)',
+            hovertemplate='Z: %{y:.2f}<extra></extra>'
+        ),
+        row=2, col=1
+    )
+    
+    # Long-term valuation
+    fig.add_trace(
+        go.Scatter(
+            x=zscore_long.index, y=zscore_long,
+            mode='lines',
+            name='Long-Term Z',
+            line=dict(color='#a78bfa', width=2),
+            fill='tozeroy',
+            fillcolor='rgba(167, 139, 250, 0.1)',
+            hovertemplate='Z: %{y:.2f}<extra></extra>'
+        ),
+        row=3, col=1
+    )
+    
+    # Add threshold lines for valuation charts
+    for row in [2, 3]:
+        # Buy zones
+        fig.add_hline(y=-1.0, line=dict(color='#22d3ee', width=1, dash='dash'), row=row, col=1)
+        fig.add_hline(y=-2.0, line=dict(color='#00ff88', width=1, dash='dash'), row=row, col=1)
+        # Sell zones
+        fig.add_hline(y=1.0, line=dict(color='#fbbf24', width=1, dash='dash'), row=row, col=1)
+        fig.add_hline(y=2.0, line=dict(color='#ef4444', width=1, dash='dash'), row=row, col=1)
+        # Zero line
+        fig.add_hline(y=0, line=dict(color='#64748b', width=1), row=row, col=1)
+        
+        # Shaded regions
+        fig.add_hrect(y0=-3, y1=-1.0, fillcolor="rgba(34, 211, 238, 0.1)", 
+                      line_width=0, row=row, col=1)
+        fig.add_hrect(y0=1.0, y1=3, fillcolor="rgba(249, 115, 22, 0.1)", 
+                      line_width=0, row=row, col=1)
+    
+    # Update layout
+    fig.update_layout(
+        height=700,
+        template="plotly_dark",
+        paper_bgcolor='rgba(0,0,0,0)',
+        plot_bgcolor='rgba(0,0,0,0)',
+        margin=dict(l=60, r=20, t=40, b=40),
+        showlegend=False,
+        hovermode='x unified',
+    )
+    
+    # Update axes
+    fig.update_xaxes(
+        showgrid=True, gridcolor='rgba(255,255,255,0.05)',
+        showline=True, linecolor='rgba(255,255,255,0.1)',
+        tickfont=dict(color='#94a3b8', size=10)
+    )
+    
+    fig.update_yaxes(
+        showgrid=True, gridcolor='rgba(255,255,255,0.05)',
+        showline=True, linecolor='rgba(255,255,255,0.1)',
+        tickfont=dict(color='#94a3b8', size=10)
+    )
+    
+    # Price axis
+    fig.update_yaxes(type='log', title='Price (USD)', row=1, col=1)
+    fig.update_yaxes(range=[-3, 3], title='Z-Score', row=2, col=1)
+    fig.update_yaxes(range=[-3, 3], title='Z-Score', row=3, col=1)
+    
+    # Annotations
+    fig.update_layout(
+        annotations=[
+            dict(text="AlphaNatt", xref="paper", yref="paper", x=0.5, y=0.5,
+                 showarrow=False, font=dict(size=60, color='rgba(255,255,255,0.03)'))
+        ]
+    )
+    
+    return fig
+
+
+def render_indicator_breakdown(indicators_df, latest_only=True):
+    """Render indicator breakdown table."""
+    if latest_only:
+        latest = indicators_df.iloc[-1]
+    else:
+        latest = indicators_df.mean()
+    
+    # Sort by absolute value
+    sorted_indicators = latest.dropna().sort_values()
+    
+    html = '<div class="indicator-table">'
+    html += '<div style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;">Indicator Breakdown</div>'
+    
+    for name, value in sorted_indicators.items():
+        color = get_zscore_color(-value)  # Inverted for display
+        display_name = name.replace('_Z', '').replace('_', ' ')
+        html += f'''
+        <div class="indicator-row">
+            <span class="indicator-name">{display_name}</span>
+            <span class="indicator-value" style="color: {color};">{value:.2f}</span>
+        </div>
+        '''
+    
+    html += '</div>'
+    return html
+
+
+# =============================================================================
+# MAIN APP
+# =============================================================================
+
+# Header
+st.markdown("""
+<div style="width: 100%;">
+    <div class="header-container">
+        <h1 class="main-title"><span class="title-gradient">Bitcoin</span> DCA Tool</h1>
+        <div class="top-right-info">
+            <div class="live-indicator">
+                <div class="ping-dot"></div>
+                <span>ML-Powered</span>
+            </div>
+        </div>
+    </div>
+    <div class="lorem-text">
+        A sophisticated dollar-cost averaging tool that uses multi-indicator valuation analysis and machine learning 
+        to optimize DCA timing and duration. Automatically adapts allocation periods based on market conditions.
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+st.markdown("---")
+
+# Load data
+with st.spinner("Loading valuation data..."):
+    try:
+        data = load_dca_data()
+        df = data['df']
+        signal_med = data['signal_med']
+        signal_long = data['signal_long']
+        zscore_med = data['zscore_med']
+        zscore_long = data['zscore_long']
+        indicators_med = data['indicators_med']
+        indicators_long = data['indicators_long']
+        
+        current_price = df['Close'].iloc[-1]
+        last_update = df.index[-1].strftime('%Y-%m-%d')
+        
+    except Exception as e:
+        st.error(f"Error loading data: {e}")
+        st.markdown("""
+        **Troubleshooting:**
+        - The app tries multiple exchanges (Binance → BinanceUS → Kraken → Coinbase → Bybit)
+        - If all fail, there may be a network issue
+        - Try refreshing the page
+        """)
+        st.stop()
+
+# Current Price Banner
+st.markdown(f"""
+<div style="display: flex; justify-content: center; margin-bottom: 24px;">
+    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 16px 40px; text-align: center;">
+        <div style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.15em;">Bitcoin Price</div>
+        <div style="font-size: 2.5rem; font-weight: 700; color: #22d3ee; text-shadow: 0 0 30px rgba(34, 211, 238, 0.5);">${current_price:,.0f}</div>
+        <div style="font-size: 11px; color: #64748b;">Last Update: {last_update}</div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+# Signal Cards Row
+col1, col2 = st.columns(2)
+
+with col1:
+    st.markdown(render_dca_card(signal_med, "Medium-Term Valuation", True), unsafe_allow_html=True)
+
+with col2:
+    st.markdown(render_dca_card(signal_long, "Long-Term Valuation", False), unsafe_allow_html=True)
+
+# Main Chart
+st.markdown("### 📊 Valuation History")
+fig = create_valuation_chart(df, zscore_med, zscore_long)
+st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+
+# Indicator Breakdowns
+st.markdown("### 🔍 Indicator Breakdown")
+col1, col2 = st.columns(2)
+
+with col1:
+    st.markdown("**Medium-Term Components**")
+    st.markdown(render_indicator_breakdown(indicators_med), unsafe_allow_html=True)
+
+with col2:
+    st.markdown("**Long-Term Components**")
+    st.markdown(render_indicator_breakdown(indicators_long), unsafe_allow_html=True)
+
+# Legend/Guide
+st.markdown("---")
+st.markdown("### 📖 How to Use This Tool")
+
+st.markdown("""
+<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 16px;">
+    <div style="background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 12px; padding: 20px;">
+        <div style="font-size: 24px; margin-bottom: 8px;">🟢</div>
+        <div style="font-size: 14px; font-weight: 700; color: #22d3ee; margin-bottom: 8px;">Buy Zone (Z < -1.0)</div>
+        <div style="font-size: 12px; color: #94a3b8;">
+            When Z-score drops below -1.0, Bitcoin is considered undervalued. 
+            The tool recommends starting a DCA buy program with ML-optimized duration.
+        </div>
+    </div>
+    
+    <div style="background: rgba(148, 163, 184, 0.1); border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 12px; padding: 20px;">
+        <div style="font-size: 24px; margin-bottom: 8px;">⚪</div>
+        <div style="font-size: 14px; font-weight: 700; color: #94a3b8; margin-bottom: 8px;">Fair Value (-1.0 < Z < 1.0)</div>
+        <div style="font-size: 12px; color: #94a3b8;">
+            No DCA action recommended. Market is fairly valued based on technical indicators.
+            Wait for valuation to reach extreme zones.
+        </div>
+    </div>
+    
+    <div style="background: rgba(249, 115, 22, 0.1); border: 1px solid rgba(249, 115, 22, 0.3); border-radius: 12px; padding: 20px;">
+        <div style="font-size: 24px; margin-bottom: 8px;">🔴</div>
+        <div style="font-size: 14px; font-weight: 700; color: #f97316; margin-bottom: 8px;">Sell Zone (Z > 1.0)</div>
+        <div style="font-size: 12px; color: #94a3b8;">
+            When Z-score rises above 1.0, Bitcoin is considered overvalued.
+            The tool recommends starting a DCA sell program to take profits.
+        </div>
+    </div>
+</div>
+
+<div style="margin-top: 24px; padding: 20px; background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px;">
+    <div style="font-size: 14px; font-weight: 700; color: #a78bfa; margin-bottom: 12px;">🤖 ML-Powered Period Optimization</div>
+    <div style="font-size: 12px; color: #94a3b8; line-height: 1.6;">
+        The tool uses K-Nearest Neighbors (KNN) machine learning to find historically similar market conditions 
+        and analyze which DCA periods performed best. It considers factors like Z-score level, momentum, 
+        volatility, and price action to recommend optimal DCA duration. The period adapts in real-time as 
+        market conditions change.
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+# Footer
+st.markdown("---")
+st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • Valuation based on 16+ technical indicators")
