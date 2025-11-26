@@ -1,7 +1,6 @@
 """
 Liquidation Heatmap Dashboard - CoinGlass Style
-Uses CCXT/Binance with yfinance fallback
-FIXED: Uses integer indices for heatmap to prevent gaps
+Uses CCXT with automatic exchange fallback (Binance -> BinanceUS -> Kraken -> Coinbase)
 """
 
 import streamlit as st
@@ -302,4 +301,4 @@ st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 
 
 # --- FOOTER ---
-st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • {selected_timeframe}")
+st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • CCXT • {selected_timeframe}")
