@@ -407,7 +407,7 @@ if __name__ == "__main__":
     print("Multi-Objective: Max profit, Min robustness CV")
     
     study = optuna.create_study(directions=['maximize', 'minimize'])
-    study.optimize(objective, n_trials=N_TRIALS)
+    study.optimize(objective, n_trials=N_TRIALS, n_jobs=-1)
     
     print("\n" + "="*50)
     print("OPTIMIZATION COMPLETE")
