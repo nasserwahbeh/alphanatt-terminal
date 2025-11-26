@@ -17,12 +17,13 @@ TIMEFRAMES = {
     "24 hour": (24, "5m", None),
     "48 hour": (48, "15m", None),
     "3 day": (72, "15m", None),
-    "1 week": (168, "1h", None),
+    "1 week": (336, "30m", None),
     "2 week": (336, "1h", None),
     "1 month": (720, "1h", 2),
     "3 month": (2160, "1h", 6),
     "6 month": (4320, "1h", 12),
     "1 year": (8760, "1d", None),
+    "2 year": (17520, "2d", None),
 }
 
 # Symbol mapping
