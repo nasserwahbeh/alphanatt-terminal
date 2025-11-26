@@ -1,11 +1,11 @@
 import numpy as np
 import pandas as pd
-import yfinance as yf
+import ccxt
 import pandas_ta as ta
 from tqdm import tqdm
 import warnings
-import os
-from datetime import datetime
+import time
+from datetime import datetime, date, timedelta
 
 warnings.filterwarnings("ignore")
 
@@ -14,11 +14,27 @@ CSV_FILENAME = "backtest_results.csv"
 DOWNLOAD_START_DATE = "2019-06-01"
 TRADING_START_DATE = "2020-01-01"
 
-ASSETS = {
-    "BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD", "XRP": "XRP-USD",
-    "BNB": "BNB-USD", "DOGE": "DOGE-USD", "ADA": "ADA-USD", "LINK": "LINK-USD",
-    "HYPE": "HYPE32196-USD", "SUI": "SUI-USD", "GOLD": "XAUT-USD"
+# Binance symbols (all crypto)
+BINANCE_ASSETS = {
+    "BTC": "BTC/USDT",
+    "ETH": "ETH/USDT",
+    "SOL": "SOL/USDT",
+    "XRP": "XRP/USDT",
+    "BNB": "BNB/USDT",
+    "DOGE": "DOGE/USDT",
+    "ADA": "ADA/USDT",
+    "LINK": "LINK/USDT",
+    "HYPE": "HYPE/USDT",
+    "SUI": "SUI/USDT",
 }
+
+# Kraken for gold (XAUT has best liquidity there)
+KRAKEN_ASSETS = {
+    "GOLD": "XAUT/USD",
+}
+
+# Combined for reference
+ALL_ASSETS = {**BINANCE_ASSETS, **KRAKEN_ASSETS}
 
 # --- PARAMETERS ---
 HURST_LENGTH = 49
@@ -27,6 +43,107 @@ LOOKBACK = 32
 SMOOTHING = 24
 LAG_GAMMA = 0.24599580192693182
 LAG_ADAPTIVE = 60
+
+# --- CCXT DATA FETCHING ---
+def fetch_ohlcv_full(exchange, symbol, timeframe='1d', since_date='2019-01-01'):
+    """
+    Fetch full OHLCV history by paginating through results.
+    CCXT typically returns max 1000 candles per request.
+    """
+    since_ts = exchange.parse8601(f"{since_date}T00:00:00Z")
+    all_candles = []
+    limit = 1000  # Max per request for most exchanges
+    
+    print(f"  Fetching {symbol} from {exchange.id}...")
+    
+    while True:
+        try:
+            candles = exchange.fetch_ohlcv(symbol, timeframe, since=since_ts, limit=limit)
+            
+            if not candles:
+                break
+                
+            all_candles.extend(candles)
+            
+            # Move to next batch
+            last_ts = candles[-1][0]
+            since_ts = last_ts + 1  # +1ms to avoid duplicates
+            
+            # If we got less than limit, we've reached the end
+            if len(candles) < limit:
+                break
+                
+            # Rate limiting
+            time.sleep(exchange.rateLimit / 1000)
+            
+        except Exception as e:
+            print(f"    Error fetching {symbol}: {e}")
+            break
+    
+    if not all_candles:
+        return None
+        
+    # Convert to DataFrame
+    df = pd.DataFrame(all_candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
+    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
+    df.set_index('timestamp', inplace=True)
+    df.index = df.index.normalize()  # Remove time component for daily data
+    
+    # Remove duplicates (keep last)
+    df = df[~df.index.duplicated(keep='last')]
+    
+    print(f"    Got {len(df)} candles from {df.index[0].date()} to {df.index[-1].date()}")
+    
+    return df['close']
+
+
+def fetch_all_data():
+    """
+    Fetch data from Binance and Kraken using CCXT.
+    """
+    print("Initializing exchanges...")
+    
+    # Initialize exchanges (no API keys needed for public data)
+    binance = ccxt.binance({
+        'enableRateLimit': True,
+    })
+    
+    kraken = ccxt.kraken({
+        'enableRateLimit': True,
+    })
+    
+    all_closes = {}
+    
+    # Fetch Binance assets
+    print("\n--- Fetching from Binance ---")
+    for name, symbol in BINANCE_ASSETS.items():
+        try:
+            close_series = fetch_ohlcv_full(binance, symbol, '1d', DOWNLOAD_START_DATE)
+            if close_series is not None and len(close_series) > 0:
+                all_closes[name] = close_series
+            else:
+                print(f"    WARNING: No data for {name}")
+        except Exception as e:
+            print(f"    ERROR fetching {name}: {e}")
+    
+    # Fetch Kraken assets (XAUT)
+    print("\n--- Fetching from Kraken ---")
+    for name, symbol in KRAKEN_ASSETS.items():
+        try:
+            close_series = fetch_ohlcv_full(kraken, symbol, '1d', DOWNLOAD_START_DATE)
+            if close_series is not None and len(close_series) > 0:
+                all_closes[name] = close_series
+            else:
+                print(f"    WARNING: No data for {name}")
+        except Exception as e:
+            print(f"    ERROR fetching {name}: {e}")
+    
+    # Combine into single DataFrame
+    print("\n--- Combining data ---")
+    df_close = pd.DataFrame(all_closes)
+    
+    return df_close
+
 
 # --- HELPER FUNCTIONS (Vectorized) ---
 def calc_laguerre_adaptive(close_series):
@@ -72,6 +189,7 @@ def calc_laguerre_adaptive(close_series):
     price_trend = (close_series > smoothed) & (close_series.shift(1) > smoothed.shift(1))
     return (filter_trend & price_trend).astype(int)
 
+
 def calculate_hurst_oscillator(series):
     """
     Vectorized calculation of the Hurst-based oscillator for the entire series.
@@ -107,45 +225,56 @@ def calculate_hurst_oscillator(series):
     oscillator = ta.ema(normalized, length=SMOOTHING)
     return oscillator
 
+
 def get_binary_trend(series):
     osc = calculate_hurst_oscillator(series)
     return (osc > 0).astype(int)
 
+
 # --- MAIN RUN LOGIC ---
 def run_update():
-    print(f"[{datetime.now()}] Starting Daily Update (NO LOOK-AHEAD)...")
+    print(f"[{datetime.now()}] Starting Daily Update (CCXT - NO LOOK-AHEAD)...")
     
-    # 1. Batch Data Fetching
-    tickers_list = list(ASSETS.values())
-    print("Downloading data...")
+    # 1. Fetch Data via CCXT
+    df_close = fetch_all_data()
     
-    raw_data = yf.download(tickers_list, start=DOWNLOAD_START_DATE, progress=True, threads=True)
+    if df_close.empty:
+        print("ERROR: No data fetched!")
+        return
     
-    if isinstance(raw_data.columns, pd.MultiIndex):
-        try:
-            df_close = raw_data['Close']
-        except KeyError:
-            df_close = raw_data['Adj Close']
-    else:
-        df_close = raw_data
-
-    inv_map = {v: k for k, v in ASSETS.items()}
-    df_close = df_close.rename(columns=inv_map)
+    print(f"\nRaw data shape: {df_close.shape}")
+    print(f"Columns: {list(df_close.columns)}")
+    print(f"Date range: {df_close.index[0]} to {df_close.index[-1]}")
     
-    for name in ASSETS.keys():
-        if name not in df_close.columns:
-            df_close[name] = np.nan
-
-    # NO bfill for Gold - we'll handle it specially below
-    # Just ffill what we can
-    aligned_closes = df_close.ffill()
+    # 2. Drop today's incomplete bar to prevent repainting
+    today = date.today()
+    yesterday = today - timedelta(days=1)
+    
+    df_close = df_close[df_close.index.date <= yesterday]
+    print(f"\nAfter dropping today: ends at {df_close.index[-1].date()}")
+    
+    # 3. Create complete date index to prevent gaps
+    full_date_range = pd.date_range(
+        start=df_close.index[0],
+        end=df_close.index[-1],
+        freq='D'
+    )
+    
+    df_close = df_close.reindex(full_date_range)
+    df_close = df_close.ffill()
+    
+    print(f"Complete date range: {df_close.index[0].date()} to {df_close.index[-1].date()}")
+    print(f"Total bars: {len(df_close)}")
+    
+    # 4. Setup
+    aligned_closes = df_close.copy()
     aligned_closes = aligned_closes[aligned_closes.index >= DOWNLOAD_START_DATE]
     
-    crypto_cols = [c for c in aligned_closes.columns if c != "GOLD" and c in ASSETS]
-    #market_index = aligned_closes[crypto_cols].mean(axis=1, skipna=True)
-    market_index = aligned_closes["BTC"]
-    # 2. Pre-calculate Indicators
-    print("Calculating Indicators...")
+    crypto_cols = [c for c in aligned_closes.columns if c != "GOLD" and c in ALL_ASSETS]
+    print(f"\nCrypto columns: {crypto_cols}")
+    
+    # 5. Pre-calculate Indicators
+    print("\nCalculating Indicators...")
     
     market_laguerre = calc_laguerre_adaptive(aligned_closes["BTC"])
     market_risk_on = (market_laguerre > 0)
@@ -154,31 +283,28 @@ def run_update():
     for col in crypto_cols:
         asset_trends[col] = get_binary_trend(aligned_closes[col])
     
-    # FIX: Handle Gold specially - only calculate from when data exists
+    # Handle Gold specially - only calculate from when data exists
     if "GOLD" in aligned_closes.columns:
         gold_series = aligned_closes["GOLD"]
         first_valid_idx = gold_series.first_valid_index()
         
         if first_valid_idx is not None:
             print(f"Gold data starts from: {first_valid_idx}")
-            # Get only the valid portion of Gold data
             gold_valid = gold_series.loc[first_valid_idx:].copy()
-            # Forward fill any gaps within the valid range
             gold_valid = gold_valid.ffill()
             
-            # Calculate Laguerre only on valid data
             gold_laguerre_valid = calc_laguerre_adaptive(gold_valid)
             
-            # Create full series with 0s before Gold data exists
             gold_laguerre = pd.Series(0, index=aligned_closes.index)
             gold_laguerre.loc[first_valid_idx:] = gold_laguerre_valid.values
         else:
             print("WARNING: No valid Gold data found!")
             gold_laguerre = pd.Series(0, index=aligned_closes.index)
     else:
+        print("WARNING: GOLD column not present!")
         gold_laguerre = pd.Series(0, index=aligned_closes.index)
 
-    # 3. Pre-calculate Pair Scores
+    # 6. Pre-calculate Pair Scores
     print("Calculating Pair Scores...")
     pair_scores = {asset: pd.Series(0.0, index=aligned_closes.index) for asset in crypto_cols}
     
@@ -194,7 +320,7 @@ def run_update():
 
     scores_df = pd.DataFrame(pair_scores)
 
-    # 4. Simulation Loop
+    # 7. Simulation Loop
     print("Running Simulation...")
     
     dates = aligned_closes.index
@@ -282,6 +408,7 @@ def run_update():
             prev_btc_equity *= (1 + ((b_curr - b_prev)/b_prev))
         btc_equity.append(prev_btc_equity)
 
+    # 8. Export Results
     min_len = min(len(dates), len(system_equity), len(state_log))
     export_df = pd.DataFrame({
         'Date': dates[:min_len],
@@ -291,11 +418,22 @@ def run_update():
     })
     export_df.set_index('Date', inplace=True)
     export_df.to_csv(CSV_FILENAME)
-    print(f"Successfully updated {CSV_FILENAME}")
+    print(f"\nSuccessfully updated {CSV_FILENAME}")
     
-    # Print some stats about Gold allocation
+    # Print stats
     gold_days = sum(1 for s in state_log if "GOLD" in str(s).upper())
-    print(f"Gold allocation days: {gold_days} / {len(state_log)}")
+    cash_days = sum(1 for s in state_log if s == "CASH")
+    crypto_days = len(state_log) - gold_days - cash_days - sum(1 for s in state_log if s in ["WARMUP", "WAIT"])
+    
+    print(f"\n--- Allocation Summary ---")
+    print(f"Gold days:   {gold_days}")
+    print(f"Cash days:   {cash_days}")
+    print(f"Crypto days: {crypto_days}")
+    print(f"Total days:  {len(state_log)}")
+    
+    print(f"\n--- Last 5 rows ---")
+    print(export_df.tail())
+
 
 if __name__ == "__main__":
     run_update()

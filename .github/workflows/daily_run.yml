@@ -2,40 +2,35 @@ name: Daily EMRS Update
 
 on:
   schedule:
-    # Runs at 00:00 UTC every day
-    - cron: '0 0 * * *'
-  workflow_dispatch: # Allows you to click "Run Now" manually
-
-permissions:
-  contents: write
+    # Run at 00:30 UTC daily (after midnight to ensure yesterday's candle is complete)
+    - cron: '1 0 * * *'
+  workflow_dispatch:  # Allow manual trigger
 
 jobs:
-  build:
+  update:
     runs-on: ubuntu-latest
-
+    
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v3
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    - name: Set up Python
-      uses: actions/setup-python@v5 #changed from v4
-      with:
-        python-version: '3.12'
-        cache: 'pip'
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
-    - name: Install dependencies
-      run: |
-        pip install -r requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ccxt pandas pandas_ta numpy tqdm
 
-    - name: Run Daily Update
-      run: |
-        python daily_update_emrs.py
-        python daily_update_tpas.py
+      - name: Run EMRS Update
+        run: python daily_update_emrs.py
 
-    - name: Commit and Push changes
-      run: |
-        git config --global user.name "GitHub Action"
-        git config --global user.email "action@github.com"
-        git add backtest_results.csv tpas_results.csv
-        git commit -m "Daily Data Update" || echo "No changes to commit"
-        git push
+      - name: Commit and push if changed
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add backtest_results.csv
+          git diff --staged --quiet || git commit -m "Daily EMRS update - $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git push

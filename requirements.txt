@@ -6,3 +6,4 @@ pandas-ta
 plotly
 tqdm
 scikit-learn
+ccxt
