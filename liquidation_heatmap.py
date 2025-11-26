@@ -2,17 +2,18 @@
 Liquidation Heatmap - CoinGlass Model 2 Style
 Sharp horizontal bands that stream to the right until price crosses them
 Dynamic resolution based on timeframe to maintain ~365 bars
-FIXED: Robust gap filling for missing data
+Uses CCXT/Binance for data
 """
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
-from datetime import datetime, timedelta
+import ccxt
+from datetime import datetime, timedelta, timezone
+import time
 
 
 # Timeframe configurations
-# Format: (total_hours, yfinance_interval, resample_to_hours)
+# Format: (total_hours, ccxt_timeframe, resample_to_hours)
 TIMEFRAMES = {
     "12 hour": (12, "5m", None),       # 5m native, ~144 bars
     "24 hour": (24, "5m", None),       # 5m native, ~288 bars
@@ -25,6 +26,80 @@ TIMEFRAMES = {
     "6 month": (4320, "1h", 12),       # 1h -> 12h, ~360 bars
     "1 year": (8760, "1d", None),      # 1d native, ~365 bars
 }
+
+# Symbol mapping (display name -> Binance symbol)
+SYMBOLS = {
+    "BTC": "BTC/USDT",
+    "ETH": "ETH/USDT",
+    "SOL": "SOL/USDT",
+    "XRP": "XRP/USDT",
+    "BNB": "BNB/USDT",
+    "DOGE": "DOGE/USDT",
+    "ADA": "ADA/USDT",
+    "LINK": "LINK/USDT",
+    "AVAX": "AVAX/USDT",
+    "MATIC": "MATIC/USDT",
+}
+
+
+def fetch_ohlcv_binance(symbol: str, timeframe: str, since_hours: int) -> pd.DataFrame:
+    """
+    Fetch OHLCV data from Binance using CCXT.
+    
+    Args:
+        symbol: Trading pair (e.g., "BTC/USDT")
+        timeframe: CCXT timeframe string (e.g., "1h", "15m", "1d")
+        since_hours: How many hours of history to fetch
+    
+    Returns:
+        DataFrame with Open, High, Low, Close columns
+    """
+    exchange = ccxt.binance({'enableRateLimit': True})
+    
+    # Calculate start timestamp
+    since_dt = datetime.now(timezone.utc) - timedelta(hours=since_hours + 24)
+    since_ms = int(since_dt.timestamp() * 1000)
+    
+    all_candles = []
+    limit = 1000
+    
+    while True:
+        try:
+            candles = exchange.fetch_ohlcv(symbol, timeframe, since=since_ms, limit=limit)
+            
+            if not candles:
+                break
+            
+            all_candles.extend(candles)
+            
+            # Move to next batch
+            last_ts = candles[-1][0]
+            since_ms = last_ts + 1
+            
+            # If we got less than limit, we've reached the end
+            if len(candles) < limit:
+                break
+            
+            # Rate limiting
+            time.sleep(exchange.rateLimit / 1000)
+            
+        except Exception as e:
+            print(f"Error fetching {symbol}: {e}")
+            break
+    
+    if not all_candles:
+        raise ValueError(f"Could not fetch data for {symbol}")
+    
+    # Convert to DataFrame
+    df = pd.DataFrame(all_candles, columns=['timestamp', 'Open', 'High', 'Low', 'Close', 'Volume'])
+    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
+    df.set_index('timestamp', inplace=True)
+    df.index = df.index.tz_localize(None)  # Remove timezone for consistency
+    
+    # Remove duplicates
+    df = df[~df.index.duplicated(keep='last')]
+    
+    return df[['Open', 'High', 'Low', 'Close']]
 
 
 def resample_ohlc(df: pd.DataFrame, hours: int) -> pd.DataFrame:
@@ -41,7 +116,7 @@ def resample_ohlc(df: pd.DataFrame, hours: int) -> pd.DataFrame:
     return resampled
 
 
-def fill_gaps(df: pd.DataFrame, interval_str: str) -> pd.DataFrame:
+def fill_gaps(df: pd.DataFrame, freq: str) -> pd.DataFrame:
     """
     Fill gaps in OHLC data by creating a complete datetime index
     and forward-filling missing values.
@@ -49,49 +124,57 @@ def fill_gaps(df: pd.DataFrame, interval_str: str) -> pd.DataFrame:
     if len(df) < 2:
         return df
     
-    # Determine frequency from interval string
+    # Map CCXT timeframes to pandas frequencies
     freq_map = {
-        '1m': '1min', '2m': '2min', '5m': '5min', '15m': '15min', '30m': '30min',
-        '60m': '1h', '90m': '90min', '1h': '1h', '1d': '1D',
+        '1m': '1min', '3m': '3min', '5m': '5min', '15m': '15min', '30m': '30min',
+        '1h': '1h', '2h': '2h', '4h': '4h', '6h': '6h', '12h': '12h',
+        '1d': '1D', '1w': '1W',
     }
     
-    freq = freq_map.get(interval_str, '1h')
+    pd_freq = freq_map.get(freq, '1h')
     
-    # Create complete datetime index
     try:
         full_index = pd.date_range(
             start=df.index[0],
             end=df.index[-1],
-            freq=freq
+            freq=pd_freq
         )
         
-        # Reindex and fill
         df = df.reindex(full_index)
+        df = df.ffill().bfill()
         
-        # Forward fill, then backward fill for any remaining NaNs at start
-        df = df.ffill()
-        df = df.bfill()
-        
-    except Exception as e:
-        # If date_range fails, just ffill/bfill the existing data
+    except Exception:
         df = df.ffill().bfill()
     
     return df
 
 
 def calculate_liquidation_heatmap(
-    symbol: str = "BTC-USD",
+    symbol: str = "BTC",
     timeframe: str = "1 month",
     price_buckets: int = 200,
 ) -> dict:
     """
     Calculate liquidation heatmap with CoinGlass Model 2 style.
+    
+    Args:
+        symbol: Asset symbol (e.g., "BTC", "ETH") - NOT the full pair
+        timeframe: One of the TIMEFRAMES keys
+        price_buckets: Number of price levels for the heatmap
+    
+    Returns:
+        Dictionary with heatmap data, price levels, timestamps, etc.
     """
     
     if timeframe not in TIMEFRAMES:
         timeframe = "1 month"
     
-    total_hours, yf_interval, resample_hours = TIMEFRAMES[timeframe]
+    total_hours, ccxt_tf, resample_hours = TIMEFRAMES[timeframe]
+    
+    # Get Binance symbol from display name
+    # Handle both "BTC" and "BTC-USD" formats for backwards compatibility
+    clean_symbol = symbol.replace("-USD", "").replace("/USDT", "").upper()
+    binance_symbol = SYMBOLS.get(clean_symbol, f"{clean_symbol}/USDT")
     
     # Leverage levels with weights
     leverage_configs = [
@@ -108,58 +191,38 @@ def calculate_liquidation_heatmap(
         (125, 0.15),
     ]
     
-    # Fetch data with extra buffer
-    end_date = datetime.now()
-    start_date = end_date - timedelta(hours=total_hours + 72)
-    
-    df = yf.download(
-        symbol,
-        start=start_date,
-        end=end_date,
-        interval=yf_interval,
-        progress=False
-    )
+    # Fetch data from Binance
+    df = fetch_ohlcv_binance(binance_symbol, ccxt_tf, total_hours + 72)
     
     if df.empty:
         raise ValueError(f"Could not fetch data for {symbol}")
     
-    # Handle multi-index
-    if isinstance(df.columns, pd.MultiIndex):
-        df.columns = df.columns.get_level_values(0)
-    
-    # Ensure required columns
-    required_cols = ['Open', 'High', 'Low', 'Close']
-    for col in required_cols:
-        if col not in df.columns:
-            raise ValueError(f"Missing column: {col}")
-    
-    # Keep only OHLC
-    df = df[required_cols].copy()
-    
     # STEP 1: Fill gaps in raw data BEFORE resampling
-    df = fill_gaps(df, yf_interval)
+    df = fill_gaps(df, ccxt_tf)
     
     # STEP 2: Resample if needed
     if resample_hours is not None:
         df = resample_ohlc(df, resample_hours)
-        # Fill any gaps created by resampling
         df = df.ffill().bfill()
     
     # STEP 3: Limit to target number of bars
-    target_bars = int(total_hours / (resample_hours if resample_hours else 1))
-    if yf_interval == '1d':
+    if resample_hours:
+        target_bars = int(total_hours / resample_hours)
+    elif ccxt_tf == '1d':
         target_bars = int(total_hours / 24)
-    elif yf_interval in ['5m', '15m', '30m']:
-        mins = int(yf_interval.replace('m', ''))
+    elif ccxt_tf.endswith('m'):
+        mins = int(ccxt_tf.replace('m', ''))
         target_bars = int(total_hours * 60 / mins)
+    elif ccxt_tf.endswith('h'):
+        hrs = int(ccxt_tf.replace('h', ''))
+        target_bars = int(total_hours / hrs)
+    else:
+        target_bars = 365
     
     df = df.tail(min(target_bars, len(df)))
     
     # STEP 4: Final gap fill and validation
-    df = df.ffill().bfill()
-    
-    # Remove any remaining NaN rows
-    df = df.dropna()
+    df = df.ffill().bfill().dropna()
     
     n_candles = len(df)
     if n_candles < 10:
@@ -190,7 +253,6 @@ def calculate_liquidation_heatmap(
     for i in range(n_candles):
         candle_close = closes[i]
         
-        # Skip if still NaN somehow
         if np.isnan(candle_close):
             continue
             
@@ -273,10 +335,10 @@ def calculate_liquidation_heatmap(
     # Determine actual interval string for display
     if resample_hours:
         interval_str = f"{resample_hours}H"
-    elif yf_interval == '1d':
+    elif ccxt_tf == '1d':
         interval_str = "1D"
     else:
-        interval_str = yf_interval.upper()
+        interval_str = ccxt_tf.upper()
     
     return {
         'heatmap': heatmap,
@@ -292,9 +354,10 @@ def calculate_liquidation_heatmap(
 
 
 if __name__ == "__main__":
+    # Test all timeframes
     for tf in TIMEFRAMES.keys():
         try:
-            data = calculate_liquidation_heatmap("BTC-USD", timeframe=tf)
-            print(f"{tf}: {data['n_bars']} bars at {data['interval']}")
+            data = calculate_liquidation_heatmap("BTC", timeframe=tf)
+            print(f"{tf}: {data['n_bars']} bars at {data['interval']}, price=${data['current_price']:,.2f}")
         except Exception as e:
             print(f"{tf}: ERROR - {e}")

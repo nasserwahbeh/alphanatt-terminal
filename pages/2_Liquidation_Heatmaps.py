@@ -1,5 +1,6 @@
 """
 Liquidation Heatmap Dashboard - CoinGlass Style
+Uses CCXT/Binance for data
 FIXED: Uses integer indices for heatmap to prevent gaps
 """
 
@@ -14,7 +15,7 @@ from datetime import datetime, timezone
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
-from liquidation_heatmap import calculate_liquidation_heatmap, TIMEFRAMES
+from liquidation_heatmap import calculate_liquidation_heatmap, TIMEFRAMES, SYMBOLS
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -72,9 +73,12 @@ st.markdown("""
 
 
 # --- SIDEBAR ---
+# Get available symbols from the SYMBOLS dict
+available_symbols = list(SYMBOLS.keys())
+
 with st.sidebar:
     st.header("⚙️ Settings")
-    symbol = st.selectbox("Asset", ["BTC-USD", "ETH-USD", "SOL-USD"], index=0)
+    symbol = st.selectbox("Asset", available_symbols, index=0)
     
     if st.button("🔄 Refresh"):
         st.cache_data.clear()
@@ -82,10 +86,9 @@ with st.sidebar:
 
 
 # --- HEADER ---
-asset = symbol.replace("-USD", "")
 st.markdown(f"""
 <div class="header-container">
-    <h1 class="main-title"><span class="title-gradient">{asset}</span> Liquidation Heatmap</h1>
+    <h1 class="main-title"><span class="title-gradient">{symbol}</span> Liquidation Heatmap</h1>
 </div>
 """, unsafe_allow_html=True)
 
@@ -119,7 +122,7 @@ def load_data(sym, tf):
     return calculate_liquidation_heatmap(sym, timeframe=tf)
 
 try:
-    with st.spinner("Calculating liquidation levels..."):
+    with st.spinner("Fetching data from Binance..."):
         data = load_data(symbol, selected_timeframe)
 except Exception as e:
     st.error(f"Error: {e}")
@@ -291,4 +294,4 @@ st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 
 
 # --- FOOTER ---
-st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • AlphaNatt Model 1 • {selected_timeframe}")
+st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • Binance Data • {selected_timeframe}")
