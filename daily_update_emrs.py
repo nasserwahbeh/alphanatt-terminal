@@ -5,14 +5,13 @@ import pandas_ta as ta
 from tqdm import tqdm
 import warnings
 import time
-from datetime import datetime, date, timedelta
+from datetime import datetime, timedelta, timezone
 
 warnings.filterwarnings("ignore")
 
 # --- CONFIGURATION ---
 CSV_FILENAME = "backtest_results.csv"
 DOWNLOAD_START_DATE = "2019-06-01"
-TRADING_START_DATE = "2020-01-01"
 
 # Binance symbols (all crypto)
 BINANCE_ASSETS = {
@@ -28,13 +27,12 @@ BINANCE_ASSETS = {
     "SUI": "SUI/USDT",
 }
 
-# Kraken for gold (XAUT has best liquidity there)
-KRAKEN_ASSETS = {
-    "GOLD": "XAUT/USD",
+# Bybit for XAUT (has XAUT/USDT)
+BYBIT_ASSETS = {
+    "GOLD": "XAUT/USDT",
 }
 
-# Combined for reference
-ALL_ASSETS = {**BINANCE_ASSETS, **KRAKEN_ASSETS}
+ALL_ASSETS = {**BINANCE_ASSETS, **BYBIT_ASSETS}
 
 # --- PARAMETERS ---
 HURST_LENGTH = 49
@@ -44,38 +42,26 @@ SMOOTHING = 24
 LAG_GAMMA = 0.24599580192693182
 LAG_ADAPTIVE = 60
 
-# --- CCXT DATA FETCHING ---
+
 def fetch_ohlcv_full(exchange, symbol, timeframe='1d', since_date='2019-01-01'):
-    """
-    Fetch full OHLCV history by paginating through results.
-    CCXT typically returns max 1000 candles per request.
-    """
+    """Fetch full OHLCV history by paginating."""
     since_ts = exchange.parse8601(f"{since_date}T00:00:00Z")
     all_candles = []
-    limit = 1000  # Max per request for most exchanges
+    limit = 1000
     
     print(f"  Fetching {symbol} from {exchange.id}...")
     
     while True:
         try:
             candles = exchange.fetch_ohlcv(symbol, timeframe, since=since_ts, limit=limit)
-            
             if not candles:
                 break
-                
             all_candles.extend(candles)
-            
-            # Move to next batch
             last_ts = candles[-1][0]
-            since_ts = last_ts + 1  # +1ms to avoid duplicates
-            
-            # If we got less than limit, we've reached the end
+            since_ts = last_ts + 1
             if len(candles) < limit:
                 break
-                
-            # Rate limiting
             time.sleep(exchange.rateLimit / 1000)
-            
         except Exception as e:
             print(f"    Error fetching {symbol}: {e}")
             break
@@ -83,69 +69,46 @@ def fetch_ohlcv_full(exchange, symbol, timeframe='1d', since_date='2019-01-01'):
     if not all_candles:
         return None
         
-    # Convert to DataFrame
     df = pd.DataFrame(all_candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
-    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
+    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
     df.set_index('timestamp', inplace=True)
-    df.index = df.index.normalize()  # Remove time component for daily data
-    
-    # Remove duplicates (keep last)
+    df.index = df.index.normalize()
+    df.index = df.index.tz_localize(None)
     df = df[~df.index.duplicated(keep='last')]
     
     print(f"    Got {len(df)} candles from {df.index[0].date()} to {df.index[-1].date()}")
-    
     return df['close']
 
 
 def fetch_all_data():
-    """
-    Fetch data from Binance and Kraken using CCXT.
-    """
+    """Fetch data from Binance and Bybit."""
     print("Initializing exchanges...")
-    
-    # Initialize exchanges (no API keys needed for public data)
-    binance = ccxt.binance({
-        'enableRateLimit': True,
-    })
-    
-    kraken = ccxt.kraken({
-        'enableRateLimit': True,
-    })
+    binance = ccxt.binance({'enableRateLimit': True})
+    bybit = ccxt.bybit({'enableRateLimit': True})
     
     all_closes = {}
     
-    # Fetch Binance assets
     print("\n--- Fetching from Binance ---")
     for name, symbol in BINANCE_ASSETS.items():
         try:
             close_series = fetch_ohlcv_full(binance, symbol, '1d', DOWNLOAD_START_DATE)
             if close_series is not None and len(close_series) > 0:
                 all_closes[name] = close_series
-            else:
-                print(f"    WARNING: No data for {name}")
         except Exception as e:
-            print(f"    ERROR fetching {name}: {e}")
+            print(f"    ERROR {name}: {e}")
     
-    # Fetch Kraken assets (XAUT)
-    print("\n--- Fetching from Kraken ---")
-    for name, symbol in KRAKEN_ASSETS.items():
+    print("\n--- Fetching from Bybit ---")
+    for name, symbol in BYBIT_ASSETS.items():
         try:
-            close_series = fetch_ohlcv_full(kraken, symbol, '1d', DOWNLOAD_START_DATE)
+            close_series = fetch_ohlcv_full(bybit, symbol, '1d', DOWNLOAD_START_DATE)
             if close_series is not None and len(close_series) > 0:
                 all_closes[name] = close_series
-            else:
-                print(f"    WARNING: No data for {name}")
         except Exception as e:
-            print(f"    ERROR fetching {name}: {e}")
+            print(f"    ERROR {name}: {e}")
     
-    # Combine into single DataFrame
-    print("\n--- Combining data ---")
-    df_close = pd.DataFrame(all_closes)
-    
-    return df_close
+    return pd.DataFrame(all_closes)
 
 
-# --- HELPER FUNCTIONS (Vectorized) ---
 def calc_laguerre_adaptive(close_series):
     prices = close_series.values
     n = len(prices)
@@ -191,9 +154,6 @@ def calc_laguerre_adaptive(close_series):
 
 
 def calculate_hurst_oscillator(series):
-    """
-    Vectorized calculation of the Hurst-based oscillator for the entire series.
-    """
     rolling_hurst_sum = pd.Series(0.0, index=series.index)
     
     for scale in range(2, 11):
@@ -209,230 +169,223 @@ def calculate_hurst_oscillator(series):
         rolling_hurst_sum += val.fillna(0)
         
     hurst = (rolling_hurst_sum / 9.0).clip(0, 1)
-    
     momentum = ta.roc(series, length=MOMENTUM_LENGTH)
     adj_momentum = momentum * (hurst * 2)
     
     highest = adj_momentum.rolling(LOOKBACK).max()
     lowest = adj_momentum.rolling(LOOKBACK).min()
-    
     div = highest - lowest
     div = div.replace(0, 1)
     
     normalized = ((adj_momentum - lowest) / div - 0.5) * 200
     normalized = normalized.fillna(0)
-    
-    oscillator = ta.ema(normalized, length=SMOOTHING)
-    return oscillator
+    return ta.ema(normalized, length=SMOOTHING)
 
 
 def get_binary_trend(series):
-    osc = calculate_hurst_oscillator(series)
-    return (osc > 0).astype(int)
+    return (calculate_hurst_oscillator(series) > 0).astype(int)
 
 
-# --- MAIN RUN LOGIC ---
 def run_update():
-    print(f"[{datetime.now()}] Starting Daily Update (CCXT - NO LOOK-AHEAD)...")
+    now_utc = datetime.now(timezone.utc)
+    today_utc = now_utc.date()
+    yesterday_utc = today_utc - timedelta(days=1)
     
-    # 1. Fetch Data via CCXT
+    print(f"[{now_utc.strftime('%Y-%m-%d %H:%M:%S')} UTC] Starting Daily Update")
+    print(f"Today: {today_utc}, Yesterday (last confirmed): {yesterday_utc}")
+    
+    # ==========================================================================
+    # LOGIC SUMMARY:
+    # - We fetch data up to and including TODAY
+    # - Signal for day X uses indicator[X-1] (yesterday's CONFIRMED close)
+    # - Equity on day X = previous equity * return from close[X-2] to close[X-1]
+    # - This means: signal is based on confirmed data, equity reflects yesterday's P&L
+    # ==========================================================================
+    
+    # 1. Fetch Data
     df_close = fetch_all_data()
-    
     if df_close.empty:
-        print("ERROR: No data fetched!")
+        print("ERROR: No data!")
         return
     
-    print(f"\nRaw data shape: {df_close.shape}")
-    print(f"Columns: {list(df_close.columns)}")
-    print(f"Date range: {df_close.index[0]} to {df_close.index[-1]}")
+    print(f"\nData: {df_close.shape}")
+    print(f"Raw range: {df_close.index[0].date()} to {df_close.index[-1].date()}")
     
-    # 2. Drop today's incomplete bar to prevent repainting
-    today = date.today()
-    yesterday = today - timedelta(days=1)
+    # 2. Create complete date index up to TODAY
+    full_range = pd.date_range(start=df_close.index[0], end=today_utc, freq='D')
+    df_close = df_close.reindex(full_range).ffill()
     
-    df_close = df_close[df_close.index.date <= yesterday]
-    print(f"\nAfter dropping today: ends at {df_close.index[-1].date()}")
+    print(f"After fill: {df_close.index[0].date()} to {df_close.index[-1].date()}")
     
-    # 3. Create complete date index to prevent gaps
-    full_date_range = pd.date_range(
-        start=df_close.index[0],
-        end=df_close.index[-1],
-        freq='D'
-    )
+    aligned = df_close[df_close.index >= DOWNLOAD_START_DATE].copy()
+    crypto_cols = [c for c in aligned.columns if c != "GOLD" and c in ALL_ASSETS]
     
-    df_close = df_close.reindex(full_date_range)
-    df_close = df_close.ffill()
-    
-    print(f"Complete date range: {df_close.index[0].date()} to {df_close.index[-1].date()}")
-    print(f"Total bars: {len(df_close)}")
-    
-    # 4. Setup
-    aligned_closes = df_close.copy()
-    aligned_closes = aligned_closes[aligned_closes.index >= DOWNLOAD_START_DATE]
-    
-    crypto_cols = [c for c in aligned_closes.columns if c != "GOLD" and c in ALL_ASSETS]
     print(f"\nCrypto columns: {crypto_cols}")
+    print(f"GOLD present: {'GOLD' in aligned.columns}")
+    if "GOLD" in aligned.columns:
+        gold_first = aligned["GOLD"].first_valid_index()
+        print(f"GOLD first valid: {gold_first}")
     
-    # 5. Pre-calculate Indicators
-    print("\nCalculating Indicators...")
+    # 3. Calculate Indicators
+    print("\nCalculating indicators...")
     
-    market_laguerre = calc_laguerre_adaptive(aligned_closes["BTC"])
+    market_laguerre = calc_laguerre_adaptive(aligned["BTC"])
     market_risk_on = (market_laguerre > 0)
     
-    asset_trends = {}
-    for col in crypto_cols:
-        asset_trends[col] = get_binary_trend(aligned_closes[col])
+    asset_trends = {col: get_binary_trend(aligned[col]) for col in crypto_cols}
     
-    # Handle Gold specially - only calculate from when data exists
-    if "GOLD" in aligned_closes.columns:
-        gold_series = aligned_closes["GOLD"]
-        first_valid_idx = gold_series.first_valid_index()
-        
-        if first_valid_idx is not None:
-            print(f"Gold data starts from: {first_valid_idx}")
-            gold_valid = gold_series.loc[first_valid_idx:].copy()
-            gold_valid = gold_valid.ffill()
-            
-            gold_laguerre_valid = calc_laguerre_adaptive(gold_valid)
-            
-            gold_laguerre = pd.Series(0, index=aligned_closes.index)
-            gold_laguerre.loc[first_valid_idx:] = gold_laguerre_valid.values
+    # Gold indicator
+    if "GOLD" in aligned.columns:
+        gold_series = aligned["GOLD"]
+        first_valid = gold_series.first_valid_index()
+        if first_valid is not None:
+            gold_valid = gold_series.loc[first_valid:].ffill()
+            gold_lag_valid = calc_laguerre_adaptive(gold_valid)
+            gold_laguerre = pd.Series(0, index=aligned.index)
+            gold_laguerre.loc[first_valid:] = gold_lag_valid.values
         else:
-            print("WARNING: No valid Gold data found!")
-            gold_laguerre = pd.Series(0, index=aligned_closes.index)
+            gold_laguerre = pd.Series(0, index=aligned.index)
     else:
-        print("WARNING: GOLD column not present!")
-        gold_laguerre = pd.Series(0, index=aligned_closes.index)
+        print("WARNING: No GOLD data!")
+        gold_laguerre = pd.Series(0, index=aligned.index)
 
-    # 6. Pre-calculate Pair Scores
-    print("Calculating Pair Scores...")
-    pair_scores = {asset: pd.Series(0.0, index=aligned_closes.index) for asset in crypto_cols}
-    
-    for asset_a in tqdm(crypto_cols, desc="Pairs"):
-        for asset_b in crypto_cols:
-            if asset_a == asset_b: continue
-            
-            with np.errstate(divide='ignore', invalid='ignore'):
-                ratio = aligned_closes[asset_a] / aligned_closes[asset_b]
-            
-            score_series = calculate_hurst_oscillator(ratio)
-            pair_scores[asset_a] = pair_scores[asset_a].add(score_series.fillna(0), fill_value=0)
-
+    # 4. Pair Scores
+    print("Calculating pair scores...")
+    pair_scores = {a: pd.Series(0.0, index=aligned.index) for a in crypto_cols}
+    for a in tqdm(crypto_cols, desc="Pairs"):
+        for b in crypto_cols:
+            if a != b:
+                ratio = aligned[a] / aligned[b]
+                pair_scores[a] += calculate_hurst_oscillator(ratio).fillna(0)
     scores_df = pd.DataFrame(pair_scores)
 
-    # 7. Simulation Loop
-    print("Running Simulation...")
+    # 5. Simulation
+    print("\nRunning simulation...")
     
-    dates = aligned_closes.index
-    system_equity = [1.0]
-    btc_equity = [1.0]
-    prev_equity = 1.0
-    prev_btc_equity = 1.0
-    prev_holdings = []
-    state_log = ["WAIT"]
+    dates = aligned.index
+    BUFFER = LOOKBACK + HURST_LENGTH + 20
     
-    BUFFER = LOOKBACK + HURST_LENGTH + 20 
+    risk_on_arr = market_risk_on.values
+    gold_lag_arr = gold_laguerre.values
+    price = {c: aligned[c].values for c in aligned.columns}
+    trend = {c: asset_trends[c].values for c in crypto_cols}
+    score = {c: scores_df[c].values for c in crypto_cols}
     
-    market_risk_on_np = market_risk_on.values
-    gold_laguerre_np = gold_laguerre.values
+    equity = 1.0
+    btc_eq = 1.0
+    prev_hold = None  # What was held YESTERDAY -> generates today's return
     
-    price_map = {col: aligned_closes[col].values for col in aligned_closes.columns}
-    trend_map = {col: asset_trends[col].values for col in crypto_cols}
-    score_map = {col: scores_df[col].values for col in crypto_cols}
+    rows = []
     
-    for i in tqdm(range(1, len(dates))):
-        if i < BUFFER:
-            system_equity.append(1.0)
-            btc_equity.append(1.0)
-            state_log.append("WARMUP")
+    for i in tqdm(range(len(dates)), desc="Sim"):
+        # Need i >= 2 to calculate returns (need i-1 and i-2)
+        # Need i-1 >= BUFFER to have valid indicators at i-1
+        if i < 2 or (i - 1) < BUFFER:
+            rows.append({
+                'Date': dates[i],
+                'System_Equity': 1.0,
+                'BTC_Equity': 1.0,
+                'State': 'WARMUP'
+            })
             continue
-            
-        # Check valid assets (Must have price NOW and Price 50 days ago)
-        current_valid_assets = []
+        
+        # ==================================================================
+        # EQUITY: Return from what we held yesterday (prev_hold)
+        # Return on day i-1 = (close[i-1] - close[i-2]) / close[i-2]
+        # ==================================================================
+        if prev_hold is not None:
+            p1 = price[prev_hold][i-1]  # Yesterday's close
+            p2 = price[prev_hold][i-2]  # Day before yesterday's close
+            if p2 > 0 and not np.isnan(p1) and not np.isnan(p2):
+                ret = (p1 - p2) / p2
+                equity *= (1 + ret)
+        
+        # BTC benchmark
+        bp1 = price["BTC"][i-1]
+        bp2 = price["BTC"][i-2]
+        if bp2 > 0 and not np.isnan(bp1) and not np.isnan(bp2):
+            btc_eq *= (1 + (bp1 - bp2) / bp2)
+        
+        # ==================================================================
+        # SIGNAL: Use indicators at [i-1] (yesterday's CONFIRMED close)
+        # This determines what to hold TODAY
+        # ==================================================================
+        
+        # Valid assets check (using yesterday's data)
+        valid_assets = []
         for a in crypto_cols:
-            p_now = price_map[a][i]
-            p_prev = price_map[a][i-50] if i >= 50 else np.nan
-            
-            if not np.isnan(p_now) and not np.isnan(p_prev):
-                current_valid_assets.append(a)
+            if i - 1 >= 50:
+                p_now = price[a][i-1]
+                p_ago = price[a][i-1-50]
+                if not np.isnan(p_now) and not np.isnan(p_ago):
+                    valid_assets.append(a)
         
-        if len(current_valid_assets) < 2:
-            system_equity.append(prev_equity)
-            btc_equity.append(prev_btc_equity)
-            state_log.append("WAIT")
+        if len(valid_assets) < 2:
+            rows.append({
+                'Date': dates[i],
+                'System_Equity': equity,
+                'BTC_Equity': btc_eq,
+                'State': 'WAIT'
+            })
+            prev_hold = None
             continue
-            
-        current_scores = {}
-        for a in current_valid_assets:
-            current_scores[a] = score_map[a][i]
-            
-        candidates = []
-        if current_scores:
-            sorted_assets = sorted(current_scores.keys(), key=lambda x: current_scores[x], reverse=True)
-            candidates = sorted_assets[1:] 
-
-        risk_on = market_risk_on_np[i]
-        gold_val = price_map["GOLD"][i] if "GOLD" in price_map else np.nan
-        gold_up = (gold_laguerre_np[i] == 1) if not np.isnan(gold_val) else False
         
-        selected = []
-        curr_state = "CASH"
+        # Get scores at i-1
+        curr_scores = {a: score[a][i-1] for a in valid_assets}
+        sorted_assets = sorted(curr_scores.keys(), key=lambda x: curr_scores[x], reverse=True)
+        candidates = sorted_assets[1:]  # Exclude top scorer
+        
+        # Risk on/off at i-1
+        risk_on = risk_on_arr[i-1]
+        
+        # Gold signal at i-1
+        gold_val = price["GOLD"][i-1] if "GOLD" in price else np.nan
+        gold_up = (gold_lag_arr[i-1] == 1) if not np.isnan(gold_val) else False
+        
+        # Determine today's signal
+        signal = "CASH"
+        hold_today = None
         
         if risk_on and len(candidates) > 0:
             for asset in candidates:
-                if trend_map[asset][i] == 1:
-                    selected = [asset]
-                    curr_state = asset
+                if trend[asset][i-1] == 1:  # Trend at i-1
+                    signal = asset
+                    hold_today = asset
                     break
         elif gold_up:
-            selected = ["GOLD"]
-            curr_state = "GOLD"
-            
-        state_log.append(curr_state)
+            signal = "GOLD"
+            hold_today = "GOLD"
         
-        daily_ret = 0.0
-        if prev_holdings:
-            asset = prev_holdings[0]
-            curr_p = price_map[asset][i]
-            prev_p = price_map[asset][i-1]
-            if not np.isnan(curr_p) and not np.isnan(prev_p) and prev_p != 0:
-                daily_ret = (curr_p - prev_p) / prev_p
+        rows.append({
+            'Date': dates[i],
+            'System_Equity': equity,
+            'BTC_Equity': btc_eq,
+            'State': signal
+        })
         
-        prev_equity *= (1 + daily_ret)
-        system_equity.append(prev_equity)
-        prev_holdings = selected
-        
-        b_curr = price_map["BTC"][i]
-        b_prev = price_map["BTC"][i-1]
-        if not np.isnan(b_curr) and not np.isnan(b_prev) and b_prev != 0:
-            prev_btc_equity *= (1 + ((b_curr - b_prev)/b_prev))
-        btc_equity.append(prev_btc_equity)
+        # Update for next iteration
+        prev_hold = hold_today
 
-    # 8. Export Results
-    min_len = min(len(dates), len(system_equity), len(state_log))
-    export_df = pd.DataFrame({
-        'Date': dates[:min_len],
-        'System_Equity': system_equity[:min_len],
-        'BTC_Equity': btc_equity[:min_len],
-        'State': state_log[:min_len]
-    })
+    # 6. Export
+    export_df = pd.DataFrame(rows)
     export_df.set_index('Date', inplace=True)
     export_df.to_csv(CSV_FILENAME)
-    print(f"\nSuccessfully updated {CSV_FILENAME}")
     
-    # Print stats
-    gold_days = sum(1 for s in state_log if "GOLD" in str(s).upper())
-    cash_days = sum(1 for s in state_log if s == "CASH")
-    crypto_days = len(state_log) - gold_days - cash_days - sum(1 for s in state_log if s in ["WARMUP", "WAIT"])
-    
+    # Stats
+    states = export_df['State'].value_counts()
     print(f"\n--- Allocation Summary ---")
-    print(f"Gold days:   {gold_days}")
-    print(f"Cash days:   {cash_days}")
-    print(f"Crypto days: {crypto_days}")
-    print(f"Total days:  {len(state_log)}")
+    for state, count in states.items():
+        print(f"  {state}: {count}")
     
-    print(f"\n--- Last 5 rows ---")
-    print(export_df.tail())
+    print(f"\n--- Last 10 rows ---")
+    print(export_df.tail(10))
+    
+    # Verification
+    print(f"\n--- Verification ---")
+    print(f"Today (UTC):       {today_utc}")
+    print(f"CSV ends at:       {export_df.index[-1].date()}")
+    print(f"Today's signal:    {export_df['State'].iloc[-1]}")
+    print(f"Signal uses data from: {yesterday_utc} (confirmed)")
 
 
 if __name__ == "__main__":
