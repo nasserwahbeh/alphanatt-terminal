@@ -37,11 +37,13 @@ def load_data():
     tool = BitcoinDCATool()
     tool.fit(df)
     signal = tool.get_signal()
+    confirmed_date = tool.get_confirmed_date()
     return {
         'df': df,
         'signal': signal,
         'zscore': tool.zscore,
         'systems': tool.systems,
+        'confirmed_date': confirmed_date,
     }
 
 
@@ -74,11 +76,12 @@ with st.spinner("Loading valuation data..."):
         signal = data['signal']
         zscore = data['zscore']
         systems = data['systems']
+        confirmed_date = data['confirmed_date']
         
-        current_price = df['Close'].iloc[-1]
-        prev_price = df['Close'].iloc[-2]
+        # Use CONFIRMED close (yesterday's close, not today's incomplete candle)
+        current_price = df['Close'].iloc[-2]  # Confirmed close
+        prev_price = df['Close'].iloc[-3]     # Day before confirmed
         price_change = ((current_price / prev_price) - 1) * 100
-        last_date = df.index[-1].strftime('%Y-%m-%d')
     except Exception as e:
         st.error(f"Error loading data: {e}")
         st.info("Trying exchanges: Binance → BinanceUS → Kraken → Bybit")
@@ -103,7 +106,7 @@ with col_price:
                 {'▲' if price_change >= 0 else '▼'} {abs(price_change):.2f}%
             </span>
         </div>
-        <div style="font-size: 11px; color: #64748b; margin-top: 12px;">{last_date}</div>
+        <div style="font-size: 11px; color: #64748b; margin-top: 12px;">{confirmed_date}</div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -167,12 +170,20 @@ if signal.signal_type != 'NONE':
     # Progress bar
     st.progress(min(1.0, signal.pct_allocated / 100))
     
-    # Late starter info
-    with st.expander("🕐 If Starting Today"):
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Recommended Period", f"{signal.late_start_days} days")
-        c2.metric("Daily Allocation", f"{signal.late_start_pct:.2f}%")
-        c3.metric("ML Confidence", f"{signal.confidence*100:.0f}%")
+    # Late starter catch-up info
+    if signal.pct_allocated > signal.daily_pct:
+        st.markdown(f"""
+        <div style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3); 
+                    border-radius: 12px; padding: 16px; margin-top: 16px;">
+            <div style="font-weight: 700; color: #a78bfa; margin-bottom: 8px;">🕐 Starting Late?</div>
+            <div style="font-size: 13px; color: #94a3b8; line-height: 1.6;">
+                Lump sum invest <span style="color: #c4b5fd; font-weight: 700;">{signal.pct_allocated:.1f}%</span> of your allocation 
+                to match the current progress, then continue with 
+                <span style="color: #c4b5fd; font-weight: 700;">{signal.daily_pct:.1f}%</span> daily allocations 
+                for the remaining <span style="color: #c4b5fd; font-weight: 700;">{signal.remaining_days}</span> days.
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
 
 
 # --- MAIN CHART ---
@@ -343,8 +354,8 @@ st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 # --- SYSTEM BREAKDOWN ---
 st.markdown("### 🔍 System Components")
 
-# Get latest values and sort
-latest_values = {name: series.iloc[-1] for name, series in systems.items()}
+# Get confirmed values (yesterday's close) and sort
+latest_values = {name: series.iloc[-2] for name, series in systems.items()}
 sorted_systems = sorted(latest_values.items(), key=lambda x: x[1])
 
 cols = st.columns(5)

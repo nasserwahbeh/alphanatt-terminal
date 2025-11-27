@@ -629,30 +629,40 @@ class DCAOptimizer:
 
 
 # =============================================================================
-# DCA MANAGER
+# DCA MANAGER (with historical state tracking)
 # =============================================================================
 
 class DCAManager:
-    """Manages active DCA state."""
-    BUY_THRESHOLD = -1.5   # Equanim uses ±1.5 as default thresholds
+    """
+    Manages DCA state by analyzing historical data to find when signal started.
+    Uses CONFIRMED data only (day X-1 close to make decision on day X).
+    """
+    BUY_THRESHOLD = -1.5
     SELL_THRESHOLD = 1.5
     
     def __init__(self):
-        self.active = None
+        pass
     
-    def update(self, zscore_val: float, optimal_period: int, confidence: float,
-               similar_count: int, expected_return: float) -> DCASignal:
-        label, color = EquanimValuation.get_label(zscore_val)
+    def analyze_signal(self, zscore_series: pd.Series, optimal_period: int, 
+                       confidence: float, similar_count: int, 
+                       expected_return: float) -> DCASignal:
+        """
+        Analyze the full z-score history to determine current DCA state.
+        Uses confirmed data: zscore_series.iloc[-2] is yesterday's confirmed close.
+        """
+        # Use CONFIRMED data (yesterday's close, not today's incomplete candle)
+        current_z = zscore_series.iloc[-2]  # Confirmed close
+        label, color = EquanimValuation.get_label(current_z)
         
-        if zscore_val <= self.BUY_THRESHOLD:
+        # Determine current signal type
+        if current_z <= self.BUY_THRESHOLD:
             signal_type = 'BUY'
-        elif zscore_val >= self.SELL_THRESHOLD:
+        elif current_z >= self.SELL_THRESHOLD:
             signal_type = 'SELL'
         else:
             signal_type = 'NONE'
-            self.active = None
             return DCASignal(
-                signal_type='NONE', signal_status='NONE', zscore=zscore_val,
+                signal_type='NONE', signal_status='NONE', zscore=current_z,
                 label=label, color=color, dca_days=0, daily_pct=0,
                 days_elapsed=0, pct_allocated=0, remaining_days=0,
                 late_start_days=optimal_period,
@@ -661,34 +671,52 @@ class DCAManager:
                 expected_return=expected_return
             )
         
-        if self.active is None:
-            daily_pct = 100 / optimal_period
-            self.active = {
-                'period': optimal_period, 'daily_pct': daily_pct,
-                'elapsed': 1, 'allocated': daily_pct, 'type': signal_type
-            }
-            status = 'START'
-        else:
-            self.active['elapsed'] += 1
-            self.active['allocated'] += self.active['daily_pct']
-            status = 'CONTINUE'
-            if self.active['allocated'] >= 100:
-                self.active = None
-                status = 'COMPLETE'
+        # Find when this signal period STARTED by looking back through history
+        # Walk backwards from confirmed close to find first day of current signal
+        days_in_signal = 1
         
-        remaining = max(0, self.active['period'] - self.active['elapsed']) if self.active else 0
+        for i in range(3, min(len(zscore_series), 500)):  # Start from -3 (day before confirmed)
+            historical_z = zscore_series.iloc[-i]
+            
+            if signal_type == 'BUY':
+                if historical_z <= self.BUY_THRESHOLD:
+                    days_in_signal += 1
+                else:
+                    break  # Signal started the day after this
+            else:  # SELL
+                if historical_z >= self.SELL_THRESHOLD:
+                    days_in_signal += 1
+                else:
+                    break
+        
+        # Calculate DCA progress
+        daily_pct = 100 / optimal_period
+        pct_allocated = min(100, days_in_signal * daily_pct)
+        remaining_days = max(0, optimal_period - days_in_signal)
+        
+        # Determine status
+        if days_in_signal == 1:
+            status = 'START'
+        elif pct_allocated >= 100:
+            status = 'COMPLETE'
+        else:
+            status = 'CONTINUE'
         
         return DCASignal(
-            signal_type=signal_type, signal_status=status, zscore=zscore_val,
-            label=label, color=color,
-            dca_days=self.active['period'] if self.active else optimal_period,
-            daily_pct=self.active['daily_pct'] if self.active else 100/optimal_period,
-            days_elapsed=self.active['elapsed'] if self.active else 0,
-            pct_allocated=min(100, self.active['allocated'] if self.active else 0),
-            remaining_days=remaining,
+            signal_type=signal_type, 
+            signal_status=status, 
+            zscore=current_z,
+            label=label, 
+            color=color,
+            dca_days=optimal_period,
+            daily_pct=daily_pct,
+            days_elapsed=days_in_signal,
+            pct_allocated=pct_allocated,
+            remaining_days=remaining_days,
             late_start_days=optimal_period,
             late_start_pct=100/optimal_period if optimal_period > 0 else 0,
-            confidence=confidence, similar_count=similar_count,
+            confidence=confidence, 
+            similar_count=similar_count,
             expected_return=expected_return
         )
 
@@ -715,17 +743,30 @@ class BitcoinDCATool:
         return self
     
     def get_signal(self) -> DCASignal:
-        z = self.zscore.iloc[-1]
+        """
+        Get current DCA signal using CONFIRMED data.
+        Uses zscore[-2] (yesterday's confirmed close) for decision making.
+        """
+        # Use confirmed z-score for features
+        z_confirmed = self.zscore.iloc[-2]
         close = self.df['Close']
+        
         features = [
-            z,
-            self.zscore.iloc[-1] - self.zscore.iloc[-6],
-            self.zscore.iloc[-1] - self.zscore.iloc[-21],
-            close.pct_change(20).iloc[-1],
-            close.pct_change().rolling(20).std().iloc[-1] * np.sqrt(365),
+            z_confirmed,
+            self.zscore.iloc[-2] - self.zscore.iloc[-7],   # 5-day momentum (confirmed)
+            self.zscore.iloc[-2] - self.zscore.iloc[-22],  # 20-day momentum (confirmed)
+            close.iloc[-2] / close.iloc[-22] - 1,          # Price momentum (confirmed)
+            close.pct_change().iloc[-22:-2].std() * np.sqrt(365),  # Volatility (confirmed)
         ]
+        
         period, conf, count, ret = self.optimizer.predict(features)
-        return self.manager.update(z, period, conf, count, ret)
+        
+        # Pass full zscore series for historical analysis
+        return self.manager.analyze_signal(self.zscore, period, conf, count, ret)
+    
+    def get_confirmed_date(self) -> str:
+        """Get the date of the confirmed close being used."""
+        return self.df.index[-2].strftime('%Y-%m-%d')
 
 
 # =============================================================================
