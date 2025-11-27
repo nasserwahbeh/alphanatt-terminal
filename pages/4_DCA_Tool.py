@@ -71,6 +71,13 @@ with st.spinner("Loading valuation data..."):
         current_price = df['Close'].iloc[-2]  # Confirmed close
         prev_price = df['Close'].iloc[-3]     # Day before confirmed
         price_change = ((current_price / prev_price) - 1) * 100
+        
+        # Calculate last_update same as EMRS
+        try:
+            last_update = df.index[-1].strftime('%Y-%m-%d')
+        except:
+            last_update = str(df.index[-1])[:10]
+            
     except Exception as e:
         st.error(f"Error loading data: {e}")
         st.info("Trying exchanges: Binance → BinanceUS → Kraken → Bybit")
@@ -89,7 +96,7 @@ st.markdown(f"""
                 <div class="ping-dot"></div>
                 <span>Live Model</span>
             </div>
-            <div class="update-text">Data: {confirmed_date} | Fetched: {fetch_time}</div>
+            <div class="update-text">Data: {last_update} | Fetched: {fetch_time}</div>
         </div>
     </div>
     <div class="lorem-text">
