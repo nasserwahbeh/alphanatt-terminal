@@ -330,10 +330,9 @@ def run_update():
             prev_hold = None
             continue
         
-        # Get scores at i-1
+        # Get scores at i-1 and rank assets (highest score = best)
         curr_scores = {a: score[a][i-1] for a in valid_assets}
         sorted_assets = sorted(curr_scores.keys(), key=lambda x: curr_scores[x], reverse=True)
-        candidates = sorted_assets[1:]  # Exclude top scorer
         
         # Risk on/off at i-1
         risk_on = risk_on_arr[i-1]
@@ -342,19 +341,40 @@ def run_update():
         gold_val = price["GOLD"][i-1] if "GOLD" in price else np.nan
         gold_up = (gold_lag_arr[i-1] == 1) if not np.isnan(gold_val) else False
         
-        # Determine today's signal
+        # ==================================================================
+        # TARGET ASSET SELECTION - Choose ONE option below
+        # ==================================================================
+        
         signal = "CASH"
         hold_today = None
         
+        # -----------------------------------------------------------------
+        # OPTION A: TOP SCORER - Allocate to #1 ranked asset if in uptrend
+        # -----------------------------------------------------------------
+        #top_scorer = sorted_assets[0] if len(sorted_assets) > 0 else None
+        #if risk_on and top_scorer is not None:
+        #    if trend[top_scorer][i-1] == 1:
+        #        signal = top_scorer
+        #        hold_today = top_scorer
+        #elif gold_up:
+        #    signal = "GOLD"
+        #    hold_today = "GOLD"
+        # -----------------------------------------------------------------
+        
+        # -----------------------------------------------------------------
+        # OPTION B: SKIP TOP (current) - Skip #1, pick first in uptrend
+        # -----------------------------------------------------------------
+        candidates = sorted_assets[1:]  # Exclude top scorer
         if risk_on and len(candidates) > 0:
             for asset in candidates:
-                if trend[asset][i-1] == 1:  # Trend at i-1
+                if trend[asset][i-1] == 1:
                     signal = asset
                     hold_today = asset
                     break
         elif gold_up:
             signal = "GOLD"
             hold_today = "GOLD"
+        # -----------------------------------------------------------------
         
         rows.append({
             'Date': dates[i],

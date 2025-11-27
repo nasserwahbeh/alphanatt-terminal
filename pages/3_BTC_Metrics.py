@@ -324,7 +324,7 @@ curr_fg = fg_df['value'].iloc[-1] if not fg_df.empty else 50
 st.markdown("""
 <div style="margin-bottom: 40px;">
     <h1 style="font-family: 'Inter'; font-weight: 900; font-size: 3rem; background: linear-gradient(90deg, #22d3ee, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin: 0;">
-        BTC METRICS
+        BTC METRICS (IGNORE FOR NOW)
     </h1>
     <div style="font-family: 'Inter'; color: #94a3b8; font-size: 1.1rem; margin-top: 8px; letter-spacing: 0.02em;">
         Advanced Cycle & Valuation Models

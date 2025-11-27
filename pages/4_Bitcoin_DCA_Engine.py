@@ -20,7 +20,7 @@ from dca_tool import BitcoinDCATool, fetch_bitcoin_data, MultiSystemValuation, A
 
 # --- PAGE CONFIG ---
 st.set_page_config(
-    page_title="DCA Tool | AlphaNatt",
+    page_title="Bitcoin DCA Engine | AlphaNatt",
     page_icon=" ",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -90,7 +90,7 @@ fetch_time = datetime.now(timezone.utc).strftime('%H:%M UTC')
 st.markdown(f"""
 <div style="width: 100%;">
     <div class="header-container">
-        <h1 class="main-title"><span class="title-gradient">Bitcoin</span> DCA Tool</h1>
+        <h1 class="main-title"><span class="title-gradient">Bitcoin</span> DCA Engine</h1>
         <div class="top-right-info">
             <div class="live-indicator">
                 <div class="ping-dot"></div>
