@@ -7,6 +7,28 @@ Multi-system valuation with ML-optimized DCA periods
 import streamlit as st
 import pandas as pd
 import numpy as np
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import sys
+import os
+from datetime import datetime, timezone
+
+# --- PATH SETUP ---
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from utils import inject_custom_css
+from dca_tool import BitcoinDCATool, fetch_bitcoin_data, MultiSystemValuation, AdaptiveDCAManager
+
+# --- PAGE CONFIG ---
+st.set_page_config(
+    page_title="DCA Tool | AlphaNatt",
+    page_icon=" ",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+# --- INJECT BASE THEME ---
+inject_custom_css()
+
 
 # --- DATA LOADING ---
 @st.cache_data(ttl=3600, show_spinner=False)

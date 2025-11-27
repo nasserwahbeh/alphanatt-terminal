@@ -3,6 +3,27 @@ import pandas as pd
 import numpy as np
 import yfinance as yf
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import requests
+from datetime import datetime, timedelta
+import sys
+import os
+
+# --- PATH SETUP ---
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from utils import inject_custom_css
+
+# --- PAGE CONFIG ---
+st.set_page_config(
+    page_title="BTC Metrics | AlphaNatt",
+    page_icon=" ",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+# --- INJECT THEME ---
+inject_custom_css()
+
 # --- CUSTOM CSS ---
 st.markdown("""
 <style>
