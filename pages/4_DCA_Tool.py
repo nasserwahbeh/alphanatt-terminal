@@ -14,6 +14,124 @@ import sys
 import os
 from datetime import datetime, timezone
 import time
+import textwrap
+
+# --- PATH SETUP ---
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from utils import inject_custom_css
+from dca_tool import BitcoinDCATool, fetch_bitcoin_data
+
+# --- PAGE CONFIG ---
+st.set_page_config(
+    page_title="DCA Tool | COCKPIT",
+    page_icon="💰",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+# --- INJECT THEME ---
+inject_custom_css()
+
+# --- PAGE-SPECIFIC CSS ---
+st.markdown("""
+<style>
+    /* Minimal additional styling - most styling is inline now */
+    @keyframes pulse-cyan {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.4); }
+        50% { box-shadow: 0 0 0 8px rgba(34, 211, 238, 0); }
+    }
+    
+    @keyframes pulse-orange {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+        50% { box-shadow: 0 0 0 8px rgba(249, 115, 22, 0); }
+    }
+</style>
+""", unsafe_allow_html=True)
+
+
+# --- DATA LOADING ---
+@st.cache_data(ttl=3600)
+def load_dca_data():
+    """Load and process DCA data."""
+    df = fetch_bitcoin_data(days=1500)
+    tool = BitcoinDCATool()
+    tool.fit(df)
+    
+    signal_med, signal_long = tool.get_current_signals()
+    zscore_med, zscore_long = tool.get_valuation_history()
+    indicators_med, indicators_long = tool.get_indicator_breakdown()
+    
+    return {
+        'df': df,
+        'signal_med': signal_med,
+        'signal_long': signal_long,
+        'zscore_med': zscore_med,
+        'zscore_long': zscore_long,
+        'indicators_med': indicators_med,
+        'indicators_long': indicators_long,
+    }
+
+
+# --- HELPER FUNCTIONS ---
+def get_zscore_color(zscore: float) -> str:
+    """Get color based on Z-score."""
+    if zscore <= -2.5:
+        return "#00ff88"
+    elif zscore <= -1.8:
+        return "#22d3ee"
+    elif zscore <= -1.0:
+        return "#60a5fa"
+    elif zscore <= -0.5:
+        return "#a5b4fc"
+    elif zscore <= 0.5:
+        return "#94a3b8"
+    elif zscore <= 1.0:
+        return "#fbbf24"
+    elif zscore <= 1.8:
+        return "#f97316"
+    elif zscore <= 2.5:
+        return "#ef4444"
+    else:
+        return "#dc2626"
+
+
+def render_dca_card(signal, timeframe: str, is_medium: bool = True):
+    """Render a DCA signal card."""
+    zscore_color = get_zscore_color(signal.valuation_zscore)
+    
+    # Determine card styling
+    if signal.signal_type == 'BUY':
+        border_color = "#22d3ee"
+        shadow = "0 0 40px rgba(34, 211, 238, 0.15)"
+    elif signal.signal_type == 'SELL':
+        border_color = "#f97316"
+        shadow = "0 0 40px rgba(249, 115, 22, 0.15)"
+    else:
+        border_color = "#64748b"
+        shadow = "none"
+    
+    # Signal badge
+    if signal.signal_type == 'NONE':
+        badge_bg = "rgba(100, 116, 139, 0.2)"
+        badge_color = "#94a3b8"
+        badge_text = "NO SIGNAL"
+    elif signal.signal_type == 'BUY':
+        if signal.signal_status == 'START':
+            badge_bg = "linear-gradient(135deg, rgba(34, 211, 238, 0.3), rgba(34, 211, 238, 0.1))"
+            badge_text = "🚀 START DCA BUY"
+        else:
+            badge_bg = "rgba(34, 211, 238, 0.15)"
+            badge_text = "📈 CONTINUE DCA"
+        badge_color = "#22d3ee"
+    else:
+        if signal.signal_status == 'START':
+            badge_bg = "linear-gradient(135deg, rgba(249, 115, 22, 0.3), rgba(249, 115, 22, 0.1))"
+            badge_text = "🔻 START DCA SELL"
+        else:
+            badge_bg = "rgba(249, 115, 22, 0.15)"
+            badge_text = "📉 CONTINUE DCA"
+        badge_color = "#f97316"
+import textwrap
 
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -136,7 +254,7 @@ def render_dca_card(signal, timeframe: str, is_medium: bool = True):
         progress_pct = min(100, signal.pct_allocated)
         progress_color = "#22d3ee" if signal.signal_type == 'BUY' else "#f97316"
         
-        details_html = f'''
+        details_html = textwrap.dedent(f'''
         <div style="margin: 20px 0;">
             <div style="display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; margin-bottom: 8px;">
                 <span>DCA Progress</span>
@@ -180,9 +298,9 @@ def render_dca_card(signal, timeframe: str, is_medium: bool = True):
             </div>
             <span style="font-size: 12px; font-weight: 700; color: white;">{signal.confidence * 100:.0f}%</span>
         </div>
-        '''
+        ''')
     else:
-        details_html = f'''
+        details_html = textwrap.dedent(f'''
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 20px;">
             <div style="background: rgba(0,0,0,0.2); border-radius: 12px; padding: 16px; text-align: center;">
                 <div style="font-size: 1.3rem; font-weight: 700; color: #22d3ee;">&lt; -1.0</div>
@@ -197,9 +315,9 @@ def render_dca_card(signal, timeframe: str, is_medium: bool = True):
             <div style="font-size: 12px; color: #94a3b8;">Market at fair value. No DCA action needed.</div>
             <div style="font-size: 11px; color: #64748b; margin-top: 8px;">Wait for extreme valuation zones.</div>
         </div>
-        '''
+        ''')
     
-    return f'''
+    return textwrap.dedent(f'''
 <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.1); border-left: 4px solid {border_color}; border-radius: 16px; padding: 24px; margin-bottom: 16px; box-shadow: {shadow};">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <span style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.15em;">{timeframe}</span>
@@ -211,7 +329,7 @@ def render_dca_card(signal, timeframe: str, is_medium: bool = True):
     </div>
     {details_html}
 </div>
-'''
+''')
 
 
 def create_valuation_chart(df, zscore_med, zscore_long):
@@ -337,19 +455,19 @@ def render_indicator_breakdown(indicators_df, latest_only=True):
     for name, value in sorted_indicators.items():
         color = get_zscore_color(-value)  # Inverted for display
         display_name = name.replace('_Z', '').replace('_', ' ')
-        rows_html += f'''
+        rows_html += textwrap.dedent(f'''
         <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
             <span style="font-size: 12px; color: #94a3b8;">{display_name}</span>
             <span style="font-size: 12px; font-weight: 700; color: {color};">{value:.2f}</span>
         </div>
-        '''
+        ''')
     
-    return f'''
+    return textwrap.dedent(f'''
 <div style="background: rgba(0, 0, 0, 0.2); border-radius: 12px; padding: 16px; margin-top: 16px;">
     <div style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;">Indicator Breakdown</div>
     {rows_html}
 </div>
-'''
+''')
 
 
 # =============================================================================
@@ -443,7 +561,7 @@ with col2:
 st.markdown("---")
 st.markdown("### 📖 How to Use This Tool")
 
-st.markdown("""
+st.markdown(textwrap.dedent("""
 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 16px;">
     <div style="background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 12px; padding: 20px;">
         <div style="font-size: 24px; margin-bottom: 8px;">🟢</div>
@@ -482,7 +600,7 @@ st.markdown("""
         market conditions change.
     </div>
 </div>
-""", unsafe_allow_html=True)
+"""), unsafe_allow_html=True)
 
 # Footer
 st.markdown("---")
