@@ -337,33 +337,6 @@ fig.add_annotation(
     xanchor='right', yanchor='bottom'
 )
 
-st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
-
-
-# --- SYSTEM BREAKDOWN ---
-st.markdown("### 🔍 System Components")
-
-# Get latest values and sort
-latest_values = {name: series.iloc[-1] for name, series in systems.items()}
-sorted_systems = sorted(latest_values.items(), key=lambda x: x[1])
-
-cols = st.columns(5)
-for i, (name, value) in enumerate(sorted_systems):
-    _, color = MultiSystemValuation.get_label(value)
-    with cols[i]:
-        st.markdown(f"""
-        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.1); 
-                    border-radius: 12px; padding: 16px; text-align: center;">
-            <div style="font-size: 11px; color: #64748b; margin-bottom: 8px;">{name}</div>
-            <div style="font-size: 1.8rem; font-weight: 700; color: {color};">{value:.2f}</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-
-# --- GUIDE ---
-st.divider()
-st.markdown("### 📖 How It Works")
-
 col1, col2, col3 = st.columns(3)
 
 with col1:
@@ -404,21 +377,5 @@ with col3:
         </div>
     </div>
     """, unsafe_allow_html=True)
-
-st.markdown(f"""
-<div style="margin-top: 20px; padding: 20px; background: rgba(139, 92, 246, 0.08); 
-            border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px;">
-    <div style="font-weight: 700; color: #a78bfa; margin-bottom: 8px;">🤖 AlphaNatt DCA Engine</div>
-    <div style="font-size: 13px; color: #94a3b8; line-height: 1.6;">
-        Averages 5 independent valuation systems: <span style="color: #c4b5fd;">Price Deviation</span>, 
-        <span style="color: #c4b5fd;">Momentum Oscillator</span>, <span style="color: #c4b5fd;">Trend Strength</span>, 
-        <span style="color: #c4b5fd;">Volatility-Adjusted</span>, and <span style="color: #c4b5fd;">Weekly RSI</span>. 
-        ML (K-Nearest Neighbors) finds historically similar conditions to optimize DCA duration.
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
-
-# --- FOOTER ---
 st.divider()
 st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • AlphaNatt DCA Engine v1.0")

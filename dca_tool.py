@@ -1,7 +1,7 @@
 """
 Bitcoin DCA Tool - AlphaNatt DCA Engine
 =======================================
-Multi-system valuation averaging 5 distinct technical systems
+Multi-system valuation averaging 7 distinct technical systems (VALOREM)
 Uses ML (KNN) to optimize DCA periods based on historical similarity
 """
 
@@ -23,180 +23,127 @@ warnings.filterwarnings("ignore")
 # VALUATION SYSTEMS
 # =============================================================================
 
-class ValuationSystem1_PriceDeviation:
-    """
-    System 1: Price deviation from multiple EMAs
-    Similar to MVRV-style valuation
-    """
-    def calculate(self, close: pd.Series) -> pd.Series:
-        ema_21 = ta.ema(close, length=21)
-        ema_55 = ta.ema(close, length=55)
-        ema_100 = ta.ema(close, length=100)
-        ema_200 = ta.ema(close, length=200)
-        
-        # Deviation from each EMA
-        dev_21 = (close - ema_21) / ema_21
-        dev_55 = (close - ema_55) / ema_55
-        dev_100 = (close - ema_100) / ema_100
-        dev_200 = (close - ema_200) / ema_200
-        
-        # Weighted average (longer EMAs = more weight)
-        composite = (dev_21 * 1 + dev_55 * 2 + dev_100 * 3 + dev_200 * 4) / 10
-        
-        # Convert to Z-score
-        zscore = (composite - composite.rolling(365).mean()) / composite.rolling(365).std()
-        return zscore.fillna(0)
-
-
-class ValuationSystem2_MomentumOscillator:
-    """
-    System 2: Multi-timeframe momentum oscillator
-    Combines RSI, Stoch RSI, and Williams %R
-    """
-    def calculate(self, high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series:
-        # RSI
-        rsi = ta.rsi(close, length=14)
-        rsi_norm = (rsi - 50) / 50  # Normalize to -1 to 1
-        
-        # Stochastic RSI
-        stoch = ta.stochrsi(close, length=14)
-        if stoch is not None and 'STOCHRSIk_14_14_3_3' in stoch.columns:
-            stoch_k = stoch['STOCHRSIk_14_14_3_3']
-            stoch_norm = (stoch_k - 50) / 50
-        else:
-            stoch_norm = pd.Series(0, index=close.index)
-        
-        # Williams %R
-        willr = ta.willr(high, low, close, length=14)
-        willr_norm = (willr + 50) / 50  # Williams is -100 to 0, normalize
-        
-        # Combine
-        composite = (rsi_norm + stoch_norm + willr_norm) / 3
-        
-        # Z-score
-        zscore = (composite - composite.rolling(252).mean()) / composite.rolling(252).std()
-        return zscore.fillna(0)
-
-
-class ValuationSystem3_TrendStrength:
-    """
-    System 3: Trend strength and exhaustion
-    Uses ADX, DI+/DI-, and price position in channel
-    """
-    def calculate(self, high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series:
-        # ADX
-        adx_data = ta.adx(high, low, close, length=14)
-        if adx_data is not None:
-            adx = adx_data['ADX_14']
-            dmp = adx_data['DMP_14']
-            dmn = adx_data['DMN_14']
-        else:
-            adx = pd.Series(25, index=close.index)
-            dmp = pd.Series(25, index=close.index)
-            dmn = pd.Series(25, index=close.index)
-        
-        # Directional strength
-        di_diff = (dmp - dmn) / (dmp + dmn + 1)
-        
-        # Donchian channel position
-        highest = high.rolling(20).max()
-        lowest = low.rolling(20).min()
-        channel_pos = (close - lowest) / (highest - lowest + 0.0001) * 2 - 1  # -1 to 1
-        
-        # Combine: trend direction × strength × channel position
-        composite = di_diff * (adx / 50) * channel_pos
-        
-        # Z-score
-        zscore = (composite - composite.rolling(252).mean()) / composite.rolling(252).std()
-        return zscore.fillna(0)
-
-
-class ValuationSystem4_VolatilityAdjusted:
-    """
-    System 4: Volatility-adjusted price deviation
-    Similar to Bollinger Band %B but multi-timeframe
-    """
-    def calculate(self, close: pd.Series) -> pd.Series:
-        results = []
-        
-        for length in [20, 50, 100]:
-            bb = ta.bbands(close, length=length, std=2)
-            if bb is not None and f'BBP_{length}_2.0' in bb.columns:
-                bbp = bb[f'BBP_{length}_2.0']
-                # Normalize BBP: 0.5 = fair, <0 = undervalued, >1 = overvalued
-                bbp_norm = (bbp - 0.5) * 2
-                results.append(bbp_norm)
-        
-        if results:
-            composite = sum(results) / len(results)
-        else:
-            composite = pd.Series(0, index=close.index)
-        
-        # Z-score
-        zscore = (composite - composite.rolling(252).mean()) / composite.rolling(252).std()
-        return zscore.fillna(0)
-
-
-class ValuationSystem5_WeeklyRSI:
-    """
-    System 5: Weekly RSI-based valuation
-    Smoothed weekly RSI deviation from equilibrium
-    """
-    def calculate(self, close: pd.Series) -> pd.Series:
-        # Simulate weekly by using 7-day aggregation
-        weekly_close = close.rolling(7).mean()
-        
-        # Calculate RSI on weekly-simulated data
-        rsi_weekly = ta.rsi(weekly_close, length=14)
-        
-        # Smooth with EMA
-        rsi_smoothed = ta.ema(rsi_weekly, length=14)
-        
-        # Normalize: RSI 50 = neutral
-        rsi_norm = (rsi_smoothed - 50) / 25  # Roughly -2 to +2 range
-        
-        # Z-score for consistency
-        zscore = (rsi_norm - rsi_norm.rolling(252).mean()) / rsi_norm.rolling(252).std()
-        return zscore.fillna(0)
-
-
 class MultiSystemValuation:
     """
-    AlphaNatt DCA Engine: Combines 5 valuation systems into a single composite score.
+    VALOREM Valuation Engine: Combines 7 distinct metrics into a composite Z-Score.
+    Metrics: Price, RSI, ROC, Sharpe, Sortino, Omega, BB%
     """
-    
-    def __init__(self):
-        self.sys1 = ValuationSystem1_PriceDeviation()
-        self.sys2 = ValuationSystem2_MomentumOscillator()
-        self.sys3 = ValuationSystem3_TrendStrength()
-        self.sys4 = ValuationSystem4_VolatilityAdjusted()
-        self.sys5 = ValuationSystem5_WeeklyRSI()
     
     def calculate(self, df: pd.DataFrame) -> Tuple[pd.Series, Dict[str, pd.Series]]:
         """
-        Calculate composite valuation.
+        Calculate composite valuation based on VALOREM logic.
         
         Returns:
             (composite_zscore, dict of individual system scores)
         """
         close = df['Close']
-        high = df['High']
-        low = df['Low']
         
-        # Calculate each system
+        # --- Parameters ---
+        len_ratios = 180
+        len_z_risk = 140  # Sharpe, Sortino, Omega
+        len_z_price = 150
+        len_z_rsi = 150
+        len_z_roc = 130
+        len_z_bbr = 150
+        
+        # --- 1. Calculate Base Indicators ---
+        
+        # Returns
+        rtr = close.pct_change()
+        
+        # RSI (len=70)
+        rsi = ta.rsi(close, length=70)
+        
+        # ROC (len=30)
+        roc = ta.roc(close, length=30)
+        
+        # BB% (len=120, std=2)
+        bb = ta.bbands(close, length=120, std=2.0)
+        if bb is not None and 'BBP_120_2.0' in bb.columns:
+            bbr = bb['BBP_120_2.0']
+        else:
+            # Fallback calculation if pandas_ta fails
+            basis = ta.sma(close, length=120)
+            dev = 2 * ta.stdev(close, length=120)
+            upper = basis + dev
+            lower = basis - dev
+            bbr = (close - lower) / (upper - lower)
+
+        # --- 2. Calculate Ratios (Sharpe, Sortino, Omega) ---
+        # We need rolling calculations for these over 'len_ratios' (180)
+        
+        srp_list, srt_list, omg_list = [], [], []
+        rtr_values = rtr.values
+        
+        for i in range(len(rtr)):
+            if i < len_ratios:
+                srp_list.append(np.nan)
+                srt_list.append(np.nan)
+                omg_list.append(np.nan)
+                continue
+                
+            window = rtr_values[i-len_ratios+1 : i+1]
+            # Filter NaNs if any
+            window = window[~np.isnan(window)]
+            
+            if len(window) < len_ratios * 0.9: # Require mostly full window
+                srp_list.append(np.nan)
+                srt_list.append(np.nan)
+                omg_list.append(np.nan)
+                continue
+
+            pos = window[window > 0]
+            neg = window[window < 0]
+            
+            avg_rtr = np.mean(window)
+            std_rtr = np.std(window)
+            std_neg = np.std(neg) if len(neg) > 1 else 1.0
+            
+            sum_pos = np.sum(pos)
+            sum_neg = np.sum(neg)
+            
+            srp = (avg_rtr / std_rtr * np.sqrt(len_ratios)) if std_rtr > 1e-9 else 0
+            srt = (avg_rtr / std_neg * np.sqrt(len_ratios)) if std_neg > 1e-9 else 0
+            omg = (sum_pos / sum_neg * -1) if abs(sum_neg) > 1e-9 else 0
+            
+            srp_list.append(srp)
+            srt_list.append(srt)
+            omg_list.append(omg)
+            
+        srp_series = pd.Series(srp_list, index=rtr.index)
+        srt_series = pd.Series(srt_list, index=rtr.index)
+        omg_series = pd.Series(omg_list, index=rtr.index)
+
+        # --- 3. Calculate Z-Scores ---
+        
+        def zscore(series, length):
+            mean = series.rolling(length).mean()
+            std = series.rolling(length).std()
+            return (series - mean) / std
+
+        z_price = zscore(close, len_z_price)
+        z_rsi = zscore(rsi, len_z_rsi)
+        z_roc = zscore(roc, len_z_roc)
+        z_bbr = zscore(bbr, len_z_bbr)
+        z_srp = zscore(srp_series, len_z_risk)
+        z_srt = zscore(srt_series, len_z_risk)
+        z_omg = zscore(omg_series, len_z_risk)
+        
+        # --- 4. Composite Score ---
+        
         systems = {
-            'Price Deviation': self.sys1.calculate(close),
-            'Momentum': self.sys2.calculate(high, low, close),
-            'Trend Strength': self.sys3.calculate(high, low, close),
-            'Volatility Adj': self.sys4.calculate(close),
-            'Weekly RSI': self.sys5.calculate(close),
+            'Price Z': z_price,
+            'RSI Z': z_rsi,
+            'ROC Z': z_roc,
+            'BB% Z': z_bbr,
+            'Sharpe Z': z_srp,
+            'Sortino Z': z_srt,
+            'Omega Z': z_omg
         }
         
-        # Simple average
-        composite = sum(systems.values()) / len(systems)
-        
-        # Smooth
-        composite = ta.ema(composite, length=5)
+        # Calculate average, handling NaNs (ignoring them)
+        systems_df = pd.DataFrame(systems)
+        composite = systems_df.mean(axis=1)
         
         return composite.fillna(0), systems
     
