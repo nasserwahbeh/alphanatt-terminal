@@ -48,6 +48,62 @@ def get_dca_signal(zscore_series, df, systems):
     """Get DCA signal (NOT cached - depends on persistent state)."""
     tool = BitcoinDCATool()
     tool.df = df
+    tool.zscore = zscore_series
+    tool.systems = systems
+    tool.optimizer.fit(df, zscore_series)
+    return tool.get_signal(), tool
+
+
+# --- LOAD DATA ---
+with st.spinner("Loading valuation data..."):
+    try:
+        # Load cached valuation data
+        data = load_valuation_data()
+        df = data['df']
+        zscore = data['zscore']
+        systems = data['systems']
+        confirmed_date = data['confirmed_date']
+        
+        # Get DCA signal (not cached - uses persistent state)
+        signal, tool = get_dca_signal(zscore, df, systems)
+        
+        # Use CONFIRMED close (yesterday's close, not today's incomplete candle)
+        current_price = df['Close'].iloc[-2]  # Confirmed close
+        prev_price = df['Close'].iloc[-3]     # Day before confirmed
+        price_change = ((current_price / prev_price) - 1) * 100
+    except Exception as e:
+        st.error(f"Error loading data: {e}")
+        st.info("Trying exchanges: Binance → BinanceUS → Kraken → Bybit")
+        st.stop()
+
+
+# --- HEADER ---
+fetch_time = datetime.now(timezone.utc).strftime('%H:%M UTC')
+
+st.markdown(f"""
+<div style="width: 100%;">
+    <div class="header-container">
+        <h1 class="main-title"><span class="title-gradient">Bitcoin</span> DCA Tool</h1>
+        <div class="top-right-info">
+            <div class="live-indicator">
+                <div class="ping-dot"></div>
+                <span>Live Model</span>
+            </div>
+            <div class="update-text">Data: {confirmed_date} | Fetched: {fetch_time}</div>
+        </div>
+    </div>
+    <div class="lorem-text">
+        AlphaNatt DCA Engine • Multi-system valuation with ML-optimized periods
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+st.divider()
+
+
+# --- MAIN LAYOUT: Price + Signal Card ---
+col_price, col_signal = st.columns([1, 2])
+
 with col_price:
     st.markdown(f"""
     <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.1); 
