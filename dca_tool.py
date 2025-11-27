@@ -162,7 +162,9 @@ def universal_valuation_flikweert(close: pd.Series, volume: pd.Series) -> pd.Ser
     UniversalValuation.Flikweert() * -1
     
     VWMA-based z-score with volume-weighted standard deviation.
-    Length 50, smooth EMA 20, returns inverted.
+    
+    NOTE: Flikweert internally inverts (*-1), then Equanim inverts again (*-1),
+    so net effect is NO inversion. Higher price = higher (more overvalued) value.
     """
     length = 50
     lensmooth = 20
@@ -178,9 +180,8 @@ def universal_valuation_flikweert(close: pd.Series, volume: pd.Series) -> pd.Ser
     functi3 = functi1 / functi2
     stdev_vw = np.sqrt(functi3)
     
-    # Z-score (inverted as per original: * -1)
+    # Z-score (NOT inverted - double inversion in Pine cancels out)
     value = (close - price_ma) / stdev_vw
-    value = -value  # Inverted
     
     return value.fillna(0)
 

@@ -93,7 +93,7 @@ with col_price:
     <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.1); 
                 border-radius: 16px; padding: 24px; text-align: center;">
         <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; 
-                    letter-spacing: 0.1em; margin-bottom: 8px;">Bitcoin Price</div>
+                    letter-spacing: 0.1em; margin-bottom: 8px;">Bitcoin Price (Confirmed Close)</div>
         <div style="font-size: 2.5rem; font-weight: 700; color: #22d3ee; 
                     text-shadow: 0 0 30px rgba(34, 211, 238, 0.3);">${current_price:,.0f}</div>
         <div style="margin-top: 8px;">
