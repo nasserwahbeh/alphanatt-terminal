@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
-from dca_tool import BitcoinDCATool, fetch_bitcoin_data, MultiSystemValuation, DCAManager
+from dca_tool import BitcoinDCATool, fetch_bitcoin_data, EquanimValuation, DCAManager
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -142,11 +142,11 @@ with col_signal:
                 <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
                     <div style="background: rgba(0,0,0,0.2); border-radius: 10px; padding: 12px; text-align: center;">
                         <div style="font-size: 11px; color: #64748b; margin-bottom: 4px;">Buy Threshold</div>
-                        <div style="font-size: 18px; font-weight: 700; color: #22d3ee;">≤ -1.0</div>
+                        <div style="font-size: 18px; font-weight: 700; color: #22d3ee;">≤ -1.5</div>
                     </div>
                     <div style="background: rgba(0,0,0,0.2); border-radius: 10px; padding: 12px; text-align: center;">
                         <div style="font-size: 11px; color: #64748b; margin-bottom: 4px;">Sell Threshold</div>
-                        <div style="font-size: 18px; font-weight: 700; color: #f97316;">≥ +1.0</div>
+                        <div style="font-size: 18px; font-weight: 700; color: #f97316;">≥ +1.5</div>
                     </div>
                 </div>
             </div>
@@ -243,17 +243,17 @@ fig.add_trace(
 fig.add_hline(y=0, line=dict(color='#64748b', width=1), row=2, col=1)
 
 # Add threshold lines
-fig.add_hline(y=-1.0, line=dict(color='#22d3ee', width=1.5, dash='dash'), row=2, col=1)
+fig.add_hline(y=-1.5, line=dict(color='#22d3ee', width=1.5, dash='dash'), row=2, col=1)
 fig.add_hline(y=-2.0, line=dict(color='#00ff88', width=1, dash='dot'), row=2, col=1)
-fig.add_hline(y=1.0, line=dict(color='#f97316', width=1.5, dash='dash'), row=2, col=1)
+fig.add_hline(y=1.5, line=dict(color='#f97316', width=1.5, dash='dash'), row=2, col=1)
 fig.add_hline(y=2.0, line=dict(color='#ef4444', width=1, dash='dot'), row=2, col=1)
 
 # Shaded zones
-fig.add_hrect(y0=-3, y1=-1.0, fillcolor="rgba(34, 211, 238, 0.08)", 
+fig.add_hrect(y0=-3, y1=-1.5, fillcolor="rgba(34, 211, 238, 0.08)", 
               line_width=0, row=2, col=1, annotation_text="BUY ZONE", 
               annotation_position="bottom left", 
               annotation=dict(font=dict(size=10, color='#22d3ee')))
-fig.add_hrect(y0=1.0, y1=3, fillcolor="rgba(249, 115, 22, 0.08)", 
+fig.add_hrect(y0=1.5, y1=3, fillcolor="rgba(249, 115, 22, 0.08)", 
               line_width=0, row=2, col=1, annotation_text="SELL ZONE",
               annotation_position="top left",
               annotation=dict(font=dict(size=10, color='#f97316')))
@@ -337,6 +337,33 @@ fig.add_annotation(
     xanchor='right', yanchor='bottom'
 )
 
+st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+
+
+# --- SYSTEM BREAKDOWN ---
+st.markdown("### 🔍 System Components")
+
+# Get latest values and sort
+latest_values = {name: series.iloc[-1] for name, series in systems.items()}
+sorted_systems = sorted(latest_values.items(), key=lambda x: x[1])
+
+cols = st.columns(5)
+for i, (name, value) in enumerate(sorted_systems):
+    _, color = EquanimValuation.get_label(value)
+    with cols[i]:
+        st.markdown(f"""
+        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.1); 
+                    border-radius: 12px; padding: 16px; text-align: center;">
+            <div style="font-size: 11px; color: #64748b; margin-bottom: 8px;">{name}</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: {color};">{value:.2f}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+
+# --- GUIDE ---
+st.divider()
+st.markdown("### 📖 How It Works")
+
 col1, col2, col3 = st.columns(3)
 
 with col1:
@@ -344,9 +371,9 @@ with col1:
     <div style="background: rgba(34, 211, 238, 0.08); border: 1px solid rgba(34, 211, 238, 0.3); 
                 border-radius: 12px; padding: 20px; height: 100%;">
         <div style="font-size: 24px; margin-bottom: 8px;">🟢</div>
-        <div style="font-weight: 700; color: #22d3ee; margin-bottom: 8px;">Buy Zone (Z ≤ -1.0)</div>
+        <div style="font-weight: 700; color: #22d3ee; margin-bottom: 8px;">Buy Zone (Z ≤ -1.5)</div>
         <div style="font-size: 13px; color: #94a3b8; line-height: 1.5;">
-            Start DCA accumulation when valuation drops to -1 SD or below. 
+            Start DCA accumulation when valuation drops to -1.5 SD or below. 
             ML optimizes the period based on similar historical conditions.
         </div>
     </div>
@@ -357,9 +384,9 @@ with col2:
     <div style="background: rgba(100, 116, 139, 0.08); border: 1px solid rgba(100, 116, 139, 0.3); 
                 border-radius: 12px; padding: 20px; height: 100%;">
         <div style="font-size: 24px; margin-bottom: 8px;">⚪</div>
-        <div style="font-weight: 700; color: #94a3b8; margin-bottom: 8px;">Fair Value (-1.0 to +1.0)</div>
+        <div style="font-weight: 700; color: #94a3b8; margin-bottom: 8px;">Fair Value (-1.5 to +1.5)</div>
         <div style="font-size: 13px; color: #94a3b8; line-height: 1.5;">
-            No action recommended. Market is within 1 standard deviation of fair value. 
+            No action recommended. Market is within 1.5 standard deviations of fair value. 
             Wait for more extreme readings.
         </div>
     </div>
@@ -370,12 +397,28 @@ with col3:
     <div style="background: rgba(249, 115, 22, 0.08); border: 1px solid rgba(249, 115, 22, 0.3); 
                 border-radius: 12px; padding: 20px; height: 100%;">
         <div style="font-size: 24px; margin-bottom: 8px;">🔴</div>
-        <div style="font-weight: 700; color: #f97316; margin-bottom: 8px;">Sell Zone (Z ≥ +1.0)</div>
+        <div style="font-weight: 700; color: #f97316; margin-bottom: 8px;">Sell Zone (Z ≥ +1.5)</div>
         <div style="font-size: 13px; color: #94a3b8; line-height: 1.5;">
-            Start DCA distribution when valuation rises to +1 SD or above. 
+            Start DCA distribution when valuation rises to +1.5 SD or above. 
             Take profits systematically over the ML-recommended period.
         </div>
     </div>
     """, unsafe_allow_html=True)
+
+st.markdown(f"""
+<div style="margin-top: 20px; padding: 20px; background: rgba(139, 92, 246, 0.08); 
+            border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px;">
+    <div style="font-weight: 700; color: #a78bfa; margin-bottom: 8px;">🤖 AlphaNatt DCA Engine</div>
+    <div style="font-size: 13px; color: #94a3b8; line-height: 1.6;">
+        Averages 5 independent valuation systems: <span style="color: #c4b5fd;">Flikweert</span> (VWMA z-score), 
+        <span style="color: #c4b5fd;">VALOREM</span> (7 metrics), <span style="color: #c4b5fd;">Hesselhoff</span> (14 metrics), 
+        <span style="color: #c4b5fd;">Staggy</span> (risk ratios), and <span style="color: #c4b5fd;">UAVS2</span> (weekly RSI composite). 
+        ML (K-Nearest Neighbors) finds historically similar conditions to optimize DCA duration.
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+
+# --- FOOTER ---
 st.divider()
 st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • AlphaNatt DCA Engine v1.0")
