@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
-from dca_tool import BitcoinDCATool, fetch_bitcoin_data, EquanimValuation, AdaptiveDCAManager
+from dca_tool import BitcoinDCATool, fetch_bitcoin_data, MultiSystemValuation, AdaptiveDCAManager
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -169,13 +169,7 @@ with col_signal:
 
 # --- DCA DETAILS (only show if signal active) ---
 if signal.signal_type != 'NONE':
-    col_title, col_reset = st.columns([4, 1])
-    with col_title:
-        st.markdown("### 📊 DCA Status")
-    with col_reset:
-        if st.button("🔄 Reset DCA", help="Manually reset DCA state to start fresh"):
-            tool.reset_dca()
-            st.rerun()
+    st.markdown("### 📊 DCA Status")
     
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Days Elapsed", signal.days_elapsed)
@@ -395,7 +389,7 @@ sorted_systems = sorted(latest_values.items(), key=lambda x: x[1])
 
 cols = st.columns(5)
 for i, (name, value) in enumerate(sorted_systems):
-    _, color = EquanimValuation.get_label(value)
+    _, color = MultiSystemValuation.get_label(value)
     with cols[i]:
         st.markdown(f"""
         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.1); 

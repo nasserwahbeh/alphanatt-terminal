@@ -1,12 +1,12 @@
 """
 Bitcoin DCA Tool - AlphaNatt DCA Engine
 =======================================
-Accurate implementation of Equanim's 5-system valuation:
-1. UniversalValuation.Flikweert - VWMA-based z-score
-2. VALOREM.zscore - Multi-metric average (7 z-scores)
-3. Hesselhoff.valuation - 14 different z-scores averaged
-4. Staggy.valuation - Similar to VALOREM (7 z-scores)
-5. UAVS2.UAVS - Weekly RSI-based complex system (9 z-scores)
+Multi-system valuation using 5 independent z-score systems:
+1. System 1 - VWMA-based z-score
+2. System 2 - Multi-metric average (7 z-scores)
+3. System 3 - 14 different z-scores averaged
+4. System 4 - Risk ratio based (7 z-scores)
+5. System 5 - Weekly RSI-based complex system (9 z-scores)
 
 Final = average of all 5 systems
 """
@@ -154,17 +154,13 @@ def calc_risk_ratios(close: pd.Series, length: int) -> Tuple[pd.Series, pd.Serie
 
 
 # =============================================================================
-# SYSTEM 1: UniversalValuation.Flikweert
+# SYSTEM 1: VWMA-based Z-Score
 # =============================================================================
 
-def universal_valuation_flikweert(close: pd.Series, volume: pd.Series) -> pd.Series:
+def system1_vwma_zscore(close: pd.Series, volume: pd.Series) -> pd.Series:
     """
-    UniversalValuation.Flikweert() * -1
-    
-    VWMA-based z-score with volume-weighted standard deviation.
-    
-    NOTE: Flikweert internally inverts (*-1), then Equanim inverts again (*-1),
-    so net effect is NO inversion. Higher price = higher (more overvalued) value.
+    System 1: VWMA-based z-score with volume-weighted standard deviation.
+    Length 50, smooth EMA 20.
     """
     length = 50
     lensmooth = 20
@@ -187,14 +183,14 @@ def universal_valuation_flikweert(close: pd.Series, volume: pd.Series) -> pd.Ser
 
 
 # =============================================================================
-# SYSTEM 2: VALOREM.zscore
+# SYSTEM 2: Multi-Metric Z-Score
 # =============================================================================
 
-def valorem_zscore(close: pd.Series) -> pd.Series:
+def system2_multi_metric(close: pd.Series) -> pd.Series:
     """
-    VALOREM.zscore()
+    System 2: Average of 7 z-scores.
     
-    Average of 7 z-scores:
+    Components:
     - Price (len 150)
     - RSI (RSI 70, len 150)
     - ROC (ROC 30, len 130)
@@ -233,14 +229,12 @@ def valorem_zscore(close: pd.Series) -> pd.Series:
 
 
 # =============================================================================
-# SYSTEM 3: Hesselhoff.valuation
+# SYSTEM 3: Comprehensive Technical Z-Score
 # =============================================================================
 
-def hesselhoff_valuation(df: pd.DataFrame) -> pd.Series:
+def system3_comprehensive(df: pd.DataFrame) -> pd.Series:
     """
-    Hesselhoff.valuation()
-    
-    Average of 14 z-scores covering various technical indicators.
+    System 3: Average of 14 z-scores covering various technical indicators.
     """
     close = df['Close']
     high = df['High']
@@ -351,27 +345,23 @@ def hesselhoff_valuation(df: pd.DataFrame) -> pd.Series:
 
 
 # =============================================================================
-# SYSTEM 4: Staggy.valuation
+# SYSTEM 4: Risk Ratio Z-Score
 # =============================================================================
 
-def staggy_valuation(close: pd.Series) -> pd.Series:
+def system4_risk_ratio(close: pd.Series) -> pd.Series:
     """
-    Staggy.valuation()
-    
-    Same as VALOREM - average of 7 z-scores.
+    System 4: Same structure as System 2 - average of 7 z-scores.
     """
-    return valorem_zscore(close)
+    return system2_multi_metric(close)
 
 
 # =============================================================================
-# SYSTEM 5: UAVS2.UAVS
+# SYSTEM 5: Weekly RSI Composite
 # =============================================================================
 
-def uavs2_uavs(df: pd.DataFrame) -> pd.Series:
+def system5_weekly_rsi(df: pd.DataFrame) -> pd.Series:
     """
-    UAVS2.UAVS(rsi)
-    
-    Complex system with 9 z-scores based on weekly RSI and multiple indicators.
+    System 5: Complex system with 9 z-scores based on weekly RSI and multiple indicators.
     """
     close = df['Close']
     high = df['High']
@@ -467,13 +457,12 @@ def uavs2_uavs(df: pd.DataFrame) -> pd.Series:
 
 
 # =============================================================================
-# COMBINED EQUANIM VALUATION
+# COMBINED VALUATION
 # =============================================================================
 
-class EquanimValuation:
+class MultiSystemValuation:
     """
-    Final Equanim valuation: average of 5 systems.
-    AVG = math.avg(Flikweert, VALOREM, Hesselhoff, Staggy, UAVS2)
+    Final valuation: average of 5 independent systems.
     """
     
     def calculate(self, df: pd.DataFrame) -> Tuple[pd.Series, Dict[str, pd.Series]]:
@@ -482,28 +471,28 @@ class EquanimValuation:
         volume = df['Volume']
         
         # Calculate all 5 systems
-        sys1 = universal_valuation_flikweert(close, volume)
-        sys2 = valorem_zscore(close)
-        sys3 = hesselhoff_valuation(df)
-        sys4 = staggy_valuation(close)
-        sys5 = uavs2_uavs(df)
+        sys1 = system1_vwma_zscore(close, volume)
+        sys2 = system2_multi_metric(close)
+        sys3 = system3_comprehensive(df)
+        sys4 = system4_risk_ratio(close)
+        sys5 = system5_weekly_rsi(df)
         
         systems = {
-            'Flikweert': sys1,
-            'VALOREM': sys2,
-            'Hesselhoff': sys3,
-            'Staggy': sys4,
-            'UAVS2': sys5,
+            'System 1': sys1,
+            'System 2': sys2,
+            'System 3': sys3,
+            'System 4': sys4,
+            'System 5': sys5,
         }
         
-        # Final average (like Pine: math.avg())
+        # Final average
         composite = (sys1 + sys2 + sys3 + sys4 + sys5) / 5
         
         return composite.fillna(0), systems
     
     @staticmethod
     def get_label(zscore_val: float) -> Tuple[str, str]:
-        """Get valuation label and color based on Z-score (Equanim thresholds)."""
+        """Get valuation label and color based on Z-score thresholds."""
         if zscore_val <= -2:
             return "Strongly Undervalued", "#00ff88"
         elif zscore_val <= -1.5:
@@ -786,7 +775,7 @@ class AdaptiveDCAManager:
         current_z = zscore_series.iloc[-2]
         current_date = zscore_series.index[-2].strftime('%Y-%m-%d')
         
-        label, color = EquanimValuation.get_label(current_z)
+        label, color = MultiSystemValuation.get_label(current_z)
         
         # Determine current signal type based on z-score
         if current_z <= self.BUY_THRESHOLD:
@@ -932,10 +921,10 @@ class AdaptiveDCAManager:
 # =============================================================================
 
 class BitcoinDCATool:
-    """AlphaNatt DCA Engine with accurate Equanim valuation and adaptive DCA."""
+    """AlphaNatt DCA Engine with multi-system valuation and adaptive DCA."""
     
     def __init__(self):
-        self.valuation = EquanimValuation()
+        self.valuation = MultiSystemValuation()
         self.optimizer = DCAOptimizer()
         self.manager = AdaptiveDCAManager()
         self.df = None
@@ -1040,7 +1029,7 @@ if __name__ == "__main__":
     df = fetch_bitcoin_data(1500)
     print(f"Got {len(df)} days")
     
-    print("Calculating Equanim valuation (5 systems)...")
+    print("Calculating valuation (5 systems)...")
     tool = BitcoinDCATool()
     tool.fit(df)
     
