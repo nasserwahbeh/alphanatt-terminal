@@ -379,12 +379,11 @@ fig.update_yaxes(
 
 # Watermark
 fig.add_annotation(
-    x=0.99, y=0.02,
-    xref='paper', yref='paper',
     text="AlphaNatt",
+    xref="paper", yref="paper",
+    x=0.5, y=0.5,
     showarrow=False,
-    font=dict(size=12, color='rgba(255,255,255,0.15)'),
-    xanchor='right', yanchor='bottom'
+    font=dict(size=90, color='rgba(255, 255, 255, 0.06)', family="Inter, sans-serif"),
 )
 
 st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})

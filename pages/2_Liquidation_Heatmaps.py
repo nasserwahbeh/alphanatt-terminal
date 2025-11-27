@@ -293,6 +293,15 @@ fig.update_layout(
         side='right',
     ),
     hovermode='x unified',
+    annotations=[
+        dict(
+            text="AlphaNatt",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5,
+            showarrow=False,
+            font=dict(size=90, color='rgba(255, 255, 255, 0.06)', family="Inter, sans-serif"),
+        )
+    ]
 )
 
 fig.update_xaxes(rangeslider_visible=False)
