@@ -629,96 +629,231 @@ class DCAOptimizer:
 
 
 # =============================================================================
-# DCA MANAGER (with historical state tracking)
+# ADAPTIVE DCA MANAGER (with persistent state)
 # =============================================================================
 
-class DCAManager:
+import json
+import os
+
+class AdaptiveDCAManager:
     """
-    Manages DCA state by analyzing historical data to find when signal started.
-    Uses CONFIRMED data only (day X-1 close to make decision on day X).
+    Adaptive DCA Manager that:
+    1. Persists state between sessions (JSON file)
+    2. Recalculates optimal period daily based on current conditions
+    3. Tracks cumulative allocation accurately
+    4. Ends when: 100% allocated OR z-score exits threshold zone
+    
+    State file stores:
+    - signal_type: 'BUY' | 'SELL' | None
+    - start_date: ISO date string
+    - cumulative_pct: float (0-100)
+    - last_update_date: ISO date string
+    - history: list of daily allocations
     """
+    
+    STATE_FILE = os.path.expanduser('~/.alphanatt_dca_state.json')
     BUY_THRESHOLD = -1.5
     SELL_THRESHOLD = 1.5
     
     def __init__(self):
-        pass
+        self.state = self._load_state()
     
-    def analyze_signal(self, zscore_series: pd.Series, optimal_period: int, 
-                       confidence: float, similar_count: int, 
-                       expected_return: float) -> DCASignal:
+    def _load_state(self) -> dict:
+        """Load persisted state from JSON file."""
+        default_state = {
+            'signal_type': None,
+            'start_date': None,
+            'cumulative_pct': 0.0,
+            'last_update_date': None,
+            'history': [],  # List of {date, pct, z_score}
+        }
+        
+        try:
+            if os.path.exists(self.STATE_FILE):
+                with open(self.STATE_FILE, 'r') as f:
+                    state = json.load(f)
+                    # Merge with defaults for any missing keys
+                    for key in default_state:
+                        if key not in state:
+                            state[key] = default_state[key]
+                    return state
+        except (json.JSONDecodeError, IOError):
+            pass
+        
+        return default_state
+    
+    def _save_state(self):
+        """Persist state to JSON file."""
+        try:
+            with open(self.STATE_FILE, 'w') as f:
+                json.dump(self.state, f, indent=2)
+        except IOError as e:
+            print(f"Warning: Could not save DCA state: {e}")
+    
+    def _reset_state(self):
+        """Reset to initial state."""
+        self.state = {
+            'signal_type': None,
+            'start_date': None,
+            'cumulative_pct': 0.0,
+            'last_update_date': None,
+            'history': [],
+        }
+        self._save_state()
+    
+    def analyze_signal(self, current_z: float, current_date: str, 
+                       optimal_remaining_period: int, confidence: float,
+                       similar_count: int, expected_return: float) -> 'DCASignal':
         """
-        Analyze the full z-score history to determine current DCA state.
-        Uses confirmed data: zscore_series.iloc[-2] is yesterday's confirmed close.
+        Analyze current conditions and return adaptive DCA signal.
+        
+        Args:
+            current_z: Current z-score (from confirmed close)
+            current_date: Date of confirmed close (YYYY-MM-DD)
+            optimal_remaining_period: ML-predicted optimal period FROM HERE
+            confidence: ML confidence
+            similar_count: Number of similar historical periods found
+            expected_return: Expected return from similar periods
+        
+        Returns:
+            DCASignal with adaptive allocation info
         """
-        # Use CONFIRMED data (yesterday's close, not today's incomplete candle)
-        current_z = zscore_series.iloc[-2]  # Confirmed close
         label, color = EquanimValuation.get_label(current_z)
         
-        # Determine current signal type
+        # Determine current signal type based on z-score
         if current_z <= self.BUY_THRESHOLD:
-            signal_type = 'BUY'
+            current_signal_type = 'BUY'
         elif current_z >= self.SELL_THRESHOLD:
-            signal_type = 'SELL'
+            current_signal_type = 'SELL'
         else:
-            signal_type = 'NONE'
+            current_signal_type = None
+        
+        # CASE 1: Z-score exited threshold zone -> END DCA
+        if current_signal_type is None:
+            was_active = self.state['signal_type'] is not None
+            final_allocation = self.state['cumulative_pct']
+            self._reset_state()
+            
             return DCASignal(
-                signal_type='NONE', signal_status='NONE', zscore=current_z,
-                label=label, color=color, dca_days=0, daily_pct=0,
-                days_elapsed=0, pct_allocated=0, remaining_days=0,
-                late_start_days=optimal_period,
-                late_start_pct=100/optimal_period if optimal_period > 0 else 0,
-                confidence=confidence, similar_count=similar_count,
+                signal_type='NONE',
+                signal_status='COMPLETE' if was_active else 'NONE',
+                zscore=current_z,
+                label=label,
+                color=color,
+                dca_days=0,
+                daily_pct=0,
+                days_elapsed=0,
+                pct_allocated=final_allocation if was_active else 0,
+                remaining_days=0,
+                late_start_days=optimal_remaining_period,
+                late_start_pct=100/optimal_remaining_period if optimal_remaining_period > 0 else 0,
+                confidence=confidence,
+                similar_count=similar_count,
                 expected_return=expected_return
             )
         
-        # Find when this signal period STARTED by looking back through history
-        # Walk backwards from confirmed close to find first day of current signal
-        days_in_signal = 1
+        # CASE 2: Signal type changed (BUY -> SELL or vice versa) -> RESET
+        if self.state['signal_type'] is not None and self.state['signal_type'] != current_signal_type:
+            self._reset_state()
         
-        for i in range(3, min(len(zscore_series), 500)):  # Start from -3 (day before confirmed)
-            historical_z = zscore_series.iloc[-i]
-            
-            if signal_type == 'BUY':
-                if historical_z <= self.BUY_THRESHOLD:
-                    days_in_signal += 1
-                else:
-                    break  # Signal started the day after this
-            else:  # SELL
-                if historical_z >= self.SELL_THRESHOLD:
-                    days_in_signal += 1
-                else:
-                    break
-        
-        # Calculate DCA progress
-        daily_pct = 100 / optimal_period
-        pct_allocated = min(100, days_in_signal * daily_pct)
-        remaining_days = max(0, optimal_period - days_in_signal)
-        
-        # Determine status
-        if days_in_signal == 1:
+        # CASE 3: New signal starting
+        if self.state['signal_type'] is None:
+            self.state['signal_type'] = current_signal_type
+            self.state['start_date'] = current_date
+            self.state['cumulative_pct'] = 0.0
+            self.state['last_update_date'] = None
+            self.state['history'] = []
             status = 'START'
-        elif pct_allocated >= 100:
-            status = 'COMPLETE'
         else:
             status = 'CONTINUE'
         
+        # CASE 4: Already at 100% -> COMPLETE (waiting for signal to end)
+        if self.state['cumulative_pct'] >= 100:
+            return DCASignal(
+                signal_type=current_signal_type,
+                signal_status='COMPLETE',
+                zscore=current_z,
+                label=label,
+                color=color,
+                dca_days=len(self.state['history']),
+                daily_pct=0,
+                days_elapsed=len(self.state['history']),
+                pct_allocated=100,
+                remaining_days=0,
+                late_start_days=0,
+                late_start_pct=0,
+                confidence=confidence,
+                similar_count=similar_count,
+                expected_return=expected_return
+            )
+        
+        # Calculate ADAPTIVE daily rate based on remaining allocation and optimal period
+        remaining_pct = 100 - self.state['cumulative_pct']
+        
+        # Ensure we don't divide by zero and have at least 1 day
+        effective_period = max(1, optimal_remaining_period)
+        
+        # Daily rate = remaining allocation / optimal period from here
+        adaptive_daily_pct = remaining_pct / effective_period
+        
+        # Update allocation if this is a new day
+        if self.state['last_update_date'] != current_date:
+            # Record today's allocation
+            self.state['history'].append({
+                'date': current_date,
+                'pct': adaptive_daily_pct,
+                'z_score': current_z,
+                'cumulative': min(100, self.state['cumulative_pct'] + adaptive_daily_pct)
+            })
+            self.state['cumulative_pct'] = min(100, self.state['cumulative_pct'] + adaptive_daily_pct)
+            self.state['last_update_date'] = current_date
+            self._save_state()
+        
+        # Calculate days elapsed
+        days_elapsed = len(self.state['history'])
+        
+        # Remaining days (based on current adaptive rate)
+        if adaptive_daily_pct > 0:
+            remaining_days = int(np.ceil(remaining_pct / adaptive_daily_pct))
+        else:
+            remaining_days = 0
+        
+        # Check if just completed
+        if self.state['cumulative_pct'] >= 100:
+            status = 'COMPLETE'
+        
         return DCASignal(
-            signal_type=signal_type, 
-            signal_status=status, 
+            signal_type=current_signal_type,
+            signal_status=status,
             zscore=current_z,
-            label=label, 
+            label=label,
             color=color,
-            dca_days=optimal_period,
-            daily_pct=daily_pct,
-            days_elapsed=days_in_signal,
-            pct_allocated=pct_allocated,
+            dca_days=days_elapsed + remaining_days,  # Total expected duration
+            daily_pct=adaptive_daily_pct,
+            days_elapsed=days_elapsed,
+            pct_allocated=self.state['cumulative_pct'],
             remaining_days=remaining_days,
-            late_start_days=optimal_period,
-            late_start_pct=100/optimal_period if optimal_period > 0 else 0,
-            confidence=confidence, 
+            late_start_days=effective_period,
+            late_start_pct=adaptive_daily_pct,
+            confidence=confidence,
             similar_count=similar_count,
             expected_return=expected_return
         )
+    
+    def get_state_summary(self) -> dict:
+        """Get current state for debugging/display."""
+        return {
+            'active': self.state['signal_type'] is not None,
+            'signal_type': self.state['signal_type'],
+            'start_date': self.state['start_date'],
+            'cumulative_pct': self.state['cumulative_pct'],
+            'days_in': len(self.state['history']),
+            'history': self.state['history'][-5:] if self.state['history'] else []  # Last 5 entries
+        }
+    
+    def manual_reset(self):
+        """Manually reset the DCA state (for user override)."""
+        self._reset_state()
 
 
 # =============================================================================
@@ -726,12 +861,12 @@ class DCAManager:
 # =============================================================================
 
 class BitcoinDCATool:
-    """AlphaNatt DCA Engine with accurate Equanim valuation."""
+    """AlphaNatt DCA Engine with accurate Equanim valuation and adaptive DCA."""
     
     def __init__(self):
         self.valuation = EquanimValuation()
         self.optimizer = DCAOptimizer()
-        self.manager = DCAManager()
+        self.manager = AdaptiveDCAManager()
         self.df = None
         self.zscore = None
         self.systems = None
@@ -746,9 +881,11 @@ class BitcoinDCATool:
         """
         Get current DCA signal using CONFIRMED data.
         Uses zscore[-2] (yesterday's confirmed close) for decision making.
+        ML optimizer predicts optimal period FROM CURRENT CONDITIONS.
         """
         # Use confirmed z-score for features
         z_confirmed = self.zscore.iloc[-2]
+        confirmed_date = self.df.index[-2].strftime('%Y-%m-%d')
         close = self.df['Close']
         
         features = [
@@ -759,14 +896,30 @@ class BitcoinDCATool:
             close.pct_change().iloc[-22:-2].std() * np.sqrt(365),  # Volatility (confirmed)
         ]
         
-        period, conf, count, ret = self.optimizer.predict(features)
+        # Get optimal period FROM HERE (not total period)
+        optimal_period, conf, count, expected_ret = self.optimizer.predict(features)
         
-        # Pass full zscore series for historical analysis
-        return self.manager.analyze_signal(self.zscore, period, conf, count, ret)
+        # Use adaptive manager with current conditions
+        return self.manager.analyze_signal(
+            current_z=z_confirmed,
+            current_date=confirmed_date,
+            optimal_remaining_period=optimal_period,
+            confidence=conf,
+            similar_count=count,
+            expected_return=expected_ret
+        )
     
     def get_confirmed_date(self) -> str:
         """Get the date of the confirmed close being used."""
         return self.df.index[-2].strftime('%Y-%m-%d')
+    
+    def get_dca_state(self) -> dict:
+        """Get current DCA state for debugging."""
+        return self.manager.get_state_summary()
+    
+    def reset_dca(self):
+        """Manually reset DCA state."""
+        self.manager.manual_reset()
 
 
 # =============================================================================

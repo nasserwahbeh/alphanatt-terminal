@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
-from dca_tool import BitcoinDCATool, fetch_bitcoin_data, EquanimValuation, DCAManager
+from dca_tool import BitcoinDCATool, fetch_bitcoin_data, EquanimValuation, AdaptiveDCAManager
 
 # --- PAGE CONFIG ---
 st.set_page_config(
@@ -32,19 +32,25 @@ inject_custom_css()
 
 # --- DATA LOADING ---
 @st.cache_data(ttl=3600, show_spinner=False)
-def load_data():
+def load_valuation_data():
+    """Load and cache the expensive valuation calculations."""
     df = fetch_bitcoin_data(days=1500)
     tool = BitcoinDCATool()
     tool.fit(df)
-    signal = tool.get_signal()
-    confirmed_date = tool.get_confirmed_date()
     return {
         'df': df,
-        'signal': signal,
         'zscore': tool.zscore,
         'systems': tool.systems,
-        'confirmed_date': confirmed_date,
+        'confirmed_date': tool.get_confirmed_date(),
     }
+
+def get_dca_signal(zscore_series, df):
+    """Get DCA signal (NOT cached - depends on persistent state)."""
+    tool = BitcoinDCATool()
+    tool.df = df
+    tool.zscore = zscore_series
+    tool.optimizer.fit(df, zscore_series)
+    return tool.get_signal(), tool
 
 
 # --- HEADER ---
@@ -71,12 +77,15 @@ st.divider()
 # --- LOAD DATA ---
 with st.spinner("Loading valuation data..."):
     try:
-        data = load_data()
+        # Load cached valuation data
+        data = load_valuation_data()
         df = data['df']
-        signal = data['signal']
         zscore = data['zscore']
         systems = data['systems']
         confirmed_date = data['confirmed_date']
+        
+        # Get DCA signal (not cached - uses persistent state)
+        signal, tool = get_dca_signal(zscore, df)
         
         # Use CONFIRMED close (yesterday's close, not today's incomplete candle)
         current_price = df['Close'].iloc[-2]  # Confirmed close
@@ -159,31 +168,56 @@ with col_signal:
 
 # --- DCA DETAILS (only show if signal active) ---
 if signal.signal_type != 'NONE':
-    st.markdown("### 📊 DCA Status")
+    col_title, col_reset = st.columns([4, 1])
+    with col_title:
+        st.markdown("### 📊 DCA Status")
+    with col_reset:
+        if st.button("🔄 Reset DCA", help="Manually reset DCA state to start fresh"):
+            tool.reset_dca()
+            st.rerun()
     
     col1, col2, col3, col4 = st.columns(4)
-    col1.metric("DCA Period", f"{signal.dca_days} days")
-    col2.metric("Today's Allocation", f"{signal.daily_pct:.1f}%")
-    col3.metric("Days Elapsed", signal.days_elapsed)
+    col1.metric("Days Elapsed", signal.days_elapsed)
+    col2.metric("Today's Rate", f"{signal.daily_pct:.2f}%", help="Adaptive rate based on current conditions")
+    col3.metric("Remaining Days", f"~{signal.remaining_days}", help="Estimated based on current rate")
     col4.metric("Total Allocated", f"{signal.pct_allocated:.1f}%")
     
     # Progress bar
     st.progress(min(1.0, signal.pct_allocated / 100))
     
+    # Adaptive rate explanation
+    st.markdown(f"""
+    <div style="background: rgba(34, 211, 238, 0.08); border: 1px solid rgba(34, 211, 238, 0.2); 
+                border-radius: 8px; padding: 12px; margin-top: 8px; margin-bottom: 16px;">
+        <div style="font-size: 12px; color: #94a3b8;">
+            <span style="color: #22d3ee; font-weight: 600;">🔄 Adaptive Rate:</span> 
+            The daily allocation rate is recalculated each day based on current market conditions. 
+            If the market crashes further, the rate may increase to capitalize on better prices.
+            <span style="color: #64748b;">ML Confidence: {signal.confidence*100:.0f}%</span>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+    
     # Late starter catch-up info
-    if signal.pct_allocated > signal.daily_pct:
+    if signal.pct_allocated > signal.daily_pct and signal.pct_allocated < 100:
+        remaining_to_allocate = 100 - signal.pct_allocated
         st.markdown(f"""
         <div style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3); 
-                    border-radius: 12px; padding: 16px; margin-top: 16px;">
+                    border-radius: 12px; padding: 16px;">
             <div style="font-weight: 700; color: #a78bfa; margin-bottom: 8px;">🕐 Starting Late?</div>
             <div style="font-size: 13px; color: #94a3b8; line-height: 1.6;">
                 Lump sum invest <span style="color: #c4b5fd; font-weight: 700;">{signal.pct_allocated:.1f}%</span> of your allocation 
                 to match the current progress, then continue with 
-                <span style="color: #c4b5fd; font-weight: 700;">{signal.daily_pct:.1f}%</span> daily allocations 
-                for the remaining <span style="color: #c4b5fd; font-weight: 700;">{signal.remaining_days}</span> days.
+                <span style="color: #c4b5fd; font-weight: 700;">{signal.daily_pct:.2f}%</span> daily allocations 
+                for the remaining <span style="color: #c4b5fd; font-weight: 700;">~{signal.remaining_days}</span> days 
+                ({remaining_to_allocate:.1f}% remaining).
             </div>
         </div>
         """, unsafe_allow_html=True)
+    
+    # Show completion message
+    if signal.signal_status == 'COMPLETE':
+        st.success("✅ DCA Complete! 100% of allocation has been deployed. Waiting for signal to exit threshold zone before resetting.")
 
 
 # --- MAIN CHART ---
@@ -384,8 +418,8 @@ with col1:
         <div style="font-size: 24px; margin-bottom: 8px;">🟢</div>
         <div style="font-weight: 700; color: #22d3ee; margin-bottom: 8px;">Buy Zone (Z ≤ -1.5)</div>
         <div style="font-size: 13px; color: #94a3b8; line-height: 1.5;">
-            Start DCA accumulation when valuation drops to -1.5 SD or below. 
-            ML optimizes the period based on similar historical conditions.
+            Start DCA accumulation. Rate adapts daily—if market crashes further, 
+            rate increases to capitalize on better prices.
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -397,8 +431,8 @@ with col2:
         <div style="font-size: 24px; margin-bottom: 8px;">⚪</div>
         <div style="font-weight: 700; color: #94a3b8; margin-bottom: 8px;">Fair Value (-1.5 to +1.5)</div>
         <div style="font-size: 13px; color: #94a3b8; line-height: 1.5;">
-            No action recommended. Market is within 1.5 standard deviations of fair value. 
-            Wait for more extreme readings.
+            DCA pauses/ends. If active DCA exists, it completes and resets. 
+            Wait for next extreme reading.
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -410,8 +444,8 @@ with col3:
         <div style="font-size: 24px; margin-bottom: 8px;">🔴</div>
         <div style="font-weight: 700; color: #f97316; margin-bottom: 8px;">Sell Zone (Z ≥ +1.5)</div>
         <div style="font-size: 13px; color: #94a3b8; line-height: 1.5;">
-            Start DCA distribution when valuation rises to +1.5 SD or above. 
-            Take profits systematically over the ML-recommended period.
+            Start DCA distribution. Rate adapts daily—if market pumps further, 
+            rate increases to take profits at better prices.
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -419,12 +453,13 @@ with col3:
 st.markdown(f"""
 <div style="margin-top: 20px; padding: 20px; background: rgba(139, 92, 246, 0.08); 
             border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px;">
-    <div style="font-weight: 700; color: #a78bfa; margin-bottom: 8px;">🤖 AlphaNatt DCA Engine</div>
+    <div style="font-weight: 700; color: #a78bfa; margin-bottom: 8px;">🔄 Adaptive DCA Engine</div>
     <div style="font-size: 13px; color: #94a3b8; line-height: 1.6;">
-        Averages 5 independent valuation systems: <span style="color: #c4b5fd;">Flikweert</span> (VWMA z-score), 
-        <span style="color: #c4b5fd;">VALOREM</span> (7 metrics), <span style="color: #c4b5fd;">Hesselhoff</span> (14 metrics), 
-        <span style="color: #c4b5fd;">Staggy</span> (risk ratios), and <span style="color: #c4b5fd;">UAVS2</span> (weekly RSI composite). 
-        ML (K-Nearest Neighbors) finds historically similar conditions to optimize DCA duration.
+        <b>How it works:</b> Each day, the ML optimizer analyzes current market conditions and recommends 
+        an optimal deployment period. The daily allocation rate = remaining allocation ÷ optimal period.
+        <br><br>
+        <b>DCA ends when:</b> Either 100% is allocated, OR the z-score exits the threshold zone (whichever comes first).
+        State persists between sessions so you never lose track of your progress.
     </div>
 </div>
 """, unsafe_allow_html=True)
