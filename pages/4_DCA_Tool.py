@@ -1,7 +1,7 @@
 """
-Bitcoin DCA Tool Dashboard
-==========================
-Uses native Streamlit components for reliable rendering
+AlphaNatt DCA Engine Dashboard
+==============================
+Multi-system valuation with ML-optimized DCA periods
 """
 
 import streamlit as st
@@ -16,11 +16,11 @@ from datetime import datetime, timezone
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
-from dca_tool import BitcoinDCATool, fetch_bitcoin_data, MultiSystemValuation
+from dca_tool import BitcoinDCATool, fetch_bitcoin_data, MultiSystemValuation, DCAManager
 
 # --- PAGE CONFIG ---
 st.set_page_config(
-    page_title="DCA Tool | COCKPIT",
+    page_title="DCA Tool | AlphaNatt",
     page_icon="💰",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -29,34 +29,6 @@ st.set_page_config(
 # --- INJECT BASE THEME ---
 inject_custom_css()
 
-# --- CUSTOM CSS (minimal) ---
-st.markdown("""
-<style>
-    .big-number {
-        font-size: 3.5rem;
-        font-weight: 700;
-        line-height: 1;
-    }
-    .valuation-label {
-        font-size: 1rem;
-        font-weight: 600;
-        margin-top: 8px;
-    }
-    .signal-box {
-        padding: 20px;
-        border-radius: 12px;
-        text-align: center;
-    }
-    .signal-badge {
-        display: inline-block;
-        padding: 8px 16px;
-        border-radius: 20px;
-        font-size: 12px;
-        font-weight: 700;
-    }
-</style>
-""", unsafe_allow_html=True)
-
 
 # --- DATA LOADING ---
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -64,28 +36,31 @@ def load_data():
     df = fetch_bitcoin_data(days=1500)
     tool = BitcoinDCATool()
     tool.fit(df)
-    signal_med, signal_long = tool.get_signals()
+    signal = tool.get_signal()
     return {
         'df': df,
-        'signal_med': signal_med,
-        'signal_long': signal_long,
-        'zscore_med': tool.zscore_med,
-        'zscore_long': tool.zscore_long,
-        'systems_med': tool.systems_med,
-        'systems_long': tool.systems_long,
+        'signal': signal,
+        'zscore': tool.zscore,
+        'systems': tool.systems,
     }
 
 
 # --- HEADER ---
 st.markdown("""
-<div style="margin-bottom: 20px;">
-    <h1 style="margin: 0; font-size: 2.5rem;">
-        <span style="background: linear-gradient(135deg, #06b6d4, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Bitcoin</span> 
-        DCA Tool
-    </h1>
-    <p style="color: #94a3b8; margin-top: 8px; font-size: 14px;">
-        Multi-system valuation with ML-optimized DCA periods • Based on VALOREM methodology
-    </p>
+<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+    <div>
+        <h1 style="margin: 0; font-size: 2.2rem;">
+            <span style="background: linear-gradient(135deg, #06b6d4, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Bitcoin</span> 
+            DCA Tool
+        </h1>
+        <p style="color: #64748b; margin-top: 4px; font-size: 13px;">
+            AlphaNatt DCA Engine • Multi-system valuation with ML-optimized periods
+        </p>
+    </div>
+    <div style="background: linear-gradient(135deg, rgba(34, 211, 238, 0.2), rgba(168, 85, 247, 0.2)); 
+                padding: 8px 16px; border-radius: 20px; border: 1px solid rgba(34, 211, 238, 0.3);">
+        <span style="color: #22d3ee; font-size: 11px; font-weight: 700;">🤖 ML-POWERED</span>
+    </div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -96,14 +71,13 @@ with st.spinner("Loading valuation data..."):
     try:
         data = load_data()
         df = data['df']
-        signal_med = data['signal_med']
-        signal_long = data['signal_long']
-        zscore_med = data['zscore_med']
-        zscore_long = data['zscore_long']
-        systems_med = data['systems_med']
-        systems_long = data['systems_long']
+        signal = data['signal']
+        zscore = data['zscore']
+        systems = data['systems']
         
         current_price = df['Close'].iloc[-1]
+        prev_price = df['Close'].iloc[-2]
+        price_change = ((current_price / prev_price) - 1) * 100
         last_date = df.index[-1].strftime('%Y-%m-%d')
     except Exception as e:
         st.error(f"Error loading data: {e}")
@@ -111,174 +85,279 @@ with st.spinner("Loading valuation data..."):
         st.stop()
 
 
-# --- PRICE DISPLAY ---
-col1, col2, col3 = st.columns([1, 2, 1])
-with col2:
-    st.metric(
-        label="Bitcoin Price",
-        value=f"${current_price:,.0f}",
-        delta=f"{((current_price / df['Close'].iloc[-2]) - 1) * 100:.2f}%"
-    )
-    st.caption(f"Last Update: {last_date}")
+# --- MAIN LAYOUT: Price + Signal Card ---
+col_price, col_signal = st.columns([1, 2])
 
+with col_price:
+    st.markdown(f"""
+    <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.1); 
+                border-radius: 16px; padding: 24px; text-align: center;">
+        <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; 
+                    letter-spacing: 0.1em; margin-bottom: 8px;">Bitcoin Price</div>
+        <div style="font-size: 2.5rem; font-weight: 700; color: #22d3ee; 
+                    text-shadow: 0 0 30px rgba(34, 211, 238, 0.3);">${current_price:,.0f}</div>
+        <div style="margin-top: 8px;">
+            <span style="background: {'rgba(34, 211, 238, 0.2)' if price_change >= 0 else 'rgba(239, 68, 68, 0.2)'}; 
+                        color: {'#22d3ee' if price_change >= 0 else '#ef4444'}; 
+                        padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600;">
+                {'▲' if price_change >= 0 else '▼'} {abs(price_change):.2f}%
+            </span>
+        </div>
+        <div style="font-size: 11px; color: #64748b; margin-top: 12px;">{last_date}</div>
+    </div>
+    """, unsafe_allow_html=True)
 
-# --- SIGNAL CARDS ---
-st.markdown("### 📊 Valuation Signals")
-
-def render_signal_card(signal, title):
-    """Render a signal card using native Streamlit components."""
-    
+with col_signal:
     # Signal type styling
     if signal.signal_type == 'BUY':
         border_color = "#22d3ee"
         badge_text = "🟢 BUY ZONE" if signal.signal_status == 'START' else "📈 CONTINUE BUY"
+        badge_bg = "rgba(34, 211, 238, 0.15)"
     elif signal.signal_type == 'SELL':
         border_color = "#f97316"
         badge_text = "🔴 SELL ZONE" if signal.signal_status == 'START' else "📉 CONTINUE SELL"
+        badge_bg = "rgba(249, 115, 22, 0.15)"
     else:
         border_color = "#64748b"
-        badge_text = "⚪ NO SIGNAL"
+        badge_text = "⚪ FAIR VALUE"
+        badge_bg = "rgba(100, 116, 139, 0.15)"
     
-    # Container
-    with st.container():
-        st.markdown(f"""
-        <div style="border: 1px solid {border_color}40; border-left: 4px solid {border_color}; 
-                    border-radius: 12px; padding: 20px; background: rgba(255,255,255,0.02);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                <span style="font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.1em;">{title}</span>
-                <span style="background: {border_color}20; color: {border_color}; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 700;">{badge_text}</span>
+    st.markdown(f"""
+    <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.1); 
+                border-left: 4px solid {border_color}; border-radius: 16px; padding: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; 
+                        letter-spacing: 0.1em;">Valuation Signal</span>
+            <span style="background: {badge_bg}; color: {border_color}; padding: 6px 14px; 
+                        border-radius: 20px; font-size: 11px; font-weight: 700; 
+                        border: 1px solid {border_color}40;">{badge_text}</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 40px;">
+            <div style="text-align: center;">
+                <div style="font-size: 3.5rem; font-weight: 700; color: {signal.color}; 
+                            text-shadow: 0 0 40px {signal.color}40; line-height: 1;">{signal.zscore:.2f}</div>
+                <div style="font-size: 14px; font-weight: 600; color: {signal.color}; margin-top: 8px;">{signal.label}</div>
             </div>
-            <div style="text-align: center; padding: 20px 0;">
-                <div class="big-number" style="color: {signal.color};">{signal.zscore:.2f}</div>
-                <div class="valuation-label" style="color: {signal.color};">{signal.label}</div>
+            <div style="flex: 1; padding-left: 20px; border-left: 1px solid rgba(255,255,255,0.1);">
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+                    <div style="background: rgba(0,0,0,0.2); border-radius: 10px; padding: 12px; text-align: center;">
+                        <div style="font-size: 11px; color: #64748b; margin-bottom: 4px;">Buy Threshold</div>
+                        <div style="font-size: 18px; font-weight: 700; color: #22d3ee;">≤ -1.0</div>
+                    </div>
+                    <div style="background: rgba(0,0,0,0.2); border-radius: 10px; padding: 12px; text-align: center;">
+                        <div style="font-size: 11px; color: #64748b; margin-bottom: 4px;">Sell Threshold</div>
+                        <div style="font-size: 18px; font-weight: 700; color: #f97316;">≥ +1.0</div>
+                    </div>
+                </div>
             </div>
         </div>
-        """, unsafe_allow_html=True)
-        
-        # DCA details (native Streamlit)
-        if signal.signal_type != 'NONE':
-            st.progress(min(1.0, signal.pct_allocated / 100))
-            
-            c1, c2, c3 = st.columns(3)
-            c1.metric("Days Left", signal.remaining_days)
-            c2.metric("Today's %", f"{signal.daily_pct:.1f}%")
-            c3.metric("Allocated", f"{signal.pct_allocated:.1f}%")
-            
-            # Late starter info
-            with st.expander("🕐 Starting Today?"):
-                st.write(f"**Recommended Period:** {signal.late_start_days} days")
-                st.write(f"**Daily Allocation:** {signal.late_start_pct:.2f}%")
-                st.write(f"**ML Confidence:** {signal.confidence*100:.0f}%")
-        else:
-            st.info("Market at fair value. Wait for valuation extremes.")
-            c1, c2 = st.columns(2)
-            c1.markdown(f"**Buy Zone:** Z < -0.5")
-            c2.markdown(f"**Sell Zone:** Z > 0.5")
+    </div>
+    """, unsafe_allow_html=True)
+
+# --- DCA DETAILS (only show if signal active) ---
+if signal.signal_type != 'NONE':
+    st.markdown("### 📊 DCA Status")
+    
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("DCA Period", f"{signal.dca_days} days")
+    col2.metric("Today's Allocation", f"{signal.daily_pct:.1f}%")
+    col3.metric("Days Elapsed", signal.days_elapsed)
+    col4.metric("Total Allocated", f"{signal.pct_allocated:.1f}%")
+    
+    # Progress bar
+    st.progress(min(1.0, signal.pct_allocated / 100))
+    
+    # Late starter info
+    with st.expander("🕐 If Starting Today"):
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Recommended Period", f"{signal.late_start_days} days")
+        c2.metric("Daily Allocation", f"{signal.late_start_pct:.2f}%")
+        c3.metric("ML Confidence", f"{signal.confidence*100:.0f}%")
 
 
-col1, col2 = st.columns(2)
-
-with col1:
-    render_signal_card(signal_med, "MEDIUM-TERM VALUATION")
-
-with col2:
-    render_signal_card(signal_long, "LONG-TERM VALUATION")
-
-
-# --- VALUATION CHART ---
+# --- MAIN CHART ---
 st.markdown("### 📈 Valuation History")
 
+# Create improved chart
 fig = make_subplots(
-    rows=3, cols=1,
+    rows=2, cols=1,
     shared_xaxes=True,
-    vertical_spacing=0.08,
-    row_heights=[0.4, 0.3, 0.3],
-    subplot_titles=("Bitcoin Price (Log)", "Medium-Term Z-Score", "Long-Term Z-Score")
+    vertical_spacing=0.12,
+    row_heights=[0.5, 0.5],
+    subplot_titles=("", "")
 )
 
-# Price
+# --- Row 1: Bitcoin Price ---
 fig.add_trace(
-    go.Scatter(x=df.index, y=df['Close'], mode='lines', name='BTC',
-               line=dict(color='#22d3ee', width=1.5)),
+    go.Scatter(
+        x=df.index, y=df['Close'],
+        mode='lines',
+        name='BTC Price',
+        line=dict(color='#22d3ee', width=1.5),
+        hovertemplate='$%{y:,.0f}<extra></extra>'
+    ),
     row=1, col=1
 )
 
-# Medium-term Z-score with fill
+# Add price annotations
+fig.add_annotation(
+    x=0.01, y=0.98,
+    xref='paper', yref='paper',
+    text=f"<b>Bitcoin Price</b>",
+    showarrow=False,
+    font=dict(size=14, color='#94a3b8'),
+    xanchor='left', yanchor='top'
+)
+
+# --- Row 2: Z-Score with gradient fill ---
+# Create color-coded segments
+zscore_values = zscore.values
+dates = zscore.index
+
+# Add the main z-score line
 fig.add_trace(
-    go.Scatter(x=zscore_med.index, y=zscore_med, mode='lines', name='Medium Z',
-               line=dict(color='#60a5fa', width=2),
-               fill='tozeroy', fillcolor='rgba(96, 165, 250, 0.1)'),
+    go.Scatter(
+        x=dates, y=zscore_values,
+        mode='lines',
+        name='Z-Score',
+        line=dict(color='#a78bfa', width=2),
+        hovertemplate='Z: %{y:.2f}<extra></extra>'
+    ),
     row=2, col=1
 )
 
-# Long-term Z-score with fill
+# Add fill to zero
 fig.add_trace(
-    go.Scatter(x=zscore_long.index, y=zscore_long, mode='lines', name='Long Z',
-               line=dict(color='#a78bfa', width=2),
-               fill='tozeroy', fillcolor='rgba(167, 139, 250, 0.1)'),
-    row=3, col=1
+    go.Scatter(
+        x=dates, y=zscore_values,
+        fill='tozeroy',
+        mode='none',
+        fillcolor='rgba(167, 139, 250, 0.15)',
+        showlegend=False,
+        hoverinfo='skip'
+    ),
+    row=2, col=1
 )
 
-# Threshold lines
-for row in [2, 3]:
-    fig.add_hline(y=-1.5, line=dict(color='#22d3ee', width=1, dash='dash'), row=row, col=1)
-    fig.add_hline(y=-0.5, line=dict(color='#60a5fa', width=1, dash='dot'), row=row, col=1)
-    fig.add_hline(y=0, line=dict(color='#64748b', width=1), row=row, col=1)
-    fig.add_hline(y=0.5, line=dict(color='#fbbf24', width=1, dash='dot'), row=row, col=1)
-    fig.add_hline(y=1.5, line=dict(color='#f97316', width=1, dash='dash'), row=row, col=1)
-    
-    # Shaded zones
-    fig.add_hrect(y0=-3, y1=-0.5, fillcolor="rgba(34, 211, 238, 0.05)", line_width=0, row=row, col=1)
-    fig.add_hrect(y0=0.5, y1=3, fillcolor="rgba(249, 115, 22, 0.05)", line_width=0, row=row, col=1)
+# Add zero line
+fig.add_hline(y=0, line=dict(color='#64748b', width=1), row=2, col=1)
 
+# Add threshold lines
+fig.add_hline(y=-1.0, line=dict(color='#22d3ee', width=1.5, dash='dash'), row=2, col=1)
+fig.add_hline(y=-2.0, line=dict(color='#00ff88', width=1, dash='dot'), row=2, col=1)
+fig.add_hline(y=1.0, line=dict(color='#f97316', width=1.5, dash='dash'), row=2, col=1)
+fig.add_hline(y=2.0, line=dict(color='#ef4444', width=1, dash='dot'), row=2, col=1)
+
+# Shaded zones
+fig.add_hrect(y0=-3, y1=-1.0, fillcolor="rgba(34, 211, 238, 0.08)", 
+              line_width=0, row=2, col=1, annotation_text="BUY ZONE", 
+              annotation_position="bottom left", 
+              annotation=dict(font=dict(size=10, color='#22d3ee')))
+fig.add_hrect(y0=1.0, y1=3, fillcolor="rgba(249, 115, 22, 0.08)", 
+              line_width=0, row=2, col=1, annotation_text="SELL ZONE",
+              annotation_position="top left",
+              annotation=dict(font=dict(size=10, color='#f97316')))
+
+# Add valuation label
+fig.add_annotation(
+    x=0.01, y=0.48,
+    xref='paper', yref='paper',
+    text=f"<b>Valuation Z-Score</b>",
+    showarrow=False,
+    font=dict(size=14, color='#94a3b8'),
+    xanchor='left', yanchor='top'
+)
+
+# Current value marker
+fig.add_trace(
+    go.Scatter(
+        x=[dates[-1]], y=[zscore_values[-1]],
+        mode='markers+text',
+        marker=dict(size=12, color=signal.color, symbol='circle',
+                   line=dict(width=2, color='white')),
+        text=[f'{zscore_values[-1]:.2f}'],
+        textposition='top center',
+        textfont=dict(size=12, color=signal.color, family='Arial Black'),
+        showlegend=False,
+        hoverinfo='skip'
+    ),
+    row=2, col=1
+)
+
+# Layout
 fig.update_layout(
-    height=650,
+    height=550,
     template="plotly_dark",
     paper_bgcolor='rgba(0,0,0,0)',
     plot_bgcolor='rgba(0,0,0,0)',
-    margin=dict(l=60, r=20, t=40, b=40),
+    margin=dict(l=60, r=40, t=20, b=40),
     showlegend=False,
     hovermode='x unified',
+    hoverlabel=dict(bgcolor='rgba(30,41,59,0.95)', font_size=12),
 )
 
-fig.update_xaxes(showgrid=True, gridcolor='rgba(255,255,255,0.05)')
-fig.update_yaxes(showgrid=True, gridcolor='rgba(255,255,255,0.05)')
-fig.update_yaxes(type='log', row=1, col=1)
-fig.update_yaxes(range=[-3, 3], row=2, col=1)
-fig.update_yaxes(range=[-3, 3], row=3, col=1)
+# Axes styling
+fig.update_xaxes(
+    showgrid=True, gridcolor='rgba(255,255,255,0.03)',
+    showline=True, linecolor='rgba(255,255,255,0.1)',
+    tickfont=dict(size=10, color='#64748b'),
+    row=1, col=1
+)
+fig.update_xaxes(
+    showgrid=True, gridcolor='rgba(255,255,255,0.03)',
+    showline=True, linecolor='rgba(255,255,255,0.1)',
+    tickfont=dict(size=10, color='#64748b'),
+    row=2, col=1
+)
+
+fig.update_yaxes(
+    type='log',
+    showgrid=True, gridcolor='rgba(255,255,255,0.03)',
+    showline=True, linecolor='rgba(255,255,255,0.1)',
+    tickfont=dict(size=10, color='#64748b'),
+    tickprefix='$',
+    row=1, col=1
+)
+fig.update_yaxes(
+    range=[-3, 3],
+    showgrid=True, gridcolor='rgba(255,255,255,0.03)',
+    showline=True, linecolor='rgba(255,255,255,0.1)',
+    tickfont=dict(size=10, color='#64748b'),
+    tickvals=[-2, -1, 0, 1, 2],
+    row=2, col=1
+)
+
+# Watermark
+fig.add_annotation(
+    x=0.99, y=0.02,
+    xref='paper', yref='paper',
+    text="AlphaNatt",
+    showarrow=False,
+    font=dict(size=12, color='rgba(255,255,255,0.15)'),
+    xanchor='right', yanchor='bottom'
+)
 
 st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 
 
 # --- SYSTEM BREAKDOWN ---
-st.markdown("### 🔍 Valuation Systems Breakdown")
+st.markdown("### 🔍 System Components")
 
-def show_systems(systems, title):
-    st.markdown(f"**{title}**")
-    
-    # Get latest values
-    latest = {name: series.iloc[-1] for name, series in systems.items()}
-    sorted_systems = sorted(latest.items(), key=lambda x: x[1])
-    
-    for name, value in sorted_systems:
-        _, color = MultiSystemValuation.get_label(value)
-        
-        # Create a simple bar representation
-        col1, col2, col3 = st.columns([3, 1, 6])
-        col1.markdown(f"<span style='color: #94a3b8;'>{name}</span>", unsafe_allow_html=True)
-        col2.markdown(f"<span style='color: {color}; font-weight: 700;'>{value:.2f}</span>", unsafe_allow_html=True)
-        
-        # Visual bar
-        normalized = (value + 3) / 6  # Normalize -3 to 3 → 0 to 1
-        col3.progress(max(0, min(1, normalized)))
+# Get latest values and sort
+latest_values = {name: series.iloc[-1] for name, series in systems.items()}
+sorted_systems = sorted(latest_values.items(), key=lambda x: x[1])
 
-col1, col2 = st.columns(2)
-
-with col1:
-    show_systems(systems_med, "Medium-Term Components")
-
-with col2:
-    show_systems(systems_long, "Long-Term Components")
+cols = st.columns(5)
+for i, (name, value) in enumerate(sorted_systems):
+    _, color = MultiSystemValuation.get_label(value)
+    with cols[i]:
+        st.markdown(f"""
+        <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.1); 
+                    border-radius: 12px; padding: 16px; text-align: center;">
+            <div style="font-size: 11px; color: #64748b; margin-bottom: 8px;">{name}</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: {color};">{value:.2f}</div>
+        </div>
+        """, unsafe_allow_html=True)
 
 
 # --- GUIDE ---
@@ -288,48 +367,53 @@ st.markdown("### 📖 How It Works")
 col1, col2, col3 = st.columns(3)
 
 with col1:
-    st.markdown("""
-    <div style="background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 12px; padding: 20px; height: 100%;">
+    st.markdown(f"""
+    <div style="background: rgba(34, 211, 238, 0.08); border: 1px solid rgba(34, 211, 238, 0.3); 
+                border-radius: 12px; padding: 20px; height: 100%;">
         <div style="font-size: 24px; margin-bottom: 8px;">🟢</div>
-        <div style="font-weight: 700; color: #22d3ee; margin-bottom: 8px;">Buy Zone (Z < -0.5)</div>
-        <div style="font-size: 13px; color: #94a3b8;">
-            Start DCA buying when valuation drops below -0.5. 
-            ML optimizes the accumulation period.
+        <div style="font-weight: 700; color: #22d3ee; margin-bottom: 8px;">Buy Zone (Z ≤ -1.0)</div>
+        <div style="font-size: 13px; color: #94a3b8; line-height: 1.5;">
+            Start DCA accumulation when valuation drops to -1 SD or below. 
+            ML optimizes the period based on similar historical conditions.
         </div>
     </div>
     """, unsafe_allow_html=True)
 
 with col2:
-    st.markdown("""
-    <div style="background: rgba(148, 163, 184, 0.1); border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 12px; padding: 20px; height: 100%;">
+    st.markdown(f"""
+    <div style="background: rgba(100, 116, 139, 0.08); border: 1px solid rgba(100, 116, 139, 0.3); 
+                border-radius: 12px; padding: 20px; height: 100%;">
         <div style="font-size: 24px; margin-bottom: 8px;">⚪</div>
-        <div style="font-weight: 700; color: #94a3b8; margin-bottom: 8px;">Fair Value (-0.5 to 0.5)</div>
-        <div style="font-size: 13px; color: #94a3b8;">
-            No action recommended. Market is fairly valued. 
-            Wait for extreme readings.
+        <div style="font-weight: 700; color: #94a3b8; margin-bottom: 8px;">Fair Value (-1.0 to +1.0)</div>
+        <div style="font-size: 13px; color: #94a3b8; line-height: 1.5;">
+            No action recommended. Market is within 1 standard deviation of fair value. 
+            Wait for more extreme readings.
         </div>
     </div>
     """, unsafe_allow_html=True)
 
 with col3:
-    st.markdown("""
-    <div style="background: rgba(249, 115, 22, 0.1); border: 1px solid rgba(249, 115, 22, 0.3); border-radius: 12px; padding: 20px; height: 100%;">
+    st.markdown(f"""
+    <div style="background: rgba(249, 115, 22, 0.08); border: 1px solid rgba(249, 115, 22, 0.3); 
+                border-radius: 12px; padding: 20px; height: 100%;">
         <div style="font-size: 24px; margin-bottom: 8px;">🔴</div>
-        <div style="font-weight: 700; color: #f97316; margin-bottom: 8px;">Sell Zone (Z > 0.5)</div>
-        <div style="font-size: 13px; color: #94a3b8;">
-            Start DCA selling when valuation rises above 0.5. 
-            Take profits systematically.
+        <div style="font-weight: 700; color: #f97316; margin-bottom: 8px;">Sell Zone (Z ≥ +1.0)</div>
+        <div style="font-size: 13px; color: #94a3b8; line-height: 1.5;">
+            Start DCA distribution when valuation rises to +1 SD or above. 
+            Take profits systematically over the ML-recommended period.
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-st.markdown("""
-<div style="margin-top: 20px; padding: 20px; background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px;">
-    <div style="font-weight: 700; color: #a78bfa; margin-bottom: 8px;">🤖 Multi-System Valuation (VALOREM-style)</div>
-    <div style="font-size: 13px; color: #94a3b8;">
-        Averages 5 independent valuation systems: Price Deviation, Momentum Oscillator, 
-        Trend Strength, Volatility-Adjusted, and Weekly RSI. ML (KNN) finds historically 
-        similar conditions to optimize DCA duration.
+st.markdown(f"""
+<div style="margin-top: 20px; padding: 20px; background: rgba(139, 92, 246, 0.08); 
+            border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px;">
+    <div style="font-weight: 700; color: #a78bfa; margin-bottom: 8px;">🤖 AlphaNatt DCA Engine</div>
+    <div style="font-size: 13px; color: #94a3b8; line-height: 1.6;">
+        Averages 5 independent valuation systems: <span style="color: #c4b5fd;">Price Deviation</span>, 
+        <span style="color: #c4b5fd;">Momentum Oscillator</span>, <span style="color: #c4b5fd;">Trend Strength</span>, 
+        <span style="color: #c4b5fd;">Volatility-Adjusted</span>, and <span style="color: #c4b5fd;">Weekly RSI</span>. 
+        ML (K-Nearest Neighbors) finds historically similar conditions to optimize DCA duration.
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -337,4 +421,4 @@ st.markdown("""
 
 # --- FOOTER ---
 st.divider()
-st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • 5-System Valuation Composite")
+st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • AlphaNatt DCA Engine v1.0")

@@ -1,7 +1,7 @@
 """
-Bitcoin DCA Tool - Multi-System Valuation
-==========================================
-Based on VALOREM/Equanim approach: averages 5 distinct valuation systems
+Bitcoin DCA Tool - AlphaNatt DCA Engine
+=======================================
+Multi-system valuation averaging 5 distinct technical systems
 Uses ML (KNN) to optimize DCA periods based on historical similarity
 """
 
@@ -20,7 +20,7 @@ warnings.filterwarnings("ignore")
 
 
 # =============================================================================
-# VALUATION SYSTEMS (inspired by VALOREM multi-system approach)
+# VALUATION SYSTEMS
 # =============================================================================
 
 class ValuationSystem1_PriceDeviation:
@@ -139,7 +139,7 @@ class ValuationSystem4_VolatilityAdjusted:
 
 class ValuationSystem5_WeeklyRSI:
     """
-    System 5: Weekly RSI-based valuation (like UAVS2)
+    System 5: Weekly RSI-based valuation
     Smoothed weekly RSI deviation from equilibrium
     """
     def calculate(self, close: pd.Series) -> pd.Series:
@@ -162,8 +162,7 @@ class ValuationSystem5_WeeklyRSI:
 
 class MultiSystemValuation:
     """
-    Combines all 5 valuation systems into a single composite score.
-    Similar to VALOREM's AVG = math.avg(valuation, UNI_Z, Zscore_hesselhoff, Zscore_Staggy, UAVS2)
+    AlphaNatt DCA Engine: Combines 5 valuation systems into a single composite score.
     """
     
     def __init__(self):
@@ -173,13 +172,9 @@ class MultiSystemValuation:
         self.sys4 = ValuationSystem4_VolatilityAdjusted()
         self.sys5 = ValuationSystem5_WeeklyRSI()
     
-    def calculate(self, df: pd.DataFrame, timeframe: str = 'medium') -> Tuple[pd.Series, Dict[str, pd.Series]]:
+    def calculate(self, df: pd.DataFrame) -> Tuple[pd.Series, Dict[str, pd.Series]]:
         """
         Calculate composite valuation.
-        
-        Args:
-            df: OHLCV DataFrame
-            timeframe: 'medium' (1yr lookback) or 'long' (2yr lookback)
         
         Returns:
             (composite_zscore, dict of individual system scores)
@@ -197,31 +192,28 @@ class MultiSystemValuation:
             'Weekly RSI': self.sys5.calculate(close),
         }
         
-        # Simple average (like VALOREM)
+        # Simple average
         composite = sum(systems.values()) / len(systems)
         
-        # Apply timeframe-specific smoothing
-        if timeframe == 'long':
-            composite = ta.ema(composite, length=10)
-        else:
-            composite = ta.ema(composite, length=5)
+        # Smooth
+        composite = ta.ema(composite, length=5)
         
         return composite.fillna(0), systems
     
     @staticmethod
     def get_label(zscore: float) -> Tuple[str, str]:
-        """Get valuation label and color based on Z-score (VALOREM thresholds)."""
+        """Get valuation label and color based on Z-score."""
         if zscore <= -2:
             return "Strongly Undervalued", "#00ff88"
         elif zscore <= -1.5:
             return "Moderately Undervalued", "#22d3ee"
-        elif zscore <= -0.5:
+        elif zscore <= -1.0:
             return "Slightly Undervalued", "#60a5fa"
-        elif zscore < 0:
-            return "Fairly Valued", "#94a3b8"
-        elif zscore < 0.5:
-            return "Slightly Overvalued", "#fbbf24"
+        elif zscore < 1.0:
+            return "Fair Value", "#94a3b8"
         elif zscore < 1.5:
+            return "Slightly Overvalued", "#fbbf24"
+        elif zscore < 2.0:
             return "Moderately Overvalued", "#f97316"
         else:
             return "Strongly Overvalued", "#ef4444"
@@ -273,13 +265,13 @@ class DCAOptimizer:
         """Train on historical data."""
         close = df['Close']
         
-        # Build feature matrix for each undervalued period
+        # Build feature matrix for each undervalued period (Z <= -1.0)
         features = []
         outcomes = []
         
         for i in range(300, len(df) - 100):
             z = zscore.iloc[i]
-            if z > -0.5:  # Only train on undervalued periods
+            if z > -1.0:  # Only train on properly undervalued periods
                 continue
             
             # Features
@@ -364,6 +356,10 @@ class DCAOptimizer:
 class DCAManager:
     """Manages active DCA state."""
     
+    # Signal thresholds - must be at least ±1.0 SD
+    BUY_THRESHOLD = -1.0
+    SELL_THRESHOLD = 1.0
+    
     def __init__(self):
         self.active = None
     
@@ -373,10 +369,10 @@ class DCAManager:
         
         label, color = MultiSystemValuation.get_label(zscore)
         
-        # Determine signal type
-        if zscore <= -0.5:
+        # Determine signal type - stricter thresholds
+        if zscore <= self.BUY_THRESHOLD:
             signal_type = 'BUY'
-        elif zscore >= 0.5:
+        elif zscore >= self.SELL_THRESHOLD:
             signal_type = 'SELL'
         else:
             signal_type = 'NONE'
@@ -447,54 +443,46 @@ class DCAManager:
 # =============================================================================
 
 class BitcoinDCATool:
-    """Main DCA Tool combining valuation, ML optimizer, and DCA manager."""
+    """AlphaNatt DCA Engine - Multi-system valuation with ML-optimized DCA periods."""
     
     def __init__(self):
         self.valuation = MultiSystemValuation()
         self.optimizer = DCAOptimizer()
-        self.manager_med = DCAManager()
-        self.manager_long = DCAManager()
+        self.manager = DCAManager()
         
         self.df = None
-        self.zscore_med = None
-        self.zscore_long = None
-        self.systems_med = None
-        self.systems_long = None
+        self.zscore = None
+        self.systems = None
     
     def fit(self, df: pd.DataFrame):
         """Fit on historical data."""
         self.df = df.copy()
         
-        # Calculate valuations
-        self.zscore_med, self.systems_med = self.valuation.calculate(df, 'medium')
-        self.zscore_long, self.systems_long = self.valuation.calculate(df, 'long')
+        # Calculate valuation
+        self.zscore, self.systems = self.valuation.calculate(df)
         
-        # Fit optimizer on medium-term
-        self.optimizer.fit(df, self.zscore_med)
+        # Fit optimizer
+        self.optimizer.fit(df, self.zscore)
         
         return self
     
-    def get_signals(self) -> Tuple[DCASignal, DCASignal]:
-        """Get current DCA signals."""
-        z_med = self.zscore_med.iloc[-1]
-        z_long = self.zscore_long.iloc[-1]
+    def get_signal(self) -> DCASignal:
+        """Get current DCA signal."""
+        z = self.zscore.iloc[-1]
         
         # Features for optimizer
         close = self.df['Close']
         features = [
-            z_med,
-            self.zscore_med.iloc[-1] - self.zscore_med.iloc[-6],
-            self.zscore_med.iloc[-1] - self.zscore_med.iloc[-21],
+            z,
+            self.zscore.iloc[-1] - self.zscore.iloc[-6],
+            self.zscore.iloc[-1] - self.zscore.iloc[-21],
             close.pct_change(20).iloc[-1],
             close.pct_change().rolling(20).std().iloc[-1] * np.sqrt(365),
         ]
         
         period, conf, count, ret = self.optimizer.predict(features)
         
-        signal_med = self.manager_med.update(z_med, period, conf, count, ret)
-        signal_long = self.manager_long.update(z_long, period, conf, count, ret)
-        
-        return signal_med, signal_long
+        return self.manager.update(z, period, conf, count, ret)
 
 
 # =============================================================================
@@ -561,11 +549,13 @@ if __name__ == "__main__":
     df = fetch_bitcoin_data(1500)
     print(f"Got {len(df)} days")
     
-    print("Fitting tool...")
+    print("Fitting AlphaNatt DCA Engine...")
     tool = BitcoinDCATool()
     tool.fit(df)
     
-    signal_med, signal_long = tool.get_signals()
+    signal = tool.get_signal()
     
-    print(f"\nMedium Term: {signal_med.zscore:.2f} ({signal_med.label})")
-    print(f"Long Term: {signal_long.zscore:.2f} ({signal_long.label})")
+    print(f"\nValuation: {signal.zscore:.2f} ({signal.label})")
+    print(f"Signal: {signal.signal_type} - {signal.signal_status}")
+    if signal.signal_type != 'NONE':
+        print(f"DCA Period: {signal.dca_days} days @ {signal.daily_pct:.2f}%/day")
