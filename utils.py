@@ -1,4 +1,17 @@
 import streamlit as st
+import os
+from PIL import Image
+
+def get_app_icon():
+    """Returns the custom app icon if available, otherwise a default emoji."""
+    try:
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        icon_path = os.path.join(current_dir, 'assets', 'alphanatt.ico')
+        if os.path.exists(icon_path):
+            return Image.open(icon_path)
+    except Exception:
+        pass
+    return "💰"  # Default fallback
 
 def inject_custom_css():
     st.markdown("""

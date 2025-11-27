@@ -11,11 +11,12 @@ import time
 
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from utils import inject_custom_css, get_app_icon
 
 # --- PAGE CONFIG ---
 st.set_page_config(
-    page_title="Fair Value | AlphaNatt", 
-    page_icon=" ", 
+    page_title="BTC Fair Value | AlphaNatt", 
+    page_icon=get_app_icon(), 
     layout="wide", 
     initial_sidebar_state="collapsed"
 )
@@ -30,7 +31,6 @@ with st.sidebar:
         st.rerun()
 
 # --- INJECT THEME ---
-from utils import inject_custom_css
 inject_custom_css()
 
 # --- PAGE-SPECIFIC CSS ---

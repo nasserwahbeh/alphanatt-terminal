@@ -5,28 +5,6 @@ Uses CCXT with automatic exchange fallback (Binance -> BinanceUS -> Kraken -> Co
 
 import streamlit as st
 import pandas as pd
-import numpy as np
-import plotly.graph_objects as go
-import sys
-import os
-from datetime import datetime, timezone
-
-# --- PATH SETUP ---
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from utils import inject_custom_css
-from liquidation_heatmap import calculate_liquidation_heatmap, TIMEFRAMES, SYMBOLS
-
-# --- PAGE CONFIG ---
-st.set_page_config(
-    page_title="Liquidation Heatmap | COCKPIT",
-    page_icon="🔥",
-    layout="wide",
-    initial_sidebar_state="collapsed"
-)
-
-# --- INJECT THEME ---
-inject_custom_css()
-
 # --- MINIMAL CSS ---
 st.markdown("""
 <style>

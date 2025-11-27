@@ -3,27 +3,6 @@ import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 import requests
-from io import StringIO
-import sys
-import os
-import time
-from datetime import datetime, timezone
-
-# --- PATH SETUP ---
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from utils import inject_custom_css
-
-# --- PAGE CONFIG ---
-st.set_page_config(
-    page_title="EMRS | COCKPIT",
-    page_icon=" ",
-    layout="wide",
-    initial_sidebar_state="collapsed"
-)
-
-# --- GITHUB CONFIG (PRIVATE REPO) ---
-GITHUB_RAW_URL = "https://raw.githubusercontent.com/nasserwahbeh/alphanatt-terminal/main/backtest_results.csv"
-GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", None)
 
 # --- SIDEBAR SETTINGS ---
 with st.sidebar:
