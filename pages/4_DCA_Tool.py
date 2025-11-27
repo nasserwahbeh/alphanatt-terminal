@@ -34,88 +34,7 @@ inject_custom_css()
 # --- PAGE-SPECIFIC CSS ---
 st.markdown("""
 <style>
-    /* Signal Cards */
-    .dca-card {
-        background: rgba(255, 255, 255, 0.02);
-        backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 16px;
-        padding: 24px;
-        margin-bottom: 16px;
-        position: relative;
-        overflow: hidden;
-    }
-    
-    .dca-card.buy {
-        border-left: 4px solid #22d3ee;
-        box-shadow: 0 0 40px rgba(34, 211, 238, 0.15);
-    }
-    
-    .dca-card.sell {
-        border-left: 4px solid #f97316;
-        box-shadow: 0 0 40px rgba(249, 115, 22, 0.15);
-    }
-    
-    .dca-card.none {
-        border-left: 4px solid #64748b;
-    }
-    
-    .dca-card-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 16px;
-    }
-    
-    .dca-timeframe {
-        font-size: 11px;
-        font-weight: 800;
-        color: #94a3b8;
-        text-transform: uppercase;
-        letter-spacing: 0.15em;
-    }
-    
-    .dca-signal-badge {
-        padding: 6px 14px;
-        border-radius: 20px;
-        font-size: 11px;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-    }
-    
-    .badge-buy-start {
-        background: linear-gradient(135deg, rgba(34, 211, 238, 0.3), rgba(34, 211, 238, 0.1));
-        color: #22d3ee;
-        border: 1px solid rgba(34, 211, 238, 0.5);
-        animation: pulse-cyan 2s infinite;
-    }
-    
-    .badge-buy-continue {
-        background: rgba(34, 211, 238, 0.15);
-        color: #22d3ee;
-        border: 1px solid rgba(34, 211, 238, 0.3);
-    }
-    
-    .badge-sell-start {
-        background: linear-gradient(135deg, rgba(249, 115, 22, 0.3), rgba(249, 115, 22, 0.1));
-        color: #f97316;
-        border: 1px solid rgba(249, 115, 22, 0.5);
-        animation: pulse-orange 2s infinite;
-    }
-    
-    .badge-sell-continue {
-        background: rgba(249, 115, 22, 0.15);
-        color: #f97316;
-        border: 1px solid rgba(249, 115, 22, 0.3);
-    }
-    
-    .badge-none {
-        background: rgba(100, 116, 139, 0.2);
-        color: #94a3b8;
-        border: 1px solid rgba(100, 116, 139, 0.3);
-    }
-    
+    /* Minimal additional styling - most styling is inline now */
     @keyframes pulse-cyan {
         0%, 100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.4); }
         50% { box-shadow: 0 0 0 8px rgba(34, 211, 238, 0); }
@@ -124,201 +43,6 @@ st.markdown("""
     @keyframes pulse-orange {
         0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
         50% { box-shadow: 0 0 0 8px rgba(249, 115, 22, 0); }
-    }
-    
-    /* Valuation Display */
-    .valuation-display {
-        text-align: center;
-        margin: 20px 0;
-    }
-    
-    .valuation-zscore {
-        font-size: 3rem;
-        font-weight: 700;
-        text-shadow: 0 0 30px currentColor;
-    }
-    
-    .valuation-label {
-        font-size: 14px;
-        font-weight: 600;
-        margin-top: 4px;
-        opacity: 0.9;
-    }
-    
-    /* DCA Details Grid */
-    .dca-details-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-        margin-top: 20px;
-    }
-    
-    .dca-detail-item {
-        background: rgba(0, 0, 0, 0.2);
-        border-radius: 12px;
-        padding: 16px;
-        text-align: center;
-    }
-    
-    .dca-detail-value {
-        font-size: 1.5rem;
-        font-weight: 700;
-        color: white;
-    }
-    
-    .dca-detail-label {
-        font-size: 10px;
-        font-weight: 700;
-        color: #94a3b8;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        margin-top: 4px;
-    }
-    
-    /* Progress Bar */
-    .progress-container {
-        margin: 20px 0;
-    }
-    
-    .progress-label {
-        display: flex;
-        justify-content: space-between;
-        font-size: 11px;
-        font-weight: 700;
-        color: #94a3b8;
-        margin-bottom: 8px;
-    }
-    
-    .progress-bar-bg {
-        height: 10px;
-        background: rgba(15, 23, 42, 0.6);
-        border-radius: 999px;
-        overflow: hidden;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    
-    .progress-bar-fill {
-        height: 100%;
-        border-radius: 999px;
-        transition: width 0.5s ease;
-    }
-    
-    .progress-bar-fill.buy {
-        background: linear-gradient(90deg, #0891b2, #22d3ee);
-        box-shadow: 0 0 15px rgba(34, 211, 238, 0.5);
-    }
-    
-    .progress-bar-fill.sell {
-        background: linear-gradient(90deg, #ea580c, #f97316);
-        box-shadow: 0 0 15px rgba(249, 115, 22, 0.5);
-    }
-    
-    /* Late Starter Box */
-    .late-starter-box {
-        background: rgba(139, 92, 246, 0.1);
-        border: 1px dashed rgba(139, 92, 246, 0.4);
-        border-radius: 12px;
-        padding: 16px;
-        margin-top: 16px;
-    }
-    
-    .late-starter-title {
-        font-size: 11px;
-        font-weight: 800;
-        color: #a78bfa;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        margin-bottom: 8px;
-    }
-    
-    .late-starter-content {
-        display: flex;
-        justify-content: space-around;
-        align-items: center;
-    }
-    
-    .late-starter-item {
-        text-align: center;
-    }
-    
-    .late-starter-value {
-        font-size: 1.2rem;
-        font-weight: 700;
-        color: #c4b5fd;
-    }
-    
-    .late-starter-label {
-        font-size: 9px;
-        color: #a78bfa;
-        text-transform: uppercase;
-    }
-    
-    /* Indicator Table */
-    .indicator-table {
-        background: rgba(0, 0, 0, 0.2);
-        border-radius: 12px;
-        padding: 16px;
-        margin-top: 16px;
-    }
-    
-    .indicator-row {
-        display: flex;
-        justify-content: space-between;
-        padding: 8px 0;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-    
-    .indicator-row:last-child {
-        border-bottom: none;
-    }
-    
-    .indicator-name {
-        font-size: 12px;
-        color: #94a3b8;
-    }
-    
-    .indicator-value {
-        font-size: 12px;
-        font-weight: 700;
-    }
-    
-    /* Confidence Meter */
-    .confidence-container {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-top: 16px;
-        padding: 12px;
-        background: rgba(0, 0, 0, 0.2);
-        border-radius: 10px;
-    }
-    
-    .confidence-label {
-        font-size: 10px;
-        font-weight: 700;
-        color: #94a3b8;
-        text-transform: uppercase;
-    }
-    
-    .confidence-bar-bg {
-        flex: 1;
-        height: 6px;
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 3px;
-    }
-    
-    .confidence-bar-fill {
-        height: 100%;
-        border-radius: 3px;
-        background: linear-gradient(90deg, #f97316, #22d3ee);
-    }
-    
-    .confidence-value {
-        font-size: 12px;
-        font-weight: 700;
-        color: white;
-        min-width: 40px;
-        text-align: right;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -370,120 +94,124 @@ def get_zscore_color(zscore: float) -> str:
         return "#dc2626"
 
 
-def get_badge_class(signal_type: str, signal_status: str) -> str:
-    """Get CSS class for signal badge."""
-    if signal_type == 'NONE':
-        return 'badge-none'
-    elif signal_type == 'BUY':
-        return 'badge-buy-start' if signal_status == 'START' else 'badge-buy-continue'
-    else:
-        return 'badge-sell-start' if signal_status == 'START' else 'badge-sell-continue'
-
-
 def render_dca_card(signal, timeframe: str, is_medium: bool = True):
     """Render a DCA signal card."""
-    card_class = signal.signal_type.lower() if signal.signal_type != 'NONE' else 'none'
-    badge_class = get_badge_class(signal.signal_type, signal.signal_status)
     zscore_color = get_zscore_color(signal.valuation_zscore)
     
-    # Signal text
-    if signal.signal_type == 'NONE':
-        signal_text = "NO SIGNAL"
-    elif signal.signal_status == 'START':
-        signal_text = f"🚀 START DCA {signal.signal_type}"
-    elif signal.signal_status == 'CONTINUE':
-        signal_text = f"📈 CONTINUE DCA {signal.signal_type}"
+    # Determine card styling
+    if signal.signal_type == 'BUY':
+        border_color = "#22d3ee"
+        shadow = "0 0 40px rgba(34, 211, 238, 0.15)"
+    elif signal.signal_type == 'SELL':
+        border_color = "#f97316"
+        shadow = "0 0 40px rgba(249, 115, 22, 0.15)"
     else:
-        signal_text = f"✅ DCA COMPLETE"
+        border_color = "#64748b"
+        shadow = "none"
     
-    html = f"""
-    <div class="dca-card {card_class}">
-        <div class="dca-card-header">
-            <span class="dca-timeframe">{timeframe}</span>
-            <span class="dca-signal-badge {badge_class}">{signal_text}</span>
-        </div>
-        
-        <div class="valuation-display">
-            <div class="valuation-zscore" style="color: {zscore_color};">{signal.valuation_zscore:.2f}</div>
-            <div class="valuation-label" style="color: {zscore_color};">{signal.valuation_label}</div>
-        </div>
-    """
+    # Signal badge
+    if signal.signal_type == 'NONE':
+        badge_bg = "rgba(100, 116, 139, 0.2)"
+        badge_color = "#94a3b8"
+        badge_text = "NO SIGNAL"
+    elif signal.signal_type == 'BUY':
+        if signal.signal_status == 'START':
+            badge_bg = "linear-gradient(135deg, rgba(34, 211, 238, 0.3), rgba(34, 211, 238, 0.1))"
+            badge_text = "🚀 START DCA BUY"
+        else:
+            badge_bg = "rgba(34, 211, 238, 0.15)"
+            badge_text = "📈 CONTINUE DCA"
+        badge_color = "#22d3ee"
+    else:
+        if signal.signal_status == 'START':
+            badge_bg = "linear-gradient(135deg, rgba(249, 115, 22, 0.3), rgba(249, 115, 22, 0.1))"
+            badge_text = "🔻 START DCA SELL"
+        else:
+            badge_bg = "rgba(249, 115, 22, 0.15)"
+            badge_text = "📉 CONTINUE DCA"
+        badge_color = "#f97316"
     
+    # Build content based on signal type
     if signal.signal_type != 'NONE':
-        # Progress bar
         progress_pct = min(100, signal.pct_allocated)
-        progress_class = 'buy' if signal.signal_type == 'BUY' else 'sell'
+        progress_color = "#22d3ee" if signal.signal_type == 'BUY' else "#f97316"
         
-        html += f"""
-        <div class="progress-container">
-            <div class="progress-label">
+        details_html = f'''
+        <div style="margin: 20px 0;">
+            <div style="display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; margin-bottom: 8px;">
                 <span>DCA Progress</span>
                 <span>{progress_pct:.1f}% Allocated</span>
             </div>
-            <div class="progress-bar-bg">
-                <div class="progress-bar-fill {progress_class}" style="width: {progress_pct}%;"></div>
+            <div style="height: 10px; background: rgba(15, 23, 42, 0.6); border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
+                <div style="height: 100%; width: {progress_pct}%; background: {progress_color}; border-radius: 999px; box-shadow: 0 0 15px {progress_color};"></div>
             </div>
         </div>
-        
-        <div class="dca-details-grid">
-            <div class="dca-detail-item">
-                <div class="dca-detail-value">{signal.remaining_days}</div>
-                <div class="dca-detail-label">Days Left</div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
+            <div style="background: rgba(0,0,0,0.2); border-radius: 12px; padding: 16px; text-align: center;">
+                <div style="font-size: 1.5rem; font-weight: 700; color: white;">{signal.remaining_days}</div>
+                <div style="font-size: 10px; color: #94a3b8; text-transform: uppercase;">Days Left</div>
             </div>
-            <div class="dca-detail-item">
-                <div class="dca-detail-value">{signal.current_daily_pct:.2f}%</div>
-                <div class="dca-detail-label">Today's Allocation</div>
+            <div style="background: rgba(0,0,0,0.2); border-radius: 12px; padding: 16px; text-align: center;">
+                <div style="font-size: 1.5rem; font-weight: 700; color: white;">{signal.current_daily_pct:.2f}%</div>
+                <div style="font-size: 10px; color: #94a3b8; text-transform: uppercase;">Today's Alloc</div>
             </div>
-            <div class="dca-detail-item">
-                <div class="dca-detail-value">{signal.days_elapsed}</div>
-                <div class="dca-detail-label">Days Elapsed</div>
+            <div style="background: rgba(0,0,0,0.2); border-radius: 12px; padding: 16px; text-align: center;">
+                <div style="font-size: 1.5rem; font-weight: 700; color: white;">{signal.days_elapsed}</div>
+                <div style="font-size: 10px; color: #94a3b8; text-transform: uppercase;">Days Elapsed</div>
             </div>
         </div>
-        
-        <div class="late-starter-box">
-            <div class="late-starter-title">🕐 If Starting Today</div>
-            <div class="late-starter-content">
-                <div class="late-starter-item">
-                    <div class="late-starter-value">{signal.late_start_days} days</div>
-                    <div class="late-starter-label">Recommended Period</div>
+        <div style="background: rgba(139, 92, 246, 0.1); border: 1px dashed rgba(139, 92, 246, 0.4); border-radius: 12px; padding: 16px; margin-top: 16px;">
+            <div style="font-size: 11px; font-weight: 800; color: #a78bfa; text-transform: uppercase; margin-bottom: 8px;">🕐 If Starting Today</div>
+            <div style="display: flex; justify-content: space-around;">
+                <div style="text-align: center;">
+                    <div style="font-size: 1.2rem; font-weight: 700; color: #c4b5fd;">{signal.late_start_days} days</div>
+                    <div style="font-size: 9px; color: #a78bfa; text-transform: uppercase;">Recommended</div>
                 </div>
-                <div class="late-starter-item">
-                    <div class="late-starter-value">{signal.late_start_daily_pct:.2f}%</div>
-                    <div class="late-starter-label">Daily Allocation</div>
+                <div style="text-align: center;">
+                    <div style="font-size: 1.2rem; font-weight: 700; color: #c4b5fd;">{signal.late_start_daily_pct:.2f}%</div>
+                    <div style="font-size: 9px; color: #a78bfa; text-transform: uppercase;">Daily Alloc</div>
                 </div>
             </div>
         </div>
-        
-        <div class="confidence-container">
-            <span class="confidence-label">ML Confidence</span>
-            <div class="confidence-bar-bg">
-                <div class="confidence-bar-fill" style="width: {signal.confidence * 100}%;"></div>
+        <div style="display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 10px;">
+            <span style="font-size: 10px; color: #94a3b8; text-transform: uppercase;">ML Confidence</span>
+            <div style="flex: 1; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px;">
+                <div style="height: 100%; width: {signal.confidence * 100}%; border-radius: 3px; background: linear-gradient(90deg, #f97316, #22d3ee);"></div>
             </div>
-            <span class="confidence-value">{signal.confidence * 100:.0f}%</span>
+            <span style="font-size: 12px; font-weight: 700; color: white;">{signal.confidence * 100:.0f}%</span>
         </div>
-        """
+        '''
     else:
-        # Show what would trigger a signal
-        html += f"""
-        <div class="dca-details-grid" style="grid-template-columns: repeat(2, 1fr);">
-            <div class="dca-detail-item">
-                <div class="dca-detail-value" style="color: #22d3ee;">< -1.0</div>
-                <div class="dca-detail-label">Buy Zone Threshold</div>
+        details_html = f'''
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 20px;">
+            <div style="background: rgba(0,0,0,0.2); border-radius: 12px; padding: 16px; text-align: center;">
+                <div style="font-size: 1.3rem; font-weight: 700; color: #22d3ee;">&lt; -1.0</div>
+                <div style="font-size: 10px; color: #94a3b8; text-transform: uppercase;">Buy Zone</div>
             </div>
-            <div class="dca-detail-item">
-                <div class="dca-detail-value" style="color: #f97316;">> 1.0</div>
-                <div class="dca-detail-label">Sell Zone Threshold</div>
+            <div style="background: rgba(0,0,0,0.2); border-radius: 12px; padding: 16px; text-align: center;">
+                <div style="font-size: 1.3rem; font-weight: 700; color: #f97316;">&gt; 1.0</div>
+                <div style="font-size: 10px; color: #94a3b8; text-transform: uppercase;">Sell Zone</div>
             </div>
         </div>
-        
         <div style="text-align: center; margin-top: 20px; padding: 16px; background: rgba(0,0,0,0.2); border-radius: 12px;">
-            <div style="font-size: 12px; color: #94a3b8;">Market is at fair value. No DCA action recommended.</div>
-            <div style="font-size: 11px; color: #64748b; margin-top: 8px;">Wait for valuation to reach buy or sell zones.</div>
+            <div style="font-size: 12px; color: #94a3b8;">Market at fair value. No DCA action needed.</div>
+            <div style="font-size: 11px; color: #64748b; margin-top: 8px;">Wait for extreme valuation zones.</div>
         </div>
-        """
+        '''
     
-    html += "</div>"
-    return html
+    return f'''
+<div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.1); border-left: 4px solid {border_color}; border-radius: 16px; padding: 24px; margin-bottom: 16px; box-shadow: {shadow};">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <span style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.15em;">{timeframe}</span>
+        <span style="padding: 6px 14px; border-radius: 20px; font-size: 11px; font-weight: 800; background: {badge_bg}; color: {badge_color}; border: 1px solid {badge_color}40;">{badge_text}</span>
+    </div>
+    <div style="text-align: center; margin: 20px 0;">
+        <div style="font-size: 3rem; font-weight: 700; color: {zscore_color}; text-shadow: 0 0 30px {zscore_color};">{signal.valuation_zscore:.2f}</div>
+        <div style="font-size: 14px; font-weight: 600; color: {zscore_color}; margin-top: 4px;">{signal.valuation_label}</div>
+    </div>
+    {details_html}
+</div>
+'''
 
 
 def create_valuation_chart(df, zscore_med, zscore_long):
@@ -605,21 +333,23 @@ def render_indicator_breakdown(indicators_df, latest_only=True):
     # Sort by absolute value
     sorted_indicators = latest.dropna().sort_values()
     
-    html = '<div class="indicator-table">'
-    html += '<div style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;">Indicator Breakdown</div>'
-    
+    rows_html = ""
     for name, value in sorted_indicators.items():
         color = get_zscore_color(-value)  # Inverted for display
         display_name = name.replace('_Z', '').replace('_', ' ')
-        html += f'''
-        <div class="indicator-row">
-            <span class="indicator-name">{display_name}</span>
-            <span class="indicator-value" style="color: {color};">{value:.2f}</span>
+        rows_html += f'''
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
+            <span style="font-size: 12px; color: #94a3b8;">{display_name}</span>
+            <span style="font-size: 12px; font-weight: 700; color: {color};">{value:.2f}</span>
         </div>
         '''
     
-    html += '</div>'
-    return html
+    return f'''
+<div style="background: rgba(0, 0, 0, 0.2); border-radius: 12px; padding: 16px; margin-top: 16px;">
+    <div style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;">Indicator Breakdown</div>
+    {rows_html}
+</div>
+'''
 
 
 # =============================================================================
