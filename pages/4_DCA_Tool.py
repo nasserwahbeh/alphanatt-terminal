@@ -44,11 +44,12 @@ def load_valuation_data():
         'confirmed_date': tool.get_confirmed_date(),
     }
 
-def get_dca_signal(zscore_series, df):
+def get_dca_signal(zscore_series, df, systems):
     """Get DCA signal (NOT cached - depends on persistent state)."""
     tool = BitcoinDCATool()
     tool.df = df
     tool.zscore = zscore_series
+    tool.systems = systems
     tool.optimizer.fit(df, zscore_series)
     return tool.get_signal(), tool
 
@@ -85,7 +86,7 @@ with st.spinner("Loading valuation data..."):
         confirmed_date = data['confirmed_date']
         
         # Get DCA signal (not cached - uses persistent state)
-        signal, tool = get_dca_signal(zscore, df)
+        signal, tool = get_dca_signal(zscore, df, systems)
         
         # Use CONFIRMED close (yesterday's close, not today's incomplete candle)
         current_price = df['Close'].iloc[-2]  # Confirmed close
