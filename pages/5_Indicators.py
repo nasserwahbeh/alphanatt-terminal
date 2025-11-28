@@ -5,7 +5,7 @@ Technical and on-chain indicators for crypto analysis
 
 Contains:
 1. BTC Seasonal Performance Analyzer
-2. Crypto Breadth Indicator (Dynamic Top 50 by Market Cap)
+2. Crypto Breadth Indicator (Dynamic Top 50 by Market Cap per day)
 """
 
 import streamlit as st
@@ -13,7 +13,7 @@ import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-import requests
+import ccxt
 from datetime import datetime, timezone, timedelta
 import time
 import warnings
@@ -107,189 +107,147 @@ st.markdown("""
 
 
 # =============================================================================
-# DATA FETCHING FUNCTIONS
+# DATA FETCHING FUNCTIONS (Using CCXT)
 # =============================================================================
+
+def get_exchange():
+    """Get Binance exchange instance."""
+    return ccxt.binance({'enableRateLimit': True})
+
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_btc_historical_data(years_back=12):
-    """Fetch BTC historical daily data from Binance."""
-    url = "https://api.binance.com/api/v3/klines"
-    
-    # Calculate start date
-    end_date = datetime.now(timezone.utc)
-    start_date = end_date - timedelta(days=years_back * 365)
-    
-    all_candles = []
-    current_start = int(start_date.timestamp() * 1000)
-    end_ms = int(end_date.timestamp() * 1000)
-    
-    while current_start < end_ms:
-        params = {
-            "symbol": "BTCUSDT",
-            "interval": "1d",
-            "startTime": current_start,
-            "endTime": end_ms,
-            "limit": 1000,
-        }
+    """Fetch BTC historical daily data using CCXT."""
+    try:
+        exchange = get_exchange()
         
-        try:
-            response = requests.get(url, params=params, timeout=30)
-            response.raise_for_status()
-            klines = response.json()
-            
-            if not klines:
+        end_date = datetime.now(timezone.utc)
+        start_date = end_date - timedelta(days=years_back * 365)
+        since_ts = int(start_date.timestamp() * 1000)
+        
+        all_candles = []
+        limit = 1000
+        
+        while True:
+            try:
+                candles = exchange.fetch_ohlcv('BTC/USDT', '1d', since=since_ts, limit=limit)
+                if not candles:
+                    break
+                all_candles.extend(candles)
+                since_ts = candles[-1][0] + 1
+                if len(candles) < limit:
+                    break
+                time.sleep(exchange.rateLimit / 1000)
+            except Exception as e:
+                st.warning(f"Error fetching BTC: {e}")
                 break
-            
-            all_candles.extend(klines)
-            current_start = klines[-1][0] + 1
-            
-            if len(klines) < 1000:
-                break
-                
-            time.sleep(0.1)
-            
-        except Exception as e:
-            st.error(f"Error fetching BTC data: {e}")
-            break
-    
-    if not all_candles:
+        
+        if not all_candles:
+            return None
+        
+        df = pd.DataFrame(all_candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
+        df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
+        df.set_index('timestamp', inplace=True)
+        df.index = df.index.normalize().tz_localize(None)
+        df = df[~df.index.duplicated(keep='last')]
+        
+        return df
+        
+    except Exception as e:
+        st.error(f"Error fetching BTC data: {e}")
         return None
-    
-    df = pd.DataFrame(all_candles, columns=[
-        'timestamp', 'open', 'high', 'low', 'close', 'volume',
-        'close_time', 'quote_volume', 'trades', 'taker_buy_base',
-        'taker_buy_quote', 'ignore'
-    ])
-    
-    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
-    df['close'] = df['close'].astype(float)
-    df['open'] = df['open'].astype(float)
-    df['high'] = df['high'].astype(float)
-    df['low'] = df['low'].astype(float)
-    df.set_index('timestamp', inplace=True)
-    df.index = df.index.tz_localize(None)
-    df = df[~df.index.duplicated(keep='last')]
-    
-    return df
-
-
-@st.cache_data(ttl=86400, show_spinner=False)
-def fetch_top_coins_by_marketcap(top_n=100):
-    """Fetch top coins by market cap from CoinGecko."""
-    url = "https://api.coingecko.com/api/v3/coins/markets"
-    
-    all_coins = []
-    per_page = 100
-    pages_needed = (top_n // per_page) + 1
-    
-    for page in range(1, pages_needed + 1):
-        params = {
-            "vs_currency": "usd",
-            "order": "market_cap_desc",
-            "per_page": per_page,
-            "page": page,
-            "sparkline": False
-        }
-        
-        try:
-            response = requests.get(url, params=params, timeout=30)
-            if response.status_code == 429:
-                time.sleep(60)
-                response = requests.get(url, params=params, timeout=30)
-            response.raise_for_status()
-            coins = response.json()
-            all_coins.extend(coins)
-            time.sleep(1.5)  # Rate limiting
-        except Exception as e:
-            st.warning(f"CoinGecko API error (page {page}): {e}")
-            break
-    
-    return all_coins[:top_n]
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_binance_symbols():
-    """Get all available USDT pairs from Binance."""
-    url = "https://api.binance.com/api/v3/exchangeInfo"
-    
+def get_binance_usdt_symbols():
+    """Get all available USDT spot trading pairs from Binance via CCXT."""
     try:
-        response = requests.get(url, timeout=30)
-        response.raise_for_status()
-        data = response.json()
+        exchange = get_exchange()
+        markets = exchange.load_markets()
         
-        usdt_symbols = {}
-        for s in data['symbols']:
-            if s['quoteAsset'] == 'USDT' and s['status'] == 'TRADING':
-                base = s['baseAsset']
-                usdt_symbols[base] = s['symbol']
+        # Stablecoins to exclude
+        stablecoins = {'USDT', 'USDC', 'BUSD', 'DAI', 'TUSD', 'USDP', 'FDUSD', 'USDD', 'GUSD', 'PAX', 'UST'}
         
-        return usdt_symbols
+        usdt_pairs = {}
+        for symbol, market in markets.items():
+            if (market['quote'] == 'USDT' and 
+                market['active'] and 
+                market['spot'] and
+                market['base'] not in stablecoins):
+                base = market['base']
+                usdt_pairs[base] = symbol
+        
+        return usdt_pairs
     except Exception as e:
         st.error(f"Error fetching Binance symbols: {e}")
         return {}
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_crypto_data_for_breadth(symbols_dict, days=365):
-    """Fetch historical data for multiple cryptos from Binance."""
-    url = "https://api.binance.com/api/v3/klines"
-    
-    end_date = datetime.now(timezone.utc)
-    start_date = end_date - timedelta(days=days + 60)  # Extra buffer for MA
-    start_ms = int(start_date.timestamp() * 1000)
-    end_ms = int(end_date.timestamp() * 1000)
-    
-    all_data = {}
-    
-    for name, symbol in symbols_dict.items():
-        all_candles = []
-        current_start = start_ms
+def fetch_all_crypto_data(days=365):
+    """
+    Fetch historical data for ALL available USDT pairs on Binance.
+    Returns dict of {symbol: DataFrame with close, volume, quote_volume}
+    """
+    try:
+        exchange = get_exchange()
         
-        while current_start < end_ms:
-            params = {
-                "symbol": symbol,
-                "interval": "1d",
-                "startTime": current_start,
-                "endTime": end_ms,
-                "limit": 1000,
-            }
+        # Get all USDT pairs
+        usdt_pairs = get_binance_usdt_symbols()
+        
+        if not usdt_pairs:
+            st.error("Could not fetch USDT pairs from Binance")
+            return {}
+        
+        end_date = datetime.now(timezone.utc)
+        start_date = end_date - timedelta(days=days + 100)  # Extra buffer for MA
+        
+        all_data = {}
+        
+        progress_bar = st.progress(0, text="Fetching crypto data from Binance...")
+        total = len(usdt_pairs)
+        
+        for idx, (name, symbol) in enumerate(usdt_pairs.items()):
+            since_ts = int(start_date.timestamp() * 1000)
+            all_candles = []
+            limit = 1000
             
             try:
-                response = requests.get(url, params=params, timeout=10)
-                if response.status_code != 200:
-                    break
-                klines = response.json()
+                while True:
+                    candles = exchange.fetch_ohlcv(symbol, '1d', since=since_ts, limit=limit)
+                    if not candles:
+                        break
+                    all_candles.extend(candles)
+                    since_ts = candles[-1][0] + 1
+                    if len(candles) < limit:
+                        break
+                    time.sleep(exchange.rateLimit / 1000)
                 
-                if not klines:
-                    break
-                
-                all_candles.extend(klines)
-                current_start = klines[-1][0] + 1
-                
-                if len(klines) < 1000:
-                    break
+                if all_candles and len(all_candles) > 50:  # Need enough history
+                    df = pd.DataFrame(all_candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
+                    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
+                    df.set_index('timestamp', inplace=True)
+                    df.index = df.index.normalize().tz_localize(None)
+                    df = df[~df.index.duplicated(keep='last')]
                     
-            except:
-                break
+                    # Calculate quote volume (price * volume) as market cap proxy
+                    df['quote_volume'] = df['close'] * df['volume']
+                    all_data[name] = df[['close', 'volume', 'quote_volume']]
+                    
+            except Exception as e:
+                # Skip assets that fail (delisted, etc.)
+                pass
+            
+            progress_bar.progress((idx + 1) / total, text=f"Fetching {name}... ({idx+1}/{total})")
+            time.sleep(0.02)  # Small delay
         
-        if all_candles:
-            df = pd.DataFrame(all_candles, columns=[
-                'timestamp', 'open', 'high', 'low', 'close', 'volume',
-                'close_time', 'quote_volume', 'trades', 'taker_buy_base',
-                'taker_buy_quote', 'ignore'
-            ])
-            df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
-            df['close'] = df['close'].astype(float)
-            df['volume'] = df['volume'].astype(float)
-            df['quote_volume'] = df['quote_volume'].astype(float)
-            df.set_index('timestamp', inplace=True)
-            df.index = df.index.tz_localize(None)
-            df = df[~df.index.duplicated(keep='last')]
-            all_data[name] = df[['close', 'quote_volume']]
+        progress_bar.empty()
+        st.success(f"✅ Loaded {len(all_data)} assets from Binance")
+        return all_data
         
-        time.sleep(0.05)  # Rate limiting
-    
-    return all_data
+    except Exception as e:
+        st.error(f"Error fetching crypto data: {e}")
+        return {}
 
 
 # =============================================================================
@@ -437,70 +395,82 @@ def create_seasonal_chart(df, selected_month, years_to_show, excluded_years, nor
 
 
 # =============================================================================
-# CRYPTO BREADTH INDICATOR
+# CRYPTO BREADTH INDICATOR (DYNAMIC TOP 50 BY MARKET CAP PER DAY)
 # =============================================================================
 
 def calculate_dynamic_breadth(crypto_data, ma_length=50, top_n=50, smoothing=1):
     """
-    Calculate crypto breadth using dynamic top N by market cap.
-    Uses data from X-1 to determine asset pool for day X (avoids lookahead bias).
+    Calculate crypto breadth using dynamic top N by market cap ON EACH DAY.
+    
+    Critical for avoiding lookahead bias:
+    - On day X, we use market cap data from X-1 to determine which assets are top 50
+    - We use close prices from X-1 to determine if above/below MA
+    - This ensures we only use confirmed, historical data
+    
+    Market cap proxy = quote_volume (close * volume) averaged over 7 days
     """
     
-    if not crypto_data:
+    if not crypto_data or len(crypto_data) < top_n:
         return None
     
-    # Create aligned DataFrame of closes
+    # Create aligned DataFrames
     close_df = pd.DataFrame({name: data['close'] for name, data in crypto_data.items()})
-    volume_df = pd.DataFrame({name: data['quote_volume'] for name, data in crypto_data.items()})
+    quote_vol_df = pd.DataFrame({name: data['quote_volume'] for name, data in crypto_data.items()})
     
     # Forward fill missing data
     close_df = close_df.ffill()
-    volume_df = volume_df.ffill()
+    quote_vol_df = quote_vol_df.ffill().fillna(0)
     
-    # Calculate market cap proxy (price * rolling volume as proxy)
-    # In reality, we'd want circulating supply, but volume is a reasonable proxy
-    # For each asset, use 7-day average volume * price as market cap proxy
-    marketcap_df = close_df * volume_df.rolling(7, min_periods=1).mean()
+    # Calculate market cap proxy: 7-day rolling average of quote volume
+    # This smooths out daily volume spikes
+    marketcap_proxy_df = quote_vol_df.rolling(7, min_periods=1).mean()
     
-    # Calculate SMA for each asset
-    sma_df = close_df.rolling(ma_length, min_periods=ma_length).mean()
+    # Calculate SMA for each asset (NO min_periods - must have full window)
+    sma_df = close_df.rolling(ma_length).mean()
     
-    # Above MA binary
-    above_ma_df = (close_df > sma_df).astype(int)
+    # Above MA binary (1 = above, 0 = below)
+    above_ma_df = (close_df > sma_df).astype(float)
+    above_ma_df[sma_df.isna()] = np.nan  # Mark as NaN where SMA not ready
     
     # Calculate breadth for each day
     dates = close_df.index
     breadth_values = []
     assets_counted = []
+    top_assets_per_day = []
     
     for i in range(len(dates)):
         if i < ma_length + 1:  # Need MA + 1 day buffer
             breadth_values.append(np.nan)
             assets_counted.append(0)
+            top_assets_per_day.append([])
             continue
         
-        # CRITICAL: Use market cap from X-1 to select assets for day X
-        # This avoids lookahead bias
-        prev_day = i - 1
+        # CRITICAL: Use data from X-1 to avoid lookahead bias
+        # X-1 is the last CONFIRMED day
+        prev_day_idx = i - 1
         
-        # Get market caps from previous day
-        prev_mcaps = marketcap_df.iloc[prev_day].dropna()
+        # Get market cap rankings from X-1
+        prev_mcaps = marketcap_proxy_df.iloc[prev_day_idx].dropna()
+        prev_mcaps = prev_mcaps[prev_mcaps > 0]  # Remove zero market caps
         
-        if len(prev_mcaps) < top_n:
-            # Use all available if less than top_n
-            top_assets = prev_mcaps.index.tolist()
-        else:
-            # Select top N by market cap from PREVIOUS day
-            top_assets = prev_mcaps.nlargest(top_n).index.tolist()
+        if len(prev_mcaps) < 10:  # Need at least 10 assets
+            breadth_values.append(np.nan)
+            assets_counted.append(0)
+            top_assets_per_day.append([])
+            continue
         
-        # Calculate breadth using above_ma values at X-1 (confirmed data)
-        # We use X-1 for the breadth signal because X is today (incomplete)
+        # Select top N assets by market cap from X-1
+        actual_top_n = min(top_n, len(prev_mcaps))
+        top_assets = prev_mcaps.nlargest(actual_top_n).index.tolist()
+        top_assets_per_day.append(top_assets)
+        
+        # Calculate breadth using above_ma values from X-1 (confirmed)
         above_count = 0
         valid_count = 0
         
         for asset in top_assets:
             if asset in above_ma_df.columns:
-                val = above_ma_df[asset].iloc[prev_day]  # Use X-1 (confirmed)
+                val = above_ma_df[asset].iloc[prev_day_idx]  # X-1 data
                 if not pd.isna(val):
                     above_count += val
                     valid_count += 1
@@ -547,9 +517,6 @@ def create_breadth_chart(breadth_df, days_to_show=365):
     dates = df.index
     breadth = df['breadth_smooth'].values * 100  # Convert to percentage
     
-    # Create color array based on value
-    colors = ['#22d3ee' if b >= 50 else '#f43f5e' for b in breadth]
-    
     # Add gradient fill
     fig.add_trace(go.Scatter(
         x=dates,
@@ -562,7 +529,6 @@ def create_breadth_chart(breadth_df, days_to_show=365):
     ))
     
     # Add main line with gradient coloring
-    # Use a scatter plot with color gradient
     fig.add_trace(go.Scatter(
         x=dates,
         y=breadth,
@@ -685,9 +651,11 @@ with col2:
 with col3:
     normalize_data = st.checkbox("Normalize to 100", value=True, key="seasonal_normalize")
 
-with col4:
-    # Get available years for exclusion
+# Fetch BTC data for seasonal analysis
+with st.spinner("Loading BTC historical data..."):
     btc_df = fetch_btc_historical_data(years_back=12)
+
+with col4:
     if btc_df is not None:
         available_years = sorted(btc_df[btc_df.index.month == selected_month].index.year.unique())
         excluded_years = st.multiselect(
@@ -773,20 +741,23 @@ if btc_df is not None:
     else:
         st.warning("No data available for the selected configuration.")
 else:
-    st.error("Failed to fetch BTC historical data.")
+    st.error("Failed to fetch BTC historical data from Binance.")
 
 
 st.divider()
 
 
 # =============================================================================
-# INDICATOR 2: CRYPTO BREADTH
+# INDICATOR 2: CRYPTO BREADTH (DYNAMIC TOP 50 BY MARKET CAP)
 # =============================================================================
 
 st.markdown("""
 <div class="indicator-card">
     <div class="indicator-title">📈 Crypto Breadth Indicator</div>
-    <div class="indicator-subtitle">Percentage of top 50 cryptocurrencies (by market cap) trading above their moving average</div>
+    <div class="indicator-subtitle">
+        Percentage of TOP 50 cryptocurrencies (by market cap <b>on each day</b>) trading above their moving average.
+        Market cap ranking is recalculated daily using historical data to avoid lookahead bias.
+    </div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -808,128 +779,115 @@ with bcol3:
     days_to_show = st.slider("Days to Display", 90, 730, 365, key="breadth_days")
 
 # Fetch and calculate breadth
-with st.spinner("Fetching crypto data from Binance..."):
+with st.spinner("Fetching all crypto data from Binance (this may take a minute)..."):
     try:
-        # Get top coins from CoinGecko
-        top_coins = fetch_top_coins_by_marketcap(100)
+        # Fetch ALL available USDT pairs
+        crypto_data = fetch_all_crypto_data(days=days_to_show + 60 + ma_length)
         
-        if top_coins:
-            # Get Binance symbols
-            binance_symbols = fetch_binance_symbols()
+        if crypto_data and len(crypto_data) >= 50:
+            # Calculate breadth with dynamic top 50 per day
+            breadth_df = calculate_dynamic_breadth(
+                crypto_data, 
+                ma_length=ma_length, 
+                top_n=50, 
+                smoothing=smoothing
+            )
             
-            # Map CoinGecko symbols to Binance
-            symbols_to_fetch = {}
-            for coin in top_coins:
-                symbol = coin.get('symbol', '').upper()
-                if symbol in binance_symbols and symbol not in ['USDT', 'USDC', 'BUSD', 'DAI', 'TUSD', 'USDP']:
-                    symbols_to_fetch[symbol] = binance_symbols[symbol]
-            
-            # Fetch data
-            crypto_data = fetch_crypto_data_for_breadth(symbols_to_fetch, days=days_to_show + 60 + ma_length)
-            
-            if crypto_data:
-                # Calculate breadth
-                breadth_df = calculate_dynamic_breadth(
-                    crypto_data, 
-                    ma_length=ma_length, 
-                    top_n=50, 
-                    smoothing=smoothing
-                )
+            if breadth_df is not None and not breadth_df.dropna().empty:
+                # Create chart
+                breadth_fig = create_breadth_chart(breadth_df, days_to_show)
                 
-                if breadth_df is not None:
-                    # Create chart
-                    breadth_fig = create_breadth_chart(breadth_df, days_to_show)
+                if breadth_fig:
+                    st.plotly_chart(breadth_fig, use_container_width=True, config={'displayModeBar': False})
                     
-                    if breadth_fig:
-                        st.plotly_chart(breadth_fig, use_container_width=True, config={'displayModeBar': False})
-                        
-                        # Current breadth stats
-                        latest = breadth_df.dropna().iloc[-1]
-                        current_breadth = latest['breadth_smooth'] * 100
-                        assets_counted = int(latest['assets_counted'])
-                        
-                        # Determine signal
-                        if current_breadth >= 80:
-                            signal_text = "Strong Bullish"
-                            signal_color = "#22d3ee"
-                            signal_bg = "rgba(34, 211, 238, 0.15)"
-                        elif current_breadth >= 50:
-                            signal_text = "Bullish"
-                            signal_color = "#22d3ee"
-                            signal_bg = "rgba(34, 211, 238, 0.1)"
-                        elif current_breadth >= 20:
-                            signal_text = "Bearish"
-                            signal_color = "#f43f5e"
-                            signal_bg = "rgba(244, 63, 94, 0.1)"
-                        else:
-                            signal_text = "Strong Bearish"
-                            signal_color = "#f43f5e"
-                            signal_bg = "rgba(244, 63, 94, 0.15)"
-                        
-                        # Stats row
-                        bcol1, bcol2, bcol3, bcol4 = st.columns(4)
-                        
-                        with bcol1:
-                            st.markdown(f"""
-                            <div class="stat-box">
-                                <div class="stat-label">Current Breadth</div>
-                                <div class="stat-value" style="color: {signal_color};">{current_breadth:.1f}%</div>
-                            </div>
-                            """, unsafe_allow_html=True)
-                        
-                        with bcol2:
-                            st.markdown(f"""
-                            <div class="stat-box">
-                                <div class="stat-label">Signal</div>
-                                <div class="stat-value" style="color: {signal_color}; font-size: 16px;">{signal_text}</div>
-                            </div>
-                            """, unsafe_allow_html=True)
-                        
-                        with bcol3:
-                            st.markdown(f"""
-                            <div class="stat-box">
-                                <div class="stat-label">Above {ma_length}MA</div>
-                                <div class="stat-value breadth-neutral">{int(current_breadth * assets_counted / 100)}/{assets_counted}</div>
-                            </div>
-                            """, unsafe_allow_html=True)
-                        
-                        with bcol4:
-                            st.markdown(f"""
-                            <div class="stat-box">
-                                <div class="stat-label">MA Length</div>
-                                <div class="stat-value breadth-neutral">{ma_length} Days</div>
-                            </div>
-                            """, unsafe_allow_html=True)
-                        
-                        # Info box
+                    # Current breadth stats
+                    latest = breadth_df.dropna().iloc[-1]
+                    current_breadth = latest['breadth_smooth'] * 100
+                    assets_counted = int(latest['assets_counted'])
+                    
+                    # Determine signal
+                    if current_breadth >= 80:
+                        signal_text = "Strong Bullish"
+                        signal_color = "#22d3ee"
+                        signal_bg = "rgba(34, 211, 238, 0.15)"
+                    elif current_breadth >= 50:
+                        signal_text = "Bullish"
+                        signal_color = "#22d3ee"
+                        signal_bg = "rgba(34, 211, 238, 0.1)"
+                    elif current_breadth >= 20:
+                        signal_text = "Bearish"
+                        signal_color = "#f43f5e"
+                        signal_bg = "rgba(244, 63, 94, 0.1)"
+                    else:
+                        signal_text = "Strong Bearish"
+                        signal_color = "#f43f5e"
+                        signal_bg = "rgba(244, 63, 94, 0.15)"
+                    
+                    # Stats row
+                    bcol1, bcol2, bcol3, bcol4 = st.columns(4)
+                    
+                    with bcol1:
                         st.markdown(f"""
-                        <div style="background: {signal_bg}; border: 1px solid {signal_color}40; 
-                                    border-radius: 10px; padding: 14px; margin-top: 16px;">
-                            <div style="font-size: 12px; color: #94a3b8;">
-                                <span style="color: {signal_color}; font-weight: 600;">ℹ️ Interpretation:</span> 
-                                When breadth is above 50%, the majority of top 50 cryptos are in uptrends.
-                                Extreme readings (>80% or <20%) often signal potential reversals.
-                                <br><br>
-                                <span style="color: #64748b;">
-                                    <b>Note:</b> Asset ranking is determined using market cap from the PREVIOUS day 
-                                    to avoid lookahead bias. Breadth signal uses confirmed (yesterday's) closes only.
-                                </span>
-                            </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Current Breadth</div>
+                            <div class="stat-value" style="color: {signal_color};">{current_breadth:.1f}%</div>
                         </div>
                         """, unsafe_allow_html=True)
-                    else:
-                        st.warning("Could not create breadth chart.")
+                    
+                    with bcol2:
+                        st.markdown(f"""
+                        <div class="stat-box">
+                            <div class="stat-label">Signal</div>
+                            <div class="stat-value" style="color: {signal_color}; font-size: 16px;">{signal_text}</div>
+                        </div>
+                        """, unsafe_allow_html=True)
+                    
+                    with bcol3:
+                        st.markdown(f"""
+                        <div class="stat-box">
+                            <div class="stat-label">Above {ma_length}MA</div>
+                            <div class="stat-value breadth-neutral">{int(current_breadth * assets_counted / 100)}/{assets_counted}</div>
+                        </div>
+                        """, unsafe_allow_html=True)
+                    
+                    with bcol4:
+                        st.markdown(f"""
+                        <div class="stat-box">
+                            <div class="stat-label">Total Assets Tracked</div>
+                            <div class="stat-value breadth-neutral">{len(crypto_data)}</div>
+                        </div>
+                        """, unsafe_allow_html=True)
+                    
+                    # Info box
+                    st.markdown(f"""
+                    <div style="background: {signal_bg}; border: 1px solid {signal_color}40; 
+                                border-radius: 10px; padding: 14px; margin-top: 16px;">
+                        <div style="font-size: 12px; color: #94a3b8;">
+                            <span style="color: {signal_color}; font-weight: 600;">ℹ️ Interpretation:</span> 
+                            When breadth is above 50%, the majority of the top 50 cryptos (by market cap) are in uptrends.
+                            Extreme readings (>80% or <20%) often signal potential reversals.
+                            <br><br>
+                            <span style="color: #64748b;">
+                                <b>Dynamic Ranking:</b> The top 50 assets are determined <b>each day</b> using the previous day's 
+                                market cap (quote volume proxy). This means different assets may be included on different days,
+                                reflecting the actual market composition at that time. All signals use X-1 (confirmed) data only.
+                            </span>
+                        </div>
+                    </div>
+                    """, unsafe_allow_html=True)
                 else:
-                    st.warning("Could not calculate breadth indicator.")
+                    st.warning("Could not create breadth chart.")
             else:
-                st.warning("No crypto data available from Binance.")
+                st.warning("Could not calculate breadth indicator. Not enough data points.")
         else:
-            st.warning("Could not fetch top coins from CoinGecko.")
+            st.warning(f"Only {len(crypto_data) if crypto_data else 0} assets loaded. Need at least 50 for dynamic top 50 breadth calculation.")
             
     except Exception as e:
         st.error(f"Error calculating breadth: {e}")
+        import traceback
+        st.code(traceback.format_exc())
 
 
 # --- FOOTER ---
 st.divider()
-st.caption(f"Last updated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} • AlphaNatt Analytics")
+st.caption(f"Last updated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} • AlphaNatt Analytics • Data: Binance via CCXT")
