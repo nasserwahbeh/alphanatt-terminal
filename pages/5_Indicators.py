@@ -112,8 +112,8 @@ st.markdown("""
 
 def get_exchange():
     """Get Binance exchange instance."""
-    return ccxt.binance({'enableRateLimit': True})
-
+    return ccxt.bybit({'enableRateLimit': True})
+    
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_btc_historical_data(years_back=12):
@@ -890,4 +890,4 @@ with st.spinner("Fetching all crypto data from Binance (this may take a minute).
 
 # --- FOOTER ---
 st.divider()
-st.caption(f"Last updated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} • AlphaNatt Analytics • Data: Binance via CCXT")
+st.caption(f"Last updated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} • AlphaNatt Analytics • Data: Bybit via CCXT")
