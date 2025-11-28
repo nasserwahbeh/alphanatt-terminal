@@ -59,66 +59,60 @@ st.markdown("""
     .metric-sub { font-size: 11px; margin-top: 2px; }
     .metric-sub.down { color: #ec4899; }
     .metric-sub.up { color: #22d3ee; }
-    
-    /* Timeframe selector styling */
-    .timeframe-row {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-bottom: 16px;
-    }
 </style>
 """, unsafe_allow_html=True)
-
-
-# --- ASSET SELECTION (MOVED FROM SIDEBAR) ---
-# Get available symbols from the SYMBOLS dict
-available_symbols = list(SYMBOLS.keys())
-
-# Use columns to keep the dropdown size manageable on the main page
-col_asset, col_spacer = st.columns([1, 5])
-with col_asset:
-    symbol = st.selectbox("Asset", available_symbols, index=0)
 
 
 # --- SIDEBAR ---
 with st.sidebar:
     st.header("⚙️ Settings")
-    
     if st.button("🔄 Refresh"):
         st.cache_data.clear()
         st.rerun()
 
 
 # --- HEADER ---
+current_time = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')
+
 st.markdown(f"""
-<div class="header-container">
-    <h1 class="main-title"><span class="title-gradient">{symbol}</span> Liquidation Heatmap</h1>
+<div style="width: 100%;">
+    <div class="header-container">
+        <h1 class="main-title"><span class="title-gradient">Liquidation Heatmap</span> Monitor</h1>
+        <div class="top-right-info">
+            <div class="live-indicator">
+                <div class="ping-dot"></div>
+                <span>Live Data</span>
+            </div>
+            <div class="update-text">Upd: {current_time} UTC</div>
+        </div>
+    </div>
+    <div class="lorem-text">Liquidation levels analysis via exchange order book data.</div>
 </div>
 """, unsafe_allow_html=True)
 
-# --- TIMEFRAME SELECTOR ---
-timeframe_options = list(TIMEFRAMES.keys())
-cols = st.columns(len(timeframe_options))
-
-# Get current selection from session state
-if 'selected_timeframe' not in st.session_state:
-    st.session_state.selected_timeframe = "1 month"
-
-for i, tf in enumerate(timeframe_options):
-    with cols[i]:
-        if st.button(
-            tf, 
-            key=f"tf_{tf}",
-            use_container_width=True,
-            type="primary" if tf == st.session_state.selected_timeframe else "secondary"
-        ):
-            st.session_state.selected_timeframe = tf
-            st.rerun()
-
-selected_timeframe = st.session_state.selected_timeframe
-
 st.markdown("---")
+
+
+# --- CONTROLS (Asset & Timeframe Dropdowns) ---
+col_asset, col_tf = st.columns([1, 1])
+
+with col_asset:
+    # Asset Selector
+    available_symbols = list(SYMBOLS.keys())
+    symbol = st.selectbox("Asset", available_symbols, index=0)
+
+with col_tf:
+    # Timeframe Selector (Converted to Dropdown)
+    timeframe_options = list(TIMEFRAMES.keys())
+    
+    # Determine default index based on session state or default
+    default_tf = st.session_state.get('selected_timeframe', "1 month")
+    default_index = timeframe_options.index(default_tf) if default_tf in timeframe_options else 0
+    
+    selected_timeframe = st.selectbox("Timeframe", timeframe_options, index=default_index)
+    
+    # Update session state to maintain consistency if needed elsewhere
+    st.session_state.selected_timeframe = selected_timeframe
 
 
 # --- LOAD DATA ---
@@ -153,6 +147,9 @@ n_bars = data['n_bars']
 
 
 # --- METRICS ROW ---
+# Added a small spacer to separate controls from metrics visually
+st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+
 long_price = long_zone['price'] if long_zone else None
 long_pct = ((current_price - long_price) / current_price * 100) if long_price else None
 short_price = short_zone['price'] if short_zone else None
@@ -313,7 +310,3 @@ fig.update_layout(
 fig.update_xaxes(rangeslider_visible=False)
 
 st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
-
-
-# --- FOOTER ---
-st.caption(f"Updated: {datetime.now(timezone.utc).strftime('%H:%M UTC')} • CCXT • {selected_timeframe}")
