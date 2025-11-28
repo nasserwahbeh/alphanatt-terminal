@@ -1,12 +1,9 @@
 """
-EMRS Robustness Check - Updated to match daily_update_emrs.py exactly
-Uses CCXT (Binance/Bybit) for data - same as production script
-Correct timing logic:
-  - Uses BTC as market proxy (not average of cryptos)
-  - Gamma clamped to max(0.1, ...) not max(0.01, ...)
-  - Signal for day X uses indicator[X-1] (yesterday's confirmed close)
-  - Equity on day X = previous equity × return from close[X-2] to close[X-1]
-  - Includes OPTION A/B selection block
+EMRS Robustness Check - TOTAL Index Version
+- Market Index: TOTAL (from Google Sheet)
+- Market Risk calculated on TOTAL
+- Uses CCXT (Binance/Bybit) for tradable assets
+- Robustness logic: Perturbs best parameters to check for overfitting
 """
 
 import numpy as np
@@ -25,8 +22,9 @@ warnings.filterwarnings("ignore")
 # ==========================================
 DOWNLOAD_START = "2019-06-01"
 OPTIMIZE_FROM = "2020-01-01"
+SHEET_URL = "https://docs.google.com/spreadsheets/d/1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo/export?format=csv"
 
-# Binance symbols (same as daily_update_emrs.py)
+# Binance symbols (Tradable)
 BINANCE_ASSETS = {
     "BTC": "BTC/USDT",
     "ETH": "ETH/USDT",
@@ -40,14 +38,14 @@ BINANCE_ASSETS = {
     "SUI": "SUI/USDT",
 }
 
-# Bybit for XAUT (Gold) - same as daily_update_emrs.py
+# Bybit for XAUT (Gold)
 BYBIT_ASSETS = {
     "GOLD": "XAUT/USDT",
 }
 
 ALL_ASSETS = {**BINANCE_ASSETS, **BYBIT_ASSETS}
 
-# Base parameters from daily_update_emrs.py
+# Base parameters (from your Optimization)
 BASE_PARAMS = {
     "HURST_LENGTH": {"value": 46, "type": int},
     "MOMENTUM_LENGTH": {"value": 22, "type": int},
@@ -56,11 +54,40 @@ BASE_PARAMS = {
     "LAG_GAMMA": {"value": 0.2803932015572149, "type": float},
     "LAG_ADAPTIVE": {"value": 59, "type": int}
 }
-#46,22,21,16,0.2803932015572149,59 # 11.57% score      1.75 Sharpe         2.4 Sortino               33.67% max DD   (50k)
 
 # ==========================================
-# 2. DATA LOADING (CCXT - matches daily_update_emrs.py)
+# 2. DATA LOADING
 # ==========================================
+
+def fetch_total_data(url):
+    """Fetch TOTAL market cap data from Google Sheet CSV export."""
+    print(f"  Fetching TOTAL (Google Sheet)...", end=" ")
+    try:
+        df = pd.read_csv(url)
+        
+        # Ensure required columns exist
+        required_cols = ['time', 'close']
+        if not all(col in df.columns for col in required_cols):
+            print("FAILED (Missing columns)")
+            return None
+
+        # Convert Unix timestamp (seconds) to Datetime
+        df['timestamp'] = pd.to_datetime(df['time'], unit='s', utc=True)
+        
+        # Set index and normalize
+        df.set_index('timestamp', inplace=True)
+        df.index = df.index.normalize()
+        df.index = df.index.tz_localize(None)
+        
+        # Handle duplicates
+        df = df[~df.index.duplicated(keep='last')]
+        
+        print(f"{len(df)} rows")
+        return df['close']
+        
+    except Exception as e:
+        print(f"FAILED ({e})")
+        return None
 
 def fetch_ohlcv_full(exchange, symbol, timeframe='1d', since_date='2019-01-01'):
     """Fetch full OHLCV history by paginating."""
@@ -97,13 +124,21 @@ def fetch_ohlcv_full(exchange, symbol, timeframe='1d', since_date='2019-01-01'):
 
 
 def fetch_all_data():
-    """Fetch data from Binance and Bybit (same as daily_update_emrs.py)."""
+    """Fetch data from Binance, Bybit, and Google Sheets."""
     print("Initializing exchanges...")
     binance = ccxt.binance({'enableRateLimit': True})
     bybit = ccxt.bybit({'enableRateLimit': True})
     
     all_closes = {}
     
+    # 1. Fetch TOTAL Index
+    total_series = fetch_total_data(SHEET_URL)
+    if total_series is not None:
+        all_closes['TOTAL'] = total_series
+    else:
+        print("CRITICAL WARNING: TOTAL data failed. System will default to Risk Off.")
+
+    # 2. Fetch Binance Assets
     print("\n--- Fetching from Binance ---")
     for name, symbol in BINANCE_ASSETS.items():
         try:
@@ -117,6 +152,7 @@ def fetch_all_data():
         except Exception as e:
             print(f"ERROR: {e}")
     
+    # 3. Fetch Bybit Assets
     print("\n--- Fetching from Bybit ---")
     for name, symbol in BYBIT_ASSETS.items():
         try:
@@ -141,24 +177,24 @@ if df_close.empty:
     import sys
     sys.exit(1)
 
-# CRITICAL: Use ffill only. No bfill (avoids look-ahead).
+# CRITICAL: Use ffill only.
 aligned = df_close.ffill()
 aligned = aligned[aligned.index >= DOWNLOAD_START]
-crypto_cols = [c for c in aligned.columns if c != "GOLD" and c in ALL_ASSETS]
+
+# Exclude TOTAL and GOLD from tradable crypto columns
+crypto_cols = [c for c in aligned.columns if c not in ["GOLD", "TOTAL"]]
 
 print(f"\nData loaded: {aligned.shape}")
-print(f"Crypto columns: {crypto_cols}")
+print(f"Crypto columns (Tradable): {crypto_cols}")
+print(f"Market Index: TOTAL present? {'TOTAL' in aligned.columns}")
 print(f"Date range: {aligned.index[0].date()} to {aligned.index[-1].date()}")
-if "GOLD" in aligned.columns:
-    gold_first = aligned["GOLD"].first_valid_index()
-    print(f"GOLD first valid: {gold_first}")
+
 
 # ==========================================
-# 3. HELPER FUNCTIONS (matches daily_update_emrs.py exactly)
+# 3. HELPER FUNCTIONS
 # ==========================================
 
 def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
-    """Laguerre filter with adaptive component - matches daily_update_emrs.py exactly."""
     prices = close_series.values
     n = len(prices)
     
@@ -167,7 +203,7 @@ def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
     estimate = np.zeros(n)
     final_filter = np.zeros(n)
     
-    rolling_std = close_series.rolling(adaptive_len).std().values  # NO min_periods
+    rolling_std = close_series.rolling(adaptive_len).std().values
     with np.errstate(divide='ignore', invalid='ignore'):
         volatility = np.nan_to_num(rolling_std / prices)
     
@@ -195,7 +231,6 @@ def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
         estimate[i] = prev_est + kg * (lag - prev_est)
         error_cov = (1 - kg) * pred_err
         
-        # CRITICAL: Bounded Gamma (0.1 to 0.99) - NOT 0.01!
         ad_gamma = gamma * (1 + volatility[i] * 10)
         ad_gamma = min(0.99, max(0.1, ad_gamma))
         
@@ -217,15 +252,14 @@ def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
 
 
 def calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smoothing):
-    """Hurst-adjusted momentum oscillator - matches daily_update_emrs.py exactly."""
     rolling_hurst_sum = pd.Series(0.0, index=series.index)
     
     for scale in range(2, 11):
-        high = series.rolling(scale).max()  # NO min_periods
-        low = series.rolling(scale).min()   # NO min_periods
+        high = series.rolling(scale).max()
+        low = series.rolling(scale).min()
         rng = high - low
-        avg_range = rng.rolling(hurst_len).mean()  # NO min_periods
-        stdev_val = series.rolling(scale).std()    # NO min_periods
+        avg_range = rng.rolling(hurst_len).mean()
+        stdev_val = series.rolling(scale).std()
         
         with np.errstate(divide='ignore', invalid='ignore'):
             val = np.log(avg_range / stdev_val) / np.log(scale)
@@ -239,8 +273,8 @@ def calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smooth
         momentum = series.pct_change(momentum_len) * 100
     adj_momentum = momentum * (hurst * 2)
     
-    highest = adj_momentum.rolling(lookback).max()  # NO min_periods
-    lowest = adj_momentum.rolling(lookback).min()   # NO min_periods
+    highest = adj_momentum.rolling(lookback).max()
+    lowest = adj_momentum.rolling(lookback).min()
     div = highest - lowest
     div = div.replace(0, 1)
     
@@ -257,26 +291,28 @@ def get_binary_trend(series, hurst_len, momentum_len, lookback, smoothing):
 
 
 # ==========================================
-# 4. SIMULATION LOGIC (MATCHES daily_update_emrs.py EXACTLY)
+# 4. SIMULATION LOGIC
 # ==========================================
 
 def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma, lag_adaptive):
     """
-    Run simulation with CORRECT timing logic (matches daily_update_emrs.py):
-    - Uses BTC as market proxy (NOT average of cryptos)
-    - Signal for day X uses indicator[X-1] (yesterday's confirmed close)
-    - Equity on day X = previous equity × return from close[X-2] to close[X-1]
+    Run simulation with TOTAL index logic.
     """
     try:
-        # Calculate indicators on BTC (market proxy) - matches daily_update_emrs.py
-        market_laguerre = calc_laguerre_adaptive(aligned["BTC"], lag_gamma, lag_adaptive)
+        # Check if TOTAL is present
+        if "TOTAL" not in aligned.columns:
+            print("CRITICAL ERROR: TOTAL index missing.")
+            return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'sortino': 0.0, 'max_drawdown': 1.0, 'btc_profit': 0.0}
+
+        # --- LOGIC CHANGE: Calculate Market Risk using TOTAL ---
+        market_laguerre = calc_laguerre_adaptive(aligned["TOTAL"], lag_gamma, lag_adaptive)
         market_risk_on = (market_laguerre > 0)
         
         asset_trends = {}
         for col in crypto_cols:
             asset_trends[col] = get_binary_trend(aligned[col], hurst_length, momentum_length, lookback, smoothing)
         
-        # Gold indicator - handle first_valid_index properly (same as daily_update_emrs.py)
+        # Gold indicator
         if "GOLD" in aligned.columns:
             gold_series = aligned["GOLD"]
             first_valid = gold_series.first_valid_index()
@@ -290,19 +326,19 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         else:
             gold_laguerre = pd.Series(0, index=aligned.index)
             
-        # Pair Scores - NO .replace() or .ffill() on ratio
+        # Pair Scores
         pair_scores = {asset: pd.Series(0.0, index=aligned.index) for asset in crypto_cols}
         for asset_a in crypto_cols:
             for asset_b in crypto_cols:
                 if asset_a == asset_b:
                     continue
-                ratio = aligned[asset_a] / aligned[asset_b]  # NO replace, NO ffill
+                ratio = aligned[asset_a] / aligned[asset_b]
                 score_series = calculate_hurst_oscillator(ratio, hurst_length, momentum_length, lookback, smoothing)
                 pair_scores[asset_a] = pair_scores[asset_a].add(score_series.fillna(0), fill_value=0)
                 
         scores_df = pd.DataFrame(pair_scores)
         
-        # Convert to numpy for speed
+        # Convert to numpy
         dates = aligned.index
         BUFFER = lookback + hurst_length + 20
         
@@ -313,49 +349,40 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         score = {col: scores_df[col].values for col in crypto_cols}
         
         # =====================================================================
-        # SIMULATION LOOP - MATCHES daily_update_emrs.py EXACTLY
+        # SIMULATION LOOP
         # =====================================================================
         equity = 1.0
         btc_eq = 1.0
-        prev_hold = None  # What was held YESTERDAY -> generates today's return
+        prev_hold = None 
         
         system_equity = []
         btc_equity = []
         
         for i in range(len(dates)):
-            # Need i >= 2 to calculate returns (need i-1 and i-2)
-            # Need i-1 >= BUFFER to have valid indicators at i-1
             if i < 2 or (i - 1) < BUFFER:
                 system_equity.append(1.0)
                 btc_equity.append(1.0)
                 continue
             
-            # ==================================================================
-            # EQUITY: Return from what we held yesterday (prev_hold)
-            # Return realized today = (close[i-1] - close[i-2]) / close[i-2]
-            # ==================================================================
+            # EQUITY
             if prev_hold is not None:
-                p1 = price[prev_hold][i-1]  # Yesterday's close
-                p2 = price[prev_hold][i-2]  # Day before yesterday's close
+                p1 = price[prev_hold][i-1] 
+                p2 = price[prev_hold][i-2] 
                 if p2 > 0 and not np.isnan(p1) and not np.isnan(p2):
                     ret = (p1 - p2) / p2
                     equity *= (1 + ret)
             
             # BTC benchmark
-            bp1 = price["BTC"][i-1]
-            bp2 = price["BTC"][i-2]
-            if bp2 > 0 and not np.isnan(bp1) and not np.isnan(bp2):
-                btc_eq *= (1 + (bp1 - bp2) / bp2)
+            if "BTC" in price:
+                bp1 = price["BTC"][i-1]
+                bp2 = price["BTC"][i-2]
+                if bp2 > 0 and not np.isnan(bp1) and not np.isnan(bp2):
+                    btc_eq *= (1 + (bp1 - bp2) / bp2)
             
             system_equity.append(equity)
             btc_equity.append(btc_eq)
             
-            # ==================================================================
-            # SIGNAL: Use indicators at [i-1] (yesterday's CONFIRMED close)
-            # This determines what to hold TODAY
-            # ==================================================================
-            
-            # Valid assets check (using yesterday's data for 50-day lookback)
+            # SIGNAL
             valid_assets = []
             for a in crypto_cols:
                 if i - 1 >= 50:
@@ -368,38 +395,18 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
                 prev_hold = None
                 continue
             
-            # Get scores at i-1 and rank assets (highest score = best)
             curr_scores = {a: score[a][i-1] for a in valid_assets}
             sorted_assets = sorted(curr_scores.keys(), key=lambda x: curr_scores[x], reverse=True)
             
-            # Risk on/off at i-1
             risk_on = risk_on_arr[i-1]
             
-            # Gold signal at i-1
             gold_val = price["GOLD"][i-1] if "GOLD" in price else np.nan
             gold_up = (gold_lag_arr[i-1] == 1) if not np.isnan(gold_val) else False
             
-            # ==================================================================
-            # TARGET ASSET SELECTION - Choose ONE option below
-            # ==================================================================
-            
             hold_today = None
             
-            # -----------------------------------------------------------------
-            # OPTION A: TOP SCORER - Allocate to #1 ranked asset if in uptrend
-            # -----------------------------------------------------------------
-            # top_scorer = sorted_assets[0] if len(sorted_assets) > 0 else None
-            # if risk_on and top_scorer is not None:
-            #     if trend[top_scorer][i-1] == 1:
-            #         hold_today = top_scorer
-            # elif gold_up:
-            #     hold_today = "GOLD"
-            # -----------------------------------------------------------------
-            
-            # -----------------------------------------------------------------
-            # OPTION B: SKIP TOP (current) - Skip #1, pick first in uptrend
-            # -----------------------------------------------------------------
-            candidates = sorted_assets[1:]  # Exclude top scorer
+            # --- STRATEGY: OPTION B (SKIP TOP) ---
+            candidates = sorted_assets[1:] 
             if risk_on and len(candidates) > 0:
                 for asset in candidates:
                     if trend[asset][i-1] == 1:
@@ -407,13 +414,11 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
                         break
             elif gold_up:
                 hold_today = "GOLD"
-            # -----------------------------------------------------------------
             
-            # Update for next iteration
             prev_hold = hold_today
         
         # =====================================================================
-        # METRICS CALCULATION
+        # METRICS
         # =====================================================================
         equity_curve = pd.Series(system_equity, index=dates)
         btc_curve = pd.Series(btc_equity, index=dates)
@@ -432,7 +437,6 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         pos_sum = daily_rets[daily_rets > 0].sum()
         neg_sum = abs(daily_rets[daily_rets < 0].sum())
         
-        # Calculate Omega
         omega = pos_sum / neg_sum if neg_sum != 0 else 0.0
         
         net_profit = (view.iloc[-1] - 1) * 100
@@ -441,7 +445,6 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         std_dev = daily_rets.std()
         sharpe = (daily_rets.mean() / std_dev) * np.sqrt(365) if std_dev > 1e-9 else 0.0
         
-        # Sortino
         downside_rets = daily_rets[daily_rets < 0]
         downside_std = downside_rets.std()
         sortino = (daily_rets.mean() / downside_std) * np.sqrt(365) if downside_std > 1e-9 else 0.0
@@ -474,16 +477,13 @@ def perturb_parameter(param_name, base_value, param_type):
     """Returns list of tuples: (step, value)"""
     variations = []
     if param_type == int:
-        # For integers, we vary by +/- 1 to +/- 5
-        offsets = list(range(-5, 6))  # -5 to +5
+        offsets = list(range(-5, 6))
         for off in offsets:
             val = base_value + off
             if val < 1:
-                continue  # Skip invalid
+                continue 
             variations.append((off, val))
     else:
-        # For floats, we vary by +/- 10% steps
-        # -5 corresponds to 0.5x, 0 to 1.0x, +5 to 1.5x
         multipliers = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
         steps = list(range(-5, 6))
         
