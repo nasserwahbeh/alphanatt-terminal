@@ -86,7 +86,7 @@ st.markdown(f"""
             <div class="update-text">Upd: {current_time} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">Liquidation levels analysis via exchange order book data.</div>
+    <div class="lorem-text">A powerful tool that displays the specific price levels where large volumes of leveraged trading positions are likely to be forced closed, or "liquidated". These zones of concentrated liquidity often act as "magnetic" areas that attract the price.</div>
 </div>
 """, unsafe_allow_html=True)
 
