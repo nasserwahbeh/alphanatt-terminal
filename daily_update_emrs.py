@@ -1,20 +1,41 @@
-import numpy as np
+"""
+EMRS Daily Update Script - Using TOTAL (Crypto Market Cap) as Market Index
+===========================================================================
+Data Sources:
+- TOTAL: Google Sheet (historical + webhook updates from TradingView)
+- Cryptos: KuCoin via CCXT (BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, SUI)
+- GOLD: KuCoin via CCXT (PAXG/USDT as proxy)
+
+Key Change: Market risk-on/risk-off is determined by TOTAL (total crypto market cap)
+            instead of BTC price. BTC is now just another tradeable asset.
+"""
+
 import pandas as pd
+import numpy as np
 import ccxt
-import pandas_ta as ta
-from tqdm import tqdm
-import warnings
+from datetime import datetime, timezone, timedelta
+import requests
 import time
-from datetime import datetime, timedelta, timezone
+import warnings
+import os
 
 warnings.filterwarnings("ignore")
 
-# --- CONFIGURATION ---
-CSV_FILENAME = "backtest_results.csv"
-DOWNLOAD_START_DATE = "2019-06-01"
+# =============================================================================
+# CONFIGURATION
+# =============================================================================
 
-# Binance symbols (all crypto)
-BINANCE_ASSETS = {
+# Google Sheet URL for TOTAL data (published as CSV)
+TOTAL_SHEET_URL = "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID_HERE/export?format=csv"
+
+# Output file
+OUTPUT_FILE = "backtest_results.csv"
+
+# Trading assets (BTC is now a tradeable asset, not the market index)
+CRYPTO_ASSETS = ["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "LINK", "SUI"]
+
+# KuCoin symbol mapping
+KUCOIN_SYMBOLS = {
     "BTC": "BTC/USDT",
     "ETH": "ETH/USDT",
     "SOL": "SOL/USDT",
@@ -23,391 +44,491 @@ BINANCE_ASSETS = {
     "DOGE": "DOGE/USDT",
     "ADA": "ADA/USDT",
     "LINK": "LINK/USDT",
-    "HYPE": "HYPE/USDT",
     "SUI": "SUI/USDT",
+    "GOLD": "PAXG/USDT",  # PAXG as gold proxy
 }
 
-# Bybit for XAUT (has XAUT/USDT)
-BYBIT_ASSETS = {
-    "GOLD": "XAUT/USDT",
+# Default parameters (from optimization)
+DEFAULT_PARAMS = {
+    "hurst_length": 49,
+    "momentum_length": 25,
+    "lookback": 32,
+    "smoothing": 24,
+    "lag_gamma": 0.246,
+    "lag_adaptive": 60,
 }
 
-ALL_ASSETS = {**BINANCE_ASSETS, **BYBIT_ASSETS}
 
-# --- PARAMETERS ---
-HURST_LENGTH = 46
-MOMENTUM_LENGTH = 22    
-LOOKBACK = 21
-SMOOTHING = 16
-LAG_GAMMA = 0.2803932015572149
-LAG_ADAPTIVE = 59
+# =============================================================================
+# DATA FETCHING
+# =============================================================================
 
-#46,22,21,16,0.2803932015572149,59 # 11.57% score      1.75 Sharpe         2.4 Sortino               33.67% max DD   (50k)
-
-def fetch_ohlcv_full(exchange, symbol, timeframe='1d', since_date='2019-01-01'):
-    """Fetch full OHLCV history by paginating."""
-    since_ts = exchange.parse8601(f"{since_date}T00:00:00Z")
-    all_candles = []
-    limit = 1000
+def fetch_total_from_sheet(url: str) -> pd.DataFrame:
+    """
+    Fetch TOTAL (crypto market cap) data from Google Sheet.
     
-    print(f"  Fetching {symbol} from {exchange.id}...")
-    
-    while True:
-        try:
-            candles = exchange.fetch_ohlcv(symbol, timeframe, since=since_ts, limit=limit)
+    Expected columns: time (UNIX), open, high, low, close
+    """
+    try:
+        df = pd.read_csv(url)
+        df.columns = df.columns.str.strip().str.lower()
+        
+        # Convert UNIX timestamp to datetime
+        df['time'] = pd.to_datetime(df['time'], unit='s', utc=True)
+        df.set_index('time', inplace=True)
+        df.index = df.index.normalize().tz_localize(None)
+        
+        # Ensure numeric
+        for col in ['open', 'high', 'low', 'close']:
+            if col in df.columns:
+                df[col] = pd.to_numeric(df[col], errors='coerce')
+        
+        df = df[~df.index.duplicated(keep='last')]
+        df = df.sort_index()
+        
+        print(f"✅ TOTAL: Loaded {len(df)} rows from Google Sheet")
+        print(f"   Date range: {df.index[0].date()} to {df.index[-1].date()}")
+        
+        return df[['close']].rename(columns={'close': 'TOTAL'})
+        
+    except Exception as e:
+        print(f"❌ Error fetching TOTAL data: {e}")
+        return pd.DataFrame()
+
+
+def fetch_kucoin_data(symbol: str, days: int = 1500) -> pd.DataFrame:
+    """Fetch OHLCV data from KuCoin."""
+    try:
+        exchange = ccxt.kucoin({'enableRateLimit': True})
+        
+        end_date = datetime.now(timezone.utc)
+        start_date = end_date - timedelta(days=days)
+        since_ts = int(start_date.timestamp() * 1000)
+        
+        all_candles = []
+        limit = 1000
+        
+        while True:
+            candles = exchange.fetch_ohlcv(symbol, '1d', since=since_ts, limit=limit)
             if not candles:
                 break
             all_candles.extend(candles)
-            last_ts = candles[-1][0]
-            since_ts = last_ts + 1
+            since_ts = candles[-1][0] + 1
             if len(candles) < limit:
                 break
             time.sleep(exchange.rateLimit / 1000)
-        except Exception as e:
-            print(f"    Error fetching {symbol}: {e}")
-            break
-    
-    if not all_candles:
-        return None
         
-    df = pd.DataFrame(all_candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
-    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
-    df.set_index('timestamp', inplace=True)
-    df.index = df.index.normalize()
-    df.index = df.index.tz_localize(None)
-    df = df[~df.index.duplicated(keep='last')]
-    
-    print(f"    Got {len(df)} candles from {df.index[0].date()} to {df.index[-1].date()}")
-    return df['close']
+        if not all_candles:
+            return pd.DataFrame()
+        
+        df = pd.DataFrame(all_candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
+        df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
+        df.set_index('timestamp', inplace=True)
+        df.index = df.index.normalize().tz_localize(None)
+        df = df[~df.index.duplicated(keep='last')]
+        
+        return df
+        
+    except Exception as e:
+        print(f"❌ Error fetching {symbol}: {e}")
+        return pd.DataFrame()
 
 
-def fetch_all_data():
-    """Fetch data from Binance and Bybit."""
-    print("Initializing exchanges...")
-    binance = ccxt.binance({'enableRateLimit': True})
-    bybit = ccxt.bybit({'enableRateLimit': True})
+def load_all_data(total_url: str, days: int = 1500) -> pd.DataFrame:
+    """Load and align all data sources."""
     
-    all_closes = {}
+    # 1. Fetch TOTAL from Google Sheet
+    total_df = fetch_total_from_sheet(total_url)
+    if total_df.empty:
+        raise ValueError("Failed to load TOTAL data")
     
-    print("\n--- Fetching from Binance ---")
-    for name, symbol in BINANCE_ASSETS.items():
-        try:
-            close_series = fetch_ohlcv_full(binance, symbol, '1d', DOWNLOAD_START_DATE)
-            if close_series is not None and len(close_series) > 0:
-                all_closes[name] = close_series
-        except Exception as e:
-            print(f"    ERROR {name}: {e}")
+    # 2. Fetch crypto assets from KuCoin
+    all_data = {'TOTAL': total_df['TOTAL']}
     
-    print("\n--- Fetching from Bybit ---")
-    for name, symbol in BYBIT_ASSETS.items():
-        try:
-            close_series = fetch_ohlcv_full(bybit, symbol, '1d', DOWNLOAD_START_DATE)
-            if close_series is not None and len(close_series) > 0:
-                all_closes[name] = close_series
-        except Exception as e:
-            print(f"    ERROR {name}: {e}")
+    for asset in CRYPTO_ASSETS:
+        symbol = KUCOIN_SYMBOLS.get(asset)
+        if symbol:
+            df = fetch_kucoin_data(symbol, days)
+            if not df.empty:
+                all_data[asset] = df['close']
+                print(f"✅ {asset}: {len(df)} rows")
+            else:
+                print(f"⚠️ {asset}: No data")
     
-    return pd.DataFrame(all_closes)
+    # 3. Fetch GOLD (PAXG)
+    gold_df = fetch_kucoin_data(KUCOIN_SYMBOLS['GOLD'], days)
+    if not gold_df.empty:
+        all_data['GOLD'] = gold_df['close']
+        print(f"✅ GOLD: {len(gold_df)} rows")
+    
+    # 4. Align all data
+    aligned = pd.DataFrame(all_data)
+    aligned = aligned.ffill().dropna()
+    
+    print(f"\n📊 Aligned data: {len(aligned)} rows")
+    print(f"   Date range: {aligned.index[0].date()} to {aligned.index[-1].date()}")
+    
+    return aligned
 
 
-def calc_laguerre_adaptive(close_series):
-    prices = close_series.values
+# =============================================================================
+# INDICATOR CALCULATIONS
+# =============================================================================
+
+def laguerre_adaptive_filter(prices: pd.Series, base_gamma: float = 0.246, 
+                              adaptive_period: int = 60) -> tuple:
+    """
+    Laguerre Adaptive Filter with Kalman-style estimation.
+    Now applied to TOTAL instead of BTC.
+    
+    Returns: (filter_values, signal_array)
+    """
     n = len(prices)
-    L0, L1, L2, L3 = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
-    L0_a, L1_a, L2_a, L3_a = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
-    estimate = np.zeros(n)
-    final_filter = np.zeros(n)
-    error_cov = 1.0
+    L0 = np.zeros(n)
+    L1 = np.zeros(n)
+    L2 = np.zeros(n)
+    L3 = np.zeros(n)
+    filt = np.zeros(n)
+    kalman_est = np.zeros(n)
+    signal = np.zeros(n, dtype=int)
     
-    rolling_std = close_series.rolling(LAG_ADAPTIVE).std().values
-    with np.errstate(divide='ignore', invalid='ignore'):
-        volatility = np.nan_to_num(rolling_std / prices)
-
+    # Initialize
+    L0[0] = L1[0] = L2[0] = L3[0] = prices.iloc[0]
+    filt[0] = prices.iloc[0]
+    kalman_est[0] = prices.iloc[0]
+    
     for i in range(1, n):
-        p = prices[i]
-        L0[i] = (1 - LAG_GAMMA) * p + LAG_GAMMA * L0[i-1]
-        L1[i] = -LAG_GAMMA * L0[i] + L0[i-1] + LAG_GAMMA * L1[i-1]
-        L2[i] = -LAG_GAMMA * L1[i] + L1[i-1] + LAG_GAMMA * L2[i-1]
-        L3[i] = -LAG_GAMMA * L2[i] + L2[i-1] + LAG_GAMMA * L3[i-1]
-        lag = (L0[i] + 2*L1[i] + 2*L2[i] + L3[i]) / 6
-        
-        prev_est = estimate[i-1] if i > 1 else lag
-        pred_err = error_cov + 0.25 
-        kg = pred_err / (pred_err + 0.5)
-        estimate[i] = prev_est + kg * (lag - prev_est)
-        error_cov = (1 - kg) * pred_err
-        
-        ad_gamma = LAG_GAMMA * (1 + volatility[i] * 10)
-        ad_gamma = min(0.99, max(0.1, ad_gamma))
-        L0_a[i] = (1 - ad_gamma) * p + ad_gamma * L0_a[i-1]
-        L1_a[i] = -ad_gamma * L0_a[i] + L0_a[i-1] + ad_gamma * L1_a[i-1]
-        L2_a[i] = -ad_gamma * L1_a[i] + L1_a[i-1] + ad_gamma * L2_a[i-1]
-        L3_a[i] = -ad_gamma * L2_a[i] + L2_a[i-1] + ad_gamma * L3_a[i-1]
-        
-        final_filter[i] = (estimate[i] + (L0_a[i] + 2*L1_a[i] + 2*L2_a[i] + L3_a[i])/6) / 2
-        
-    ff = pd.Series(final_filter, index=close_series.index)
-    smoothed = ta.ema(ff, length=3)
-    
-    filter_trend = smoothed > (smoothed.shift(1) + 0.001)
-    price_trend = (close_series > smoothed) & (close_series.shift(1) > smoothed.shift(1))
-    return (filter_trend & price_trend).astype(int)
-
-
-def calculate_hurst_oscillator(series):
-    rolling_hurst_sum = pd.Series(0.0, index=series.index)
-    
-    for scale in range(2, 11):
-        high = series.rolling(scale).max()
-        low = series.rolling(scale).min()
-        rng = high - low
-        avg_range = rng.rolling(HURST_LENGTH).mean()
-        stdev_val = series.rolling(scale).std()
-        
-        with np.errstate(divide='ignore', invalid='ignore'):
-            val = np.log(avg_range / stdev_val) / np.log(scale)
-        
-        rolling_hurst_sum += val.fillna(0)
-        
-    hurst = (rolling_hurst_sum / 9.0).clip(0, 1)
-    momentum = ta.roc(series, length=MOMENTUM_LENGTH)
-    adj_momentum = momentum * (hurst * 2)
-    
-    highest = adj_momentum.rolling(LOOKBACK).max()
-    lowest = adj_momentum.rolling(LOOKBACK).min()
-    div = highest - lowest
-    div = div.replace(0, 1)
-    
-    normalized = ((adj_momentum - lowest) / div - 0.5) * 200
-    normalized = normalized.fillna(0)
-    return ta.ema(normalized, length=SMOOTHING)
-
-
-def get_binary_trend(series):
-    return (calculate_hurst_oscillator(series) > 0).astype(int)
-
-
-def run_update():
-    now_utc = datetime.now(timezone.utc)
-    today_utc = now_utc.date()
-    yesterday_utc = today_utc - timedelta(days=1)
-    
-    print(f"[{now_utc.strftime('%Y-%m-%d %H:%M:%S')} UTC] Starting Daily Update")
-    print(f"Today: {today_utc}, Yesterday (last confirmed): {yesterday_utc}")
-    
-    # ==========================================================================
-    # LOGIC SUMMARY:
-    # - We fetch data up to and including TODAY
-    # - Signal for day X uses indicator[X-1] (yesterday's CONFIRMED close)
-    # - Equity on day X = previous equity * return from close[X-2] to close[X-1]
-    # - This means: signal is based on confirmed data, equity reflects yesterday's P&L
-    # ==========================================================================
-    
-    # 1. Fetch Data
-    df_close = fetch_all_data()
-    if df_close.empty:
-        print("ERROR: No data!")
-        return
-    
-    print(f"\nData: {df_close.shape}")
-    print(f"Raw range: {df_close.index[0].date()} to {df_close.index[-1].date()}")
-    
-    # 2. Create complete date index up to TODAY
-    full_range = pd.date_range(start=df_close.index[0], end=today_utc, freq='D')
-    df_close = df_close.reindex(full_range).ffill()
-    
-    print(f"After fill: {df_close.index[0].date()} to {df_close.index[-1].date()}")
-    
-    aligned = df_close[df_close.index >= DOWNLOAD_START_DATE].copy()
-    crypto_cols = [c for c in aligned.columns if c != "GOLD" and c in ALL_ASSETS]
-    
-    print(f"\nCrypto columns: {crypto_cols}")
-    print(f"GOLD present: {'GOLD' in aligned.columns}")
-    if "GOLD" in aligned.columns:
-        gold_first = aligned["GOLD"].first_valid_index()
-        print(f"GOLD first valid: {gold_first}")
-    
-    # 3. Calculate Indicators
-    print("\nCalculating indicators...")
-    
-    market_laguerre = calc_laguerre_adaptive(aligned["BTC"])
-    market_risk_on = (market_laguerre > 0)
-    
-    asset_trends = {col: get_binary_trend(aligned[col]) for col in crypto_cols}
-    
-    # Gold indicator
-    if "GOLD" in aligned.columns:
-        gold_series = aligned["GOLD"]
-        first_valid = gold_series.first_valid_index()
-        if first_valid is not None:
-            gold_valid = gold_series.loc[first_valid:].ffill()
-            gold_lag_valid = calc_laguerre_adaptive(gold_valid)
-            gold_laguerre = pd.Series(0, index=aligned.index)
-            gold_laguerre.loc[first_valid:] = gold_lag_valid.values
+        # Adaptive gamma based on volatility
+        if i >= adaptive_period:
+            window = prices.iloc[i - adaptive_period:i]
+            volatility = window.pct_change().std()
+            median_vol = prices.iloc[:i].pct_change().std()
+            if median_vol > 0:
+                vol_ratio = volatility / median_vol
+                ad_gamma = base_gamma * (1 + 0.5 * (vol_ratio - 1))
+                ad_gamma = max(0.1, min(0.99, ad_gamma))  # Clamp to [0.1, 0.99]
+            else:
+                ad_gamma = base_gamma
         else:
-            gold_laguerre = pd.Series(0, index=aligned.index)
+            ad_gamma = base_gamma
+        
+        p = prices.iloc[i]
+        
+        # 4-stage Laguerre filter
+        L0[i] = ad_gamma * p + (1 - ad_gamma) * L0[i - 1]
+        L1[i] = -(1 - ad_gamma) * L0[i] + L0[i - 1] + (1 - ad_gamma) * L1[i - 1]
+        L2[i] = -(1 - ad_gamma) * L1[i] + L1[i - 1] + (1 - ad_gamma) * L2[i - 1]
+        L3[i] = -(1 - ad_gamma) * L2[i] + L2[i - 1] + (1 - ad_gamma) * L3[i - 1]
+        
+        filt[i] = (L0[i] + 2 * L1[i] + 2 * L2[i] + L3[i]) / 6.0
+        
+        # Kalman-style estimation
+        if i >= 2:
+            prediction = kalman_est[i - 1] + (kalman_est[i - 1] - kalman_est[i - 2])
+            kalman_est[i] = prediction + 0.5 * (filt[i] - prediction)
+        else:
+            kalman_est[i] = filt[i]
+        
+        # Signal: filter rising AND price above filter for 2 consecutive days
+        if i >= 2:
+            filter_rising = kalman_est[i] > kalman_est[i - 1]
+            above_filter = (p > kalman_est[i]) and (prices.iloc[i - 1] > kalman_est[i - 1])
+            signal[i] = 1 if (filter_rising and above_filter) else 0
+    
+    return kalman_est, signal
+
+
+def hurst_oscillator(prices: pd.Series, hurst_len: int = 49, 
+                     mom_len: int = 25, smooth: int = 24) -> tuple:
+    """
+    Hurst-adjusted momentum oscillator.
+    
+    Returns: (oscillator_values, trend_signal)
+    """
+    n = len(prices)
+    osc = np.full(n, np.nan)
+    trend = np.zeros(n, dtype=int)
+    
+    for i in range(hurst_len + mom_len, n):
+        # Calculate Hurst exponent approximation
+        window = prices.iloc[i - hurst_len:i].values
+        
+        hurst_sum = 0
+        count = 0
+        for scale in range(2, 11):
+            if len(window) >= scale:
+                chunks = len(window) // scale
+                if chunks > 0:
+                    rs_values = []
+                    for c in range(chunks):
+                        chunk = window[c * scale:(c + 1) * scale]
+                        if len(chunk) > 1 and np.std(chunk) > 0:
+                            r = np.max(chunk) - np.min(chunk)
+                            s = np.std(chunk)
+                            rs_values.append(r / s)
+                    if rs_values:
+                        hurst_sum += np.mean(rs_values)
+                        count += 1
+        
+        hurst = (hurst_sum / count) if count > 0 else 0.5
+        hurst = max(0.0, min(1.0, hurst / 2))  # Normalize to 0-1
+        
+        # Momentum
+        if i >= mom_len:
+            mom = (prices.iloc[i] / prices.iloc[i - mom_len] - 1) * 100
+        else:
+            mom = 0
+        
+        # Hurst-adjusted momentum
+        if hurst > 0.5:
+            adj_mom = mom * (1 + (hurst - 0.5) * 2)
+        else:
+            adj_mom = mom * (1 - (0.5 - hurst))
+        
+        osc[i] = adj_mom
+    
+    # Smooth with EMA
+    osc_series = pd.Series(osc)
+    smoothed = osc_series.ewm(span=smooth, adjust=False).mean().values
+    
+    # Normalize to -100 to +100
+    for i in range(hurst_len + mom_len + smooth, n):
+        window = smoothed[max(0, i - 252):i + 1]
+        valid = window[~np.isnan(window)]
+        if len(valid) > 10:
+            pct_5 = np.percentile(valid, 5)
+            pct_95 = np.percentile(valid, 95)
+            if pct_95 - pct_5 > 0:
+                normalized = 200 * (smoothed[i] - pct_5) / (pct_95 - pct_5) - 100
+                osc[i] = max(-100, min(100, normalized))
+    
+    # Trend signal
+    for i in range(1, n):
+        if not np.isnan(osc[i]):
+            trend[i] = 1 if osc[i] > 0 else 0
+    
+    return osc, trend
+
+
+def calculate_relative_strength(aligned: pd.DataFrame, lookback: int = 32) -> pd.DataFrame:
+    """Calculate relative strength scores for asset ranking."""
+    
+    crypto_cols = [c for c in CRYPTO_ASSETS if c in aligned.columns]
+    
+    # Calculate all pair ratios
+    ratios = {}
+    for i, a1 in enumerate(crypto_cols):
+        for a2 in crypto_cols[i + 1:]:
+            ratio = aligned[a1] / aligned[a2]
+            ratios[f"{a1}/{a2}"] = ratio
+    
+    ratio_df = pd.DataFrame(ratios, index=aligned.index)
+    
+    # Calculate momentum of ratios
+    momentum = ratio_df.pct_change(lookback)
+    
+    # Score each asset
+    scores = pd.DataFrame(index=aligned.index, columns=crypto_cols)
+    
+    for asset in crypto_cols:
+        asset_score = pd.Series(0.0, index=aligned.index)
+        for col in momentum.columns:
+            if col.startswith(f"{asset}/"):
+                asset_score += momentum[col].fillna(0)
+            elif col.endswith(f"/{asset}"):
+                asset_score -= momentum[col].fillna(0)
+        scores[asset] = asset_score
+    
+    return scores
+
+
+# =============================================================================
+# BACKTEST SIMULATION
+# =============================================================================
+
+def run_backtest(aligned: pd.DataFrame, params: dict = None) -> pd.DataFrame:
+    """
+    Run EMRS backtest with TOTAL as market index.
+    
+    Key change: risk_on is determined by TOTAL Laguerre filter, not BTC.
+    """
+    
+    if params is None:
+        params = DEFAULT_PARAMS
+    
+    hurst_length = params["hurst_length"]
+    momentum_length = params["momentum_length"]
+    lookback = params["lookback"]
+    smoothing = params["smoothing"]
+    lag_gamma = params["lag_gamma"]
+    lag_adaptive = params["lag_adaptive"]
+    
+    crypto_cols = [c for c in CRYPTO_ASSETS if c in aligned.columns]
+    
+    # Calculate TOTAL Laguerre filter (market risk signal)
+    print("\n📈 Calculating TOTAL Laguerre filter (market index)...")
+    total_filter, risk_on = laguerre_adaptive_filter(
+        aligned["TOTAL"], 
+        base_gamma=lag_gamma, 
+        adaptive_period=lag_adaptive
+    )
+    
+    # Calculate Hurst oscillators for each crypto
+    print("📊 Calculating Hurst oscillators...")
+    trend = {}
+    for asset in crypto_cols:
+        _, trend[asset] = hurst_oscillator(
+            aligned[asset],
+            hurst_len=hurst_length,
+            mom_len=momentum_length,
+            smooth=smoothing
+        )
+    
+    # Calculate GOLD signal
+    if "GOLD" in aligned.columns:
+        gold_first_valid = aligned["GOLD"].first_valid_index()
+        gold_start_idx = aligned.index.get_loc(gold_first_valid) if gold_first_valid else len(aligned)
+        _, gold_signal = laguerre_adaptive_filter(
+            aligned["GOLD"].dropna(),
+            base_gamma=lag_gamma,
+            adaptive_period=lag_adaptive
+        )
+        gold_up = np.zeros(len(aligned), dtype=int)
+        gold_up[gold_start_idx:gold_start_idx + len(gold_signal)] = gold_signal
     else:
-        print("WARNING: No GOLD data!")
-        gold_laguerre = pd.Series(0, index=aligned.index)
-
-    # 4. Pair Scores
-    print("Calculating pair scores...")
-    pair_scores = {a: pd.Series(0.0, index=aligned.index) for a in crypto_cols}
-    for a in tqdm(crypto_cols, desc="Pairs"):
-        for b in crypto_cols:
-            if a != b:
-                ratio = aligned[a] / aligned[b]
-                pair_scores[a] += calculate_hurst_oscillator(ratio).fillna(0)
-    scores_df = pd.DataFrame(pair_scores)
-
-    # 5. Simulation
-    print("\nRunning simulation...")
+        gold_up = np.zeros(len(aligned), dtype=int)
     
-    dates = aligned.index
-    BUFFER = LOOKBACK + HURST_LENGTH + 20
+    # Calculate relative strength scores
+    print("⚖️ Calculating relative strength scores...")
+    scores = calculate_relative_strength(aligned, lookback=lookback)
     
-    risk_on_arr = market_risk_on.values
-    gold_lag_arr = gold_laguerre.values
-    price = {c: aligned[c].values for c in aligned.columns}
-    trend = {c: asset_trends[c].values for c in crypto_cols}
-    score = {c: scores_df[c].values for c in crypto_cols}
+    # Simulation
+    print("\n🚀 Running simulation...")
+    n = len(aligned)
+    warmup = max(hurst_length + momentum_length + smoothing, lag_adaptive) + lookback + 10
     
+    results = []
     equity = 1.0
-    btc_eq = 1.0
-    prev_hold = None  # What was held YESTERDAY -> generates today's return
+    prev_hold = "CASH"
     
-    rows = []
-    
-    for i in tqdm(range(len(dates)), desc="Sim"):
-        # Need i >= 2 to calculate returns (need i-1 and i-2)
-        # Need i-1 >= BUFFER to have valid indicators at i-1
-        if i < 2 or (i - 1) < BUFFER:
-            rows.append({
-                'Date': dates[i],
-                'System_Equity': 1.0,
-                'BTC_Equity': 1.0,
-                'State': 'WARMUP'
-            })
-            continue
+    for i in range(warmup, n):
+        date = aligned.index[i]
         
-        # ==================================================================
-        # EQUITY: Return from what we held yesterday (prev_hold)
-        # Return on day i-1 = (close[i-1] - close[i-2]) / close[i-2]
-        # ==================================================================
-        if prev_hold is not None:
-            p1 = price[prev_hold][i-1]  # Yesterday's close
-            p2 = price[prev_hold][i-2]  # Day before yesterday's close
-            if p2 > 0 and not np.isnan(p1) and not np.isnan(p2):
-                ret = (p1 - p2) / p2
-                equity *= (1 + ret)
+        # Calculate return from previous holding (using X-1 to X-2 prices)
+        if prev_hold != "CASH" and prev_hold in aligned.columns:
+            prev_price = aligned[prev_hold].iloc[i - 2]
+            curr_price = aligned[prev_hold].iloc[i - 1]
+            if prev_price > 0 and not np.isnan(prev_price) and not np.isnan(curr_price):
+                daily_return = (curr_price - prev_price) / prev_price
+                equity *= (1 + daily_return)
         
-        # BTC benchmark
-        bp1 = price["BTC"][i-1]
-        bp2 = price["BTC"][i-2]
-        if bp2 > 0 and not np.isnan(bp1) and not np.isnan(bp2):
-            btc_eq *= (1 + (bp1 - bp2) / bp2)
+        # Generate signal using X-1 data
+        # Get asset scores from X-1
+        day_scores = scores.iloc[i - 1]
+        valid_scores = day_scores.dropna()
         
-        # ==================================================================
-        # SIGNAL: Use indicators at [i-1] (yesterday's CONFIRMED close)
-        # This determines what to hold TODAY
-        # ==================================================================
+        if len(valid_scores) > 0:
+            sorted_assets = valid_scores.sort_values(ascending=False).index.tolist()
+        else:
+            sorted_assets = []
         
-        # Valid assets check (using yesterday's data)
-        valid_assets = []
-        for a in crypto_cols:
-            if i - 1 >= 50:
-                p_now = price[a][i-1]
-                p_ago = price[a][i-1-50]
-                if not np.isnan(p_now) and not np.isnan(p_ago):
-                    valid_assets.append(a)
+        hold_today = "CASH"
         
-        if len(valid_assets) < 2:
-            rows.append({
-                'Date': dates[i],
-                'System_Equity': equity,
-                'BTC_Equity': btc_eq,
-                'State': 'WAIT'
-            })
-            prev_hold = None
-            continue
+        # =====================================================================
+        # SELECTION LOGIC - OPTION A: TOP SCORER (allocate to #1 if in uptrend)
+        # =====================================================================
+        # top_scorer = sorted_assets[0] if sorted_assets else None
+        # if risk_on[i - 1] == 1 and top_scorer is not None:
+        #     if trend[top_scorer][i - 1] == 1:
+        #         hold_today = top_scorer
+        # elif gold_up[i - 1] == 1 and "GOLD" in aligned.columns:
+        #     hold_today = "GOLD"
         
-        # Get scores at i-1 and rank assets (highest score = best)
-        curr_scores = {a: score[a][i-1] for a in valid_assets}
-        sorted_assets = sorted(curr_scores.keys(), key=lambda x: curr_scores[x], reverse=True)
-        
-        # Risk on/off at i-1
-        risk_on = risk_on_arr[i-1]
-        
-        # Gold signal at i-1
-        gold_val = price["GOLD"][i-1] if "GOLD" in price else np.nan
-        gold_up = (gold_lag_arr[i-1] == 1) if not np.isnan(gold_val) else False
-        
-        # ==================================================================
-        # TARGET ASSET SELECTION - Choose ONE option below
-        # ==================================================================
-        
-        signal = "CASH"
-        hold_today = None
-        
-        # -----------------------------------------------------------------
-        # OPTION A: TOP SCORER - Allocate to #1 ranked asset if in uptrend
-        # -----------------------------------------------------------------
-        #top_scorer = sorted_assets[0] if len(sorted_assets) > 0 else None
-        #if risk_on and top_scorer is not None:
-        #    if trend[top_scorer][i-1] == 1:
-        #        signal = top_scorer
-        #        hold_today = top_scorer
-        #elif gold_up:
-        #    signal = "GOLD"
-        #    hold_today = "GOLD"
-        # -----------------------------------------------------------------
-        
-        # -----------------------------------------------------------------
-        # OPTION B: SKIP TOP (current) - Skip #1, pick first in uptrend
-        # -----------------------------------------------------------------
-        candidates = sorted_assets[1:]  # Exclude top scorer
-        if risk_on and len(candidates) > 0:
+        # =====================================================================
+        # SELECTION LOGIC - OPTION B: SKIP TOP (skip #1, pick first in uptrend)
+        # =====================================================================
+        candidates = sorted_assets[1:] if len(sorted_assets) > 1 else []
+        if risk_on[i - 1] == 1 and len(candidates) > 0:
             for asset in candidates:
-                if trend[asset][i-1] == 1:
-                    signal = asset
+                if asset in trend and trend[asset][i - 1] == 1:
                     hold_today = asset
                     break
-        elif gold_up:
-            signal = "GOLD"
+        elif gold_up[i - 1] == 1 and "GOLD" in aligned.columns:
             hold_today = "GOLD"
-        # -----------------------------------------------------------------
         
-        rows.append({
-            'Date': dates[i],
-            'System_Equity': equity,
-            'BTC_Equity': btc_eq,
-            'State': signal
+        # Record result
+        results.append({
+            "date": date,
+            "equity": equity,
+            "hold": hold_today,
+            "risk_on": risk_on[i - 1],
+            "total_price": aligned["TOTAL"].iloc[i - 1],
         })
         
-        # Update for next iteration
         prev_hold = hold_today
+    
+    results_df = pd.DataFrame(results)
+    results_df.set_index("date", inplace=True)
+    
+    return results_df
 
-    # 6. Export
-    export_df = pd.DataFrame(rows)
-    export_df.set_index('Date', inplace=True)
-    export_df.to_csv(CSV_FILENAME)
+
+# =============================================================================
+# MAIN EXECUTION
+# =============================================================================
+
+def main():
+    print("=" * 60)
+    print("EMRS Daily Update - TOTAL as Market Index")
+    print("=" * 60)
     
-    # Stats
-    states = export_df['State'].value_counts()
-    print(f"\n--- Allocation Summary ---")
-    for state, count in states.items():
-        print(f"  {state}: {count}")
+    # Load data
+    print("\n📥 Loading data...")
+    aligned = load_all_data(TOTAL_SHEET_URL, days=1500)
     
-    print(f"\n--- Last 10 rows ---")
-    print(export_df.tail(10))
+    if aligned.empty:
+        print("❌ Failed to load data")
+        return
     
-    # Verification
-    print(f"\n--- Verification ---")
-    print(f"Today (UTC):       {today_utc}")
-    print(f"CSV ends at:       {export_df.index[-1].date()}")
-    print(f"Today's signal:    {export_df['State'].iloc[-1]}")
-    print(f"Signal uses data from: {yesterday_utc} (confirmed)")
+    # Run backtest
+    results = run_backtest(aligned, DEFAULT_PARAMS)
+    
+    # Calculate stats
+    total_return = (results["equity"].iloc[-1] / results["equity"].iloc[0] - 1) * 100
+    
+    # BTC buy & hold for comparison
+    btc_start = aligned["BTC"].iloc[results.index.get_loc(results.index[0])]
+    btc_end = aligned["BTC"].iloc[-1]
+    btc_return = (btc_end / btc_start - 1) * 100
+    
+    # TOTAL buy & hold
+    total_start = aligned["TOTAL"].iloc[results.index.get_loc(results.index[0])]
+    total_end = aligned["TOTAL"].iloc[-1]
+    total_bh_return = (total_end / total_start - 1) * 100
+    
+    print("\n" + "=" * 60)
+    print("📊 BACKTEST RESULTS")
+    print("=" * 60)
+    print(f"Period: {results.index[0].date()} to {results.index[-1].date()}")
+    print(f"System Return:     {total_return:,.1f}%")
+    print(f"BTC Buy & Hold:    {btc_return:,.1f}%")
+    print(f"TOTAL Buy & Hold:  {total_bh_return:,.1f}%")
+    print(f"Final Equity:      {results['equity'].iloc[-1]:.4f}")
+    
+    # Today's signal
+    print("\n" + "=" * 60)
+    print("📡 TODAY'S SIGNAL")
+    print("=" * 60)
+    latest = results.iloc[-1]
+    print(f"Date:     {results.index[-1].date()}")
+    print(f"Hold:     {latest['hold']}")
+    print(f"Risk On:  {'YES' if latest['risk_on'] == 1 else 'NO'}")
+    print(f"TOTAL:    ${latest['total_price']:,.0f}")
+    
+    # Save results
+    results.to_csv(OUTPUT_FILE)
+    print(f"\n💾 Results saved to {OUTPUT_FILE}")
 
 
 if __name__ == "__main__":
-    run_update()
+    main()
