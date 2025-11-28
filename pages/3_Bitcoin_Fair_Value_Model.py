@@ -133,7 +133,7 @@ st.markdown(f"""
             <div class="update-text">Upd: {last_date} UTC</div>
         </div>
     </div>
-    <div class="lorem-text">Macroeconomic Fair Value Analysis Via M2 Money Supply Polynomial Regression</div>
+    <div class="lorem-text">Macroeconomic Fair Value Analysis Via M2 Money Supply Polynomial Regression.</div>
 </div>
 """, unsafe_allow_html=True)
 

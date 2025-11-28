@@ -100,7 +100,7 @@ st.markdown(f"""
         </div>
     </div>
     <div class="lorem-text">
-        AlphaNatt DCA Engine • Multi-system valuation with ML-optimized periods
+        Machine Learning Multi-system valuation DCA engine with ML-optimized DCA periods that adapt to current market conditions.
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -185,7 +185,7 @@ if signal.signal_type != 'NONE':
     col1.metric("Days Elapsed", signal.days_elapsed)
     col2.metric("Today's Rate", f"{signal.daily_pct:.2f}%", help="Adaptive rate based on current conditions")
     col3.metric("Remaining Days", f"~{signal.remaining_days}", help="Estimated based on current rate")
-    col4.metric("Total Allocated", f"{signal.pct_allocated:.1f}%")
+    col4.metric("Total Allocated (NOT Including Today's Rate)", f"{signal.pct_allocated:.1f}%")
     
     # Progress bar
     st.progress(min(1.0, signal.pct_allocated / 100))

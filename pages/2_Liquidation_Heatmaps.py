@@ -71,13 +71,19 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# --- SIDEBAR ---
+# --- ASSET SELECTION (MOVED FROM SIDEBAR) ---
 # Get available symbols from the SYMBOLS dict
 available_symbols = list(SYMBOLS.keys())
 
+# Use columns to keep the dropdown size manageable on the main page
+col_asset, col_spacer = st.columns([1, 5])
+with col_asset:
+    symbol = st.selectbox("Asset", available_symbols, index=0)
+
+
+# --- SIDEBAR ---
 with st.sidebar:
     st.header("⚙️ Settings")
-    symbol = st.selectbox("Asset", available_symbols, index=0)
     
     if st.button("🔄 Refresh"):
         st.cache_data.clear()
