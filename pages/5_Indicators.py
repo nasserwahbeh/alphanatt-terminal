@@ -112,7 +112,7 @@ st.markdown("""
 
 def get_exchange():
     """Get Binance exchange instance."""
-    return ccxt.kraken({'enableRateLimit': True})
+    return ccxt.coinbase({'enableRateLimit': True})
     
 
 @st.cache_data(ttl=3600, show_spinner=False)
