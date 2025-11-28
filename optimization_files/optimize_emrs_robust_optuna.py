@@ -25,7 +25,7 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 # ==========================================
 DOWNLOAD_START = "2019-06-01"
 OPTIMIZE_FROM = "2020-01-01"
-N_TRIALS = 200  # Reduced for faster iteration
+N_TRIALS = 1000  # Reduced for faster iteration
 
 # Binance symbols
 BINANCE_ASSETS = {

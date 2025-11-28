@@ -1,9 +1,12 @@
 """
-EMRS Robustness Check - Updated to match daily_update_emrs.py
+EMRS Robustness Check - Updated to match daily_update_emrs.py exactly
 Uses CCXT (Binance/Bybit) for data - same as production script
 Correct timing logic:
+  - Uses BTC as market proxy (not average of cryptos)
+  - Gamma clamped to max(0.1, ...) not max(0.01, ...)
   - Signal for day X uses indicator[X-1] (yesterday's confirmed close)
   - Equity on day X = previous equity × return from close[X-2] to close[X-1]
+  - Includes OPTION A/B selection block
 """
 
 import numpy as np
@@ -46,13 +49,14 @@ ALL_ASSETS = {**BINANCE_ASSETS, **BYBIT_ASSETS}
 
 # Base parameters from daily_update_emrs.py
 BASE_PARAMS = {
-    "HURST_LENGTH": {"value": 49, "type": int},
-    "MOMENTUM_LENGTH": {"value": 25, "type": int},
-    "LOOKBACK": {"value": 32, "type": int},
-    "SMOOTHING": {"value": 24, "type": int},
-    "LAG_GAMMA": {"value": 0.24599580192693182, "type": float},
-    "LAG_ADAPTIVE": {"value": 60, "type": int}
+    "HURST_LENGTH": {"value": 46, "type": int},
+    "MOMENTUM_LENGTH": {"value": 22, "type": int},
+    "LOOKBACK": {"value": 21, "type": int},
+    "SMOOTHING": {"value": 16, "type": int},
+    "LAG_GAMMA": {"value": 0.2803932015572149, "type": float},
+    "LAG_ADAPTIVE": {"value": 59, "type": int}
 }
+#46,22,21,16,0.2803932015572149,59 # 11.57% score      1.75 Sharpe         2.4 Sortino               33.67% max DD   (50k)
 
 # ==========================================
 # 2. DATA LOADING (CCXT - matches daily_update_emrs.py)
@@ -150,10 +154,11 @@ if "GOLD" in aligned.columns:
     print(f"GOLD first valid: {gold_first}")
 
 # ==========================================
-# 3. HELPER FUNCTIONS (same as daily_update_emrs.py)
+# 3. HELPER FUNCTIONS (matches daily_update_emrs.py exactly)
 # ==========================================
 
 def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
+    """Laguerre filter with adaptive component - matches daily_update_emrs.py exactly."""
     prices = close_series.values
     n = len(prices)
     
@@ -162,7 +167,7 @@ def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
     estimate = np.zeros(n)
     final_filter = np.zeros(n)
     
-    rolling_std = close_series.rolling(adaptive_len).std().values
+    rolling_std = close_series.rolling(adaptive_len).std().values  # NO min_periods
     with np.errstate(divide='ignore', invalid='ignore'):
         volatility = np.nan_to_num(rolling_std / prices)
     
@@ -170,8 +175,10 @@ def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
 
     for i in range(1, n):
         p = prices[i]
-        if np.isnan(p):
+        if np.isnan(p) or p <= 0:
             L0[i], L1[i], L2[i], L3[i] = L0[i-1], L1[i-1], L2[i-1], L3[i-1]
+            L0_a[i], L1_a[i], L2_a[i], L3_a[i] = L0_a[i-1], L1_a[i-1], L2_a[i-1], L3_a[i-1]
+            estimate[i] = estimate[i-1]
             final_filter[i] = final_filter[i-1]
             continue
 
@@ -188,9 +195,9 @@ def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
         estimate[i] = prev_est + kg * (lag - prev_est)
         error_cov = (1 - kg) * pred_err
         
-        # Bounded Gamma (0.01 to 0.99)
+        # CRITICAL: Bounded Gamma (0.1 to 0.99) - NOT 0.01!
         ad_gamma = gamma * (1 + volatility[i] * 10)
-        ad_gamma = min(0.99, max(0.01, ad_gamma))
+        ad_gamma = min(0.99, max(0.1, ad_gamma))
         
         L0_a[i] = (1 - ad_gamma) * p + ad_gamma * L0_a[i-1]
         L1_a[i] = -ad_gamma * L0_a[i] + L0_a[i-1] + ad_gamma * L1_a[i-1]
@@ -201,21 +208,24 @@ def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
         
     ff = pd.Series(final_filter, index=close_series.index)
     smoothed = ta.ema(ff, length=3)
+    if smoothed is None:
+        smoothed = ff
     
     filter_trend = smoothed > (smoothed.shift(1) + 0.001)
     price_trend = (close_series > smoothed) & (close_series.shift(1) > smoothed.shift(1))
-    return (filter_trend & price_trend).astype(int)
+    return (filter_trend & price_trend).astype(int).fillna(0)
 
 
 def calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smoothing):
+    """Hurst-adjusted momentum oscillator - matches daily_update_emrs.py exactly."""
     rolling_hurst_sum = pd.Series(0.0, index=series.index)
     
     for scale in range(2, 11):
-        high = series.rolling(scale).max()
-        low = series.rolling(scale).min()
+        high = series.rolling(scale).max()  # NO min_periods
+        low = series.rolling(scale).min()   # NO min_periods
         rng = high - low
-        avg_range = rng.rolling(hurst_len).mean()
-        stdev_val = series.rolling(scale).std()
+        avg_range = rng.rolling(hurst_len).mean()  # NO min_periods
+        stdev_val = series.rolling(scale).std()    # NO min_periods
         
         with np.errstate(divide='ignore', invalid='ignore'):
             val = np.log(avg_range / stdev_val) / np.log(scale)
@@ -225,21 +235,25 @@ def calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smooth
     hurst = (rolling_hurst_sum / 9.0).clip(0, 1)
     
     momentum = ta.roc(series, length=momentum_len)
+    if momentum is None:
+        momentum = series.pct_change(momentum_len) * 100
     adj_momentum = momentum * (hurst * 2)
     
-    highest = adj_momentum.rolling(lookback).max()
-    lowest = adj_momentum.rolling(lookback).min()
-    div = (highest - lowest).replace(0, 1)
+    highest = adj_momentum.rolling(lookback).max()  # NO min_periods
+    lowest = adj_momentum.rolling(lookback).min()   # NO min_periods
+    div = highest - lowest
+    div = div.replace(0, 1)
     
     normalized = ((adj_momentum - lowest) / div - 0.5) * 200
     normalized = normalized.fillna(0)
     
-    return ta.ema(normalized, length=smoothing)
+    result = ta.ema(normalized, length=smoothing)
+    return result if result is not None else normalized
 
 
 def get_binary_trend(series, hurst_len, momentum_len, lookback, smoothing):
     osc = calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smoothing)
-    return (osc > 0).astype(int)
+    return (osc > 0).astype(int).fillna(0)
 
 
 # ==========================================
@@ -249,11 +263,12 @@ def get_binary_trend(series, hurst_len, momentum_len, lookback, smoothing):
 def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma, lag_adaptive):
     """
     Run simulation with CORRECT timing logic (matches daily_update_emrs.py):
+    - Uses BTC as market proxy (NOT average of cryptos)
     - Signal for day X uses indicator[X-1] (yesterday's confirmed close)
     - Equity on day X = previous equity × return from close[X-2] to close[X-1]
     """
     try:
-        # Calculate indicators on BTC (market proxy)
+        # Calculate indicators on BTC (market proxy) - matches daily_update_emrs.py
         market_laguerre = calc_laguerre_adaptive(aligned["BTC"], lag_gamma, lag_adaptive)
         market_risk_on = (market_laguerre > 0)
         
@@ -275,14 +290,13 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         else:
             gold_laguerre = pd.Series(0, index=aligned.index)
             
-        # Pair Scores
+        # Pair Scores - NO .replace() or .ffill() on ratio
         pair_scores = {asset: pd.Series(0.0, index=aligned.index) for asset in crypto_cols}
         for asset_a in crypto_cols:
             for asset_b in crypto_cols:
                 if asset_a == asset_b:
                     continue
-                with np.errstate(divide='ignore', invalid='ignore'):
-                    ratio = aligned[asset_a] / aligned[asset_b]
+                ratio = aligned[asset_a] / aligned[asset_b]  # NO replace, NO ffill
                 score_series = calculate_hurst_oscillator(ratio, hurst_length, momentum_length, lookback, smoothing)
                 pair_scores[asset_a] = pair_scores[asset_a].add(score_series.fillna(0), fill_value=0)
                 
@@ -290,13 +304,13 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         
         # Convert to numpy for speed
         dates = aligned.index
-        BUFFER = max(lookback, hurst_length, lag_adaptive) + 50
+        BUFFER = lookback + hurst_length + 20
         
         risk_on_arr = market_risk_on.values
         gold_lag_arr = gold_laguerre.values
-        price_map = {col: aligned[col].values for col in aligned.columns}
-        trend_map = {col: asset_trends[col].values for col in crypto_cols}
-        score_map = {col: scores_df[col].values for col in crypto_cols}
+        price = {col: aligned[col].values for col in aligned.columns}
+        trend = {col: asset_trends[col].values for col in crypto_cols}
+        score = {col: scores_df[col].values for col in crypto_cols}
         
         # =====================================================================
         # SIMULATION LOOP - MATCHES daily_update_emrs.py EXACTLY
@@ -321,15 +335,15 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
             # Return realized today = (close[i-1] - close[i-2]) / close[i-2]
             # ==================================================================
             if prev_hold is not None:
-                p1 = price_map[prev_hold][i-1]  # Yesterday's close
-                p2 = price_map[prev_hold][i-2]  # Day before yesterday's close
+                p1 = price[prev_hold][i-1]  # Yesterday's close
+                p2 = price[prev_hold][i-2]  # Day before yesterday's close
                 if p2 > 0 and not np.isnan(p1) and not np.isnan(p2):
                     ret = (p1 - p2) / p2
                     equity *= (1 + ret)
             
             # BTC benchmark
-            bp1 = price_map["BTC"][i-1]
-            bp2 = price_map["BTC"][i-2]
+            bp1 = price["BTC"][i-1]
+            bp2 = price["BTC"][i-2]
             if bp2 > 0 and not np.isnan(bp1) and not np.isnan(bp2):
                 btc_eq *= (1 + (bp1 - bp2) / bp2)
             
@@ -345,8 +359,8 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
             valid_assets = []
             for a in crypto_cols:
                 if i - 1 >= 50:
-                    p_now = price_map[a][i-1]
-                    p_ago = price_map[a][i-1-50]
+                    p_now = price[a][i-1]
+                    p_ago = price[a][i-1-50]
                     if not np.isnan(p_now) and not np.isnan(p_ago):
                         valid_assets.append(a)
             
@@ -354,28 +368,46 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
                 prev_hold = None
                 continue
             
-            # Get scores at i-1
-            curr_scores = {a: score_map[a][i-1] for a in valid_assets}
+            # Get scores at i-1 and rank assets (highest score = best)
+            curr_scores = {a: score[a][i-1] for a in valid_assets}
             sorted_assets = sorted(curr_scores.keys(), key=lambda x: curr_scores[x], reverse=True)
-            candidates = sorted_assets[1:]  # Exclude top scorer
             
             # Risk on/off at i-1
             risk_on = risk_on_arr[i-1]
             
             # Gold signal at i-1
-            gold_val = price_map["GOLD"][i-1] if "GOLD" in price_map else np.nan
+            gold_val = price["GOLD"][i-1] if "GOLD" in price else np.nan
             gold_up = (gold_lag_arr[i-1] == 1) if not np.isnan(gold_val) else False
             
-            # Determine today's holding
+            # ==================================================================
+            # TARGET ASSET SELECTION - Choose ONE option below
+            # ==================================================================
+            
             hold_today = None
             
+            # -----------------------------------------------------------------
+            # OPTION A: TOP SCORER - Allocate to #1 ranked asset if in uptrend
+            # -----------------------------------------------------------------
+            # top_scorer = sorted_assets[0] if len(sorted_assets) > 0 else None
+            # if risk_on and top_scorer is not None:
+            #     if trend[top_scorer][i-1] == 1:
+            #         hold_today = top_scorer
+            # elif gold_up:
+            #     hold_today = "GOLD"
+            # -----------------------------------------------------------------
+            
+            # -----------------------------------------------------------------
+            # OPTION B: SKIP TOP (current) - Skip #1, pick first in uptrend
+            # -----------------------------------------------------------------
+            candidates = sorted_assets[1:]  # Exclude top scorer
             if risk_on and len(candidates) > 0:
                 for asset in candidates:
-                    if trend_map[asset][i-1] == 1:  # Trend at i-1
+                    if trend[asset][i-1] == 1:
                         hold_today = asset
                         break
             elif gold_up:
                 hold_today = "GOLD"
+            # -----------------------------------------------------------------
             
             # Update for next iteration
             prev_hold = hold_today
@@ -384,12 +416,17 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         # METRICS CALCULATION
         # =====================================================================
         equity_curve = pd.Series(system_equity, index=dates)
+        btc_curve = pd.Series(btc_equity, index=dates)
+        
         view = equity_curve[equity_curve.index >= OPTIMIZE_FROM]
+        btc_view = btc_curve[btc_curve.index >= OPTIMIZE_FROM]
         
         if view.empty or view.iloc[0] <= 0:
-            return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'sortino': 0.0, 'max_drawdown': 1.0}
+            return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'sortino': 0.0, 'max_drawdown': 1.0, 'btc_profit': 0.0}
 
         view = view / view.iloc[0]
+        btc_view = btc_view / btc_view.iloc[0]
+        
         daily_rets = view.pct_change().dropna()
         
         pos_sum = daily_rets[daily_rets > 0].sum()
@@ -399,6 +436,8 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         omega = pos_sum / neg_sum if neg_sum != 0 else 0.0
         
         net_profit = (view.iloc[-1] - 1) * 100
+        btc_profit = (btc_view.iloc[-1] - 1) * 100
+        
         std_dev = daily_rets.std()
         sharpe = (daily_rets.mean() / std_dev) * np.sqrt(365) if std_dev > 1e-9 else 0.0
         
@@ -416,12 +455,15 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
             'net_profit': net_profit,
             'sharpe': sharpe,
             'sortino': sortino,
-            'max_drawdown': max_drawdown
+            'max_drawdown': max_drawdown,
+            'btc_profit': btc_profit
         }
         
     except Exception as e:
         print(f"Simulation error: {e}")
-        return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'sortino': 0.0, 'max_drawdown': 1.0}
+        import traceback
+        traceback.print_exc()
+        return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'sortino': 0.0, 'max_drawdown': 1.0, 'btc_profit': 0.0}
 
 
 # ==========================================
@@ -570,6 +612,26 @@ if __name__ == "__main__":
     print("\n--- 2. Starting Robustness Check ---")
     print(f"Optimization period: {OPTIMIZE_FROM} onwards")
     
+    # First, run base parameters to show baseline
+    print("\n--- Baseline Results ---")
+    base_args = {k: v["value"] for k, v in BASE_PARAMS.items()}
+    base_res = run_simulation(
+        hurst_length=base_args["HURST_LENGTH"],
+        momentum_length=base_args["MOMENTUM_LENGTH"],
+        lookback=base_args["LOOKBACK"],
+        smoothing=base_args["SMOOTHING"],
+        lag_gamma=base_args["LAG_GAMMA"],
+        lag_adaptive=base_args["LAG_ADAPTIVE"]
+    )
+    print(f"  System Profit: {base_res['net_profit']:.2f}%")
+    print(f"  BTC Profit:    {base_res['btc_profit']:.2f}%")
+    print(f"  vs BTC:        {base_res['net_profit'] - base_res['btc_profit']:+.2f}%")
+    print(f"  Sharpe:        {base_res['sharpe']:.2f}")
+    print(f"  Sortino:       {base_res['sortino']:.2f}")
+    print(f"  Max Drawdown:  {base_res['max_drawdown']:.2%}")
+    
+    print("\n--- 3. Parameter Perturbation ---")
+    
     for param_name, config in BASE_PARAMS.items():
         base_val = config["value"]
         p_type = config["type"]
@@ -602,7 +664,8 @@ if __name__ == "__main__":
                 "Sharpe": res['sharpe'],
                 "Sortino": res['sortino'],
                 "Net Profit": res['net_profit'],
-                "Max Drawdown": res['max_drawdown']
+                "Max Drawdown": res['max_drawdown'],
+                "BTC Profit": res['btc_profit']
             })
             
     # Save Results

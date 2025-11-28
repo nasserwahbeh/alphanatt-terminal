@@ -35,13 +35,14 @@ BYBIT_ASSETS = {
 ALL_ASSETS = {**BINANCE_ASSETS, **BYBIT_ASSETS}
 
 # --- PARAMETERS ---
-HURST_LENGTH = 49
-MOMENTUM_LENGTH = 25    
-LOOKBACK = 32
-SMOOTHING = 24
-LAG_GAMMA = 0.24599580192693182
-LAG_ADAPTIVE = 60
+HURST_LENGTH = 46
+MOMENTUM_LENGTH = 22    
+LOOKBACK = 21
+SMOOTHING = 16
+LAG_GAMMA = 0.2803932015572149
+LAG_ADAPTIVE = 59
 
+#46,22,21,16,0.2803932015572149,59 # 11.57% score      1.75 Sharpe         2.4 Sortino               33.67% max DD   (50k)
 
 def fetch_ohlcv_full(exchange, symbol, timeframe='1d', since_date='2019-01-01'):
     """Fetch full OHLCV history by paginating."""
