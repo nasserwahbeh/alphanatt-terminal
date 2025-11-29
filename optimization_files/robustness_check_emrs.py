@@ -55,6 +55,8 @@ BASE_PARAMS = {
     "LAG_ADAPTIVE": {"value": 55, "type": int}
 }
 
+#53,26,28,18,0.19584249210273288,55       12%           56k profit       1.84                 2.42           39% dd
+
 
 
 # ==========================================
@@ -414,6 +416,9 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
                     if trend[asset][i-1] == 1:
                         hold_today = asset
                         break
+            if (hold_today == None and gold_up):
+                hold_today = "GOLD"
+
             elif gold_up:
                 hold_today = "GOLD"
             

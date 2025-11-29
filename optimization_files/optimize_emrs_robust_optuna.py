@@ -469,11 +469,14 @@ def run_simulation(aligned, crypto_cols, hurst_length, momentum_length, lookback
                     if trend[asset][i-1] == 1:
                         hold_today = asset
                         break
+            
+            if (hold_today == None and gold_up):
+                hold_today = "GOLD"
+
             elif gold_up:
                 hold_today = "GOLD"
             
             prev_hold = hold_today
-        
         # Calculate metrics
         eq_series = pd.Series(equity_curve, index=dates)
         btc_series = pd.Series(btc_curve, index=dates)
