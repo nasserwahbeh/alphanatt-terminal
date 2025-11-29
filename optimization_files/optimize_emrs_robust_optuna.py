@@ -539,12 +539,12 @@ def run_simulation(aligned, crypto_cols, hurst_length, momentum_length, lookback
 def get_robustness_score(aligned, crypto_cols, params):
     """Calculate robustness score by perturbing each parameter."""
     param_ranges = {
-        "hurst_length": [params["hurst_length"] + d for d in [-3, -2, -1, 0, 1, 2, 3] if params["hurst_length"] + d > 0],
-        "momentum_length": [params["momentum_length"] + d for d in [-2, -1, 0, 1, 2] if params["momentum_length"] + d > 0],
-        "lookback": [params["lookback"] + d for d in [-5, -3, 0, 3, 5] if params["lookback"] + d > 0],
-        "smoothing": [params["smoothing"] + d for d in [-2, -1, 0, 1, 2] if params["smoothing"] + d > 0],
-        "lag_gamma": [params["lag_gamma"] * m for m in [0.8, 0.9, 1.0, 1.1, 1.2]],
-        "lag_adaptive": [params["lag_adaptive"] + d for d in [-5, 0, 5] if params["lag_adaptive"] + d > 0],
+        "hurst_length": [params["hurst_length"] + d for d in [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] if params["hurst_length"] + d > 0],
+        "momentum_length": [params["momentum_length"] + d for d in [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] if params["momentum_length"] + d > 0],
+        "lookback": [params["lookback"] + d for d in [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] if params["lookback"] + d > 0],
+        "smoothing": [params["smoothing"] + d for d in [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] if params["smoothing"] + d > 0],
+        "lag_gamma": [params["lag_gamma"] * m for m in [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]],
+        "lag_adaptive": [params["lag_adaptive"] + d for d in [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] if params["lag_adaptive"] + d > 0],
     }
     
     all_profits = []
