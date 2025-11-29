@@ -26,7 +26,7 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 # ==========================================
 DOWNLOAD_START = "2019-06-01"
 OPTIMIZE_FROM = "2020-01-01"
-N_TRIALS = 1000 
+N_TRIALS = 250 
 SHEET_URL = "https://docs.google.com/spreadsheets/d/1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo/export?format=csv"
 
 # Binance symbols

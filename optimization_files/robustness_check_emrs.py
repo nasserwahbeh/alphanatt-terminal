@@ -47,13 +47,15 @@ ALL_ASSETS = {**BINANCE_ASSETS, **BYBIT_ASSETS}
 
 # Base parameters (from your Optimization)
 BASE_PARAMS = {
-    "HURST_LENGTH": {"value": 46, "type": int},
-    "MOMENTUM_LENGTH": {"value": 22, "type": int},
-    "LOOKBACK": {"value": 21, "type": int},
-    "SMOOTHING": {"value": 16, "type": int},
-    "LAG_GAMMA": {"value": 0.2803932015572149, "type": float},
-    "LAG_ADAPTIVE": {"value": 59, "type": int}
+    "HURST_LENGTH": {"value": 53, "type": int},
+    "MOMENTUM_LENGTH": {"value": 26, "type": int},
+    "LOOKBACK": {"value": 28, "type": int},
+    "SMOOTHING": {"value": 18, "type": int},
+    "LAG_GAMMA": {"value": 0.19584249210273288, "type": float},
+    "LAG_ADAPTIVE": {"value": 55, "type": int}
 }
+
+
 
 # ==========================================
 # 2. DATA LOADING

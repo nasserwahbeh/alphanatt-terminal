@@ -38,13 +38,14 @@ BYBIT_ASSETS = {
 
 ALL_ASSETS = {**BINANCE_ASSETS, **BYBIT_ASSETS}
 
+#53,26,28,18,0.19584249210273288,55       12%           56k profit       1.84                 2.42           39% dd
 # --- PARAMETERS ---
-HURST_LENGTH = 46
-MOMENTUM_LENGTH = 22    
-LOOKBACK = 21
-SMOOTHING = 16
-LAG_GAMMA = 0.2803932015572149
-LAG_ADAPTIVE = 59
+HURST_LENGTH = 53
+MOMENTUM_LENGTH = 26    
+LOOKBACK = 28
+SMOOTHING = 18
+LAG_GAMMA = 0.19584249210273288
+LAG_ADAPTIVE = 55
 
 def fetch_total_data(url):
     """Fetch TOTAL market cap data from Google Sheet CSV export."""
