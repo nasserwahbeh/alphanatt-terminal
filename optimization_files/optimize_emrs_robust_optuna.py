@@ -26,7 +26,7 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 # ==========================================
 DOWNLOAD_START = "2019-06-01"
 OPTIMIZE_FROM = "2020-01-01"
-N_TRIALS = 250 
+N_TRIALS = 100 
 SHEET_URL = "https://docs.google.com/spreadsheets/d/1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo/export?format=csv"
 
 # Binance symbols
@@ -605,14 +605,15 @@ if __name__ == "__main__":
     # Quick sanity test with user's known-good parameters
     print("\n--- 2. Sanity Test ---")
     test_params = {
-        "hurst_length": 49,
-        "momentum_length": 25,
-        "lookback": 32,
-        "smoothing": 24,
-        "lag_gamma": 0.24599580192693182,
-        "lag_adaptive": 60
+        "hurst_length": 53,
+        "momentum_length": 26,
+        "lookback": 28,
+        "smoothing": 18,
+        "lag_gamma": 0.19584249210273288,
+        "lag_adaptive": 55
     }
-    
+
+
     print(f"Running test with known-good params: {test_params}")
     test_result = run_simulation(aligned, crypto_cols, **test_params, debug=True)
     print(f"Test result: {test_result}")
@@ -653,9 +654,9 @@ if __name__ == "__main__":
         else:
             cv = 0.5 
             
-        return net_profit, cv
+        return net_profit, cv, max_dd
     
-    study = optuna.create_study(directions=['maximize', 'minimize'])
+    study = optuna.create_study(directions=['maximize', 'minimize', 'minimize'])
     study.optimize(objective, n_trials=N_TRIALS, show_progress_bar=True)
     
     # Results
@@ -670,8 +671,8 @@ if __name__ == "__main__":
         
         print("\nTop 10 solutions:")
         for i, trial in enumerate(sorted_trials[:10]):
-            profit, cv = trial.values[0], trial.values[1]
-            print(f"  {i+1}. Trial {trial.number}: {profit:.1f}% profit, CV={cv:.2%}")
+            profit, cv, max_dd = trial.values[0], trial.values[1], trial.values[2]
+            print(f"  {i+1}. Trial {trial.number}: {profit:.1f}% profit, CV={cv:.2%}, DD={max_dd:.1%}")
             print(f"     Params: {trial.params}")
         
         # Best overall
@@ -679,11 +680,12 @@ if __name__ == "__main__":
         print(f"\n✅ Best Solution: Trial {best.number}")
         print(f"   Profit: {best.values[0]:.1f}%")
         print(f"   CV: {best.values[1]:.2%}")
+        print(f"   DD: {best.values[2]:.1%}")
         print(f"   Params: {best.params}")
         
         # Save results
         results_df = pd.DataFrame([
-            {'Trial': t.number, 'Profit': t.values[0], 'CV': t.values[1], **t.params} 
+            {'Trial': t.number, 'Profit': t.values[0], 'CV': t.values[1], 'DD': t.values[2], **t.params} 
             for t in sorted_trials
         ])
         results_df.to_csv('emrs_pareto_solutions.csv', index=False)
