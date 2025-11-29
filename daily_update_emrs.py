@@ -377,7 +377,8 @@ def run_update():
                     signal = asset
                     hold_today = asset
                     break
-        elif gold_up:
+        
+        if (signal == "CASH" or signal =="GOLD")and gold_up:
             signal = "GOLD"
             hold_today = "GOLD"
         
