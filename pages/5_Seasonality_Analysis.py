@@ -49,8 +49,17 @@ def get_btc_data():
             elif 'Close' in df.columns.get_level_values(1):
                 df.columns = df.columns.get_level_values(1)
         
-        # Normalize headers
-        df = df.rename(columns={"Close": "close", "Open": "open", "High": "high", "Low": "low", "Adj Close": "close"})
+        # Handle columns to avoid duplicates (Close vs Adj Close)
+        if 'Adj Close' in df.columns:
+            df = df.drop(columns=['Close'], errors='ignore') # Drop Close if Adj Close exists
+            df = df.rename(columns={"Adj Close": "close"})
+        else:
+            df = df.rename(columns={"Close": "close"})
+            
+        df = df.rename(columns={"Open": "open", "High": "high", "Low": "low"})
+        
+        # Ensure we don't have duplicate columns if something went wrong
+        df = df.loc[:, ~df.columns.duplicated()]
         
     except Exception as e:
         print(f"YFinance failed: {e}")
@@ -144,14 +153,19 @@ with col4:
     st.markdown("<br>", unsafe_allow_html=True)
     show_average = st.toggle("Show Average Line", value=True)
 
+# Exclude Years (Full width below)
+all_years = sorted(df_raw.index.year.unique().tolist(), reverse=True)
+exclude_years = st.multiselect("Exclude Specific Years", all_years, default=[])
+
 # --- LOGIC ---
 df_month = df_raw[df_raw.index.month == selected_month].copy()
 df_month['Year'] = df_month.index.year
 df_month['Day'] = df_month.index.day
 
-# Filter years based on years_back
+# Filter years based on years_back AND exclude_years
 current_year = datetime.now().year
-available_years = sorted(df_month['Year'].unique())
+available_years = sorted([y for y in df_month['Year'].unique() if y not in exclude_years])
+
 if len(available_years) > years_back:
     years_to_plot = available_years[-years_back:]
 else:
@@ -253,18 +267,6 @@ if show_average:
             font=dict(color=avg_color, size=10, weight="bold")
         )
 
-# Month Name Label (Bottom Center)
-fig_season.add_annotation(
-    x=15, # Approx center of 30 days
-    y=0,
-    xref="x",
-    yref="paper",
-    text=selected_month_name,
-    showarrow=False,
-    font=dict(color="rgba(255,255,255,0.1)", size=80, weight="bold"),
-    yanchor="bottom"
-)
-
 # Layout Updates
 fig_season.update_layout(
     height=600,
@@ -286,7 +288,17 @@ fig_season.update_layout(
     ),
     hovermode="x unified",
     margin=dict(l=0, r=40, t=30, b=0),
-    showlegend=False
+    showlegend=False,
+    annotations=list(fig_season.layout.annotations) + [
+        dict(
+            text="AlphaNatt",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5,
+            showarrow=False,
+            font=dict(size=90, color='rgba(255, 255, 255, 0.06)', family="Inter, sans-serif"),
+            textangle=0
+        )
+    ]
 )
 
 st.plotly_chart(fig_season, use_container_width=True)
@@ -304,14 +316,23 @@ df_monthly = df_monthly.to_frame(name='Return')
 df_monthly['Year'] = df_monthly.index.year
 df_monthly['Month'] = df_monthly.index.month
 
-pivot_df = df_monthly.pivot(index='Year', columns='Month', values='Return').sort_index(ascending=False)
+pivot_df = df_monthly.pivot(index='Year', columns='Month', values='Return').sort_index(ascending=True)
 avg_row = pivot_df.mean()
 median_row = pivot_df.median()
 
+# Combine Data for Single Heatmap
+# Convert index to string for consistency
+pivot_df.index = pivot_df.index.astype(str)
+combined_df = pivot_df.copy()
+
+# Append Average and Median
+combined_df.loc['Average'] = avg_row
+combined_df.loc['Median'] = median_row
+
 # Layout Data
-years_y = pivot_df.index.tolist()
+years_y = combined_df.index.tolist()
 months_x = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-z_values = pivot_df.values
+z_values = combined_df.values
 
 # Text formatting
 text_template = []
@@ -327,25 +348,8 @@ fig_heat.add_trace(go.Heatmap(
     text=text_template,
     texttemplate="%{text}",
     textfont={"size": 11},
-    colorscale=[[0, "#ff4d4d"], [0.5, "#1e1e1e"], [1, "#22c55e"]], # Red -> Dark -> Green
-    zmid=0, zmax=40, zmin=-40,
-    xgap=2, ygap=2,
-    showscale=False,
-    hovertemplate="<b>%{y} %{x}</b><br>Return: %{z:.2f}%<extra></extra>"
-))
-
-# Stats (Avg/Median)
-stats_z = np.vstack([avg_row.values, median_row.values])
-stats_text = [[f"{v:+.2f}%" if not np.isnan(v) else "" for v in r] for r in stats_z]
-
-fig_heat.add_trace(go.Heatmap(
-    z=stats_z,
-    x=months_x,
-    y=["Average", "Median"],
-    text=stats_text,
-    texttemplate="%{text}",
-    textfont={"size": 11},
-    colorscale=[[0, "#ff4d4d"], [0.5, "#1e1e1e"], [1, "#22c55e"]],
+    # Brand Colors: Rose-500 (#f43f5e) -> Slate-900 (#0f172a) -> Cyan-400 (#22d3ee)
+    colorscale=[[0, "#f43f5e"], [0.5, "#0f172a"], [1, "#22d3ee"]], 
     zmid=0, zmax=40, zmin=-40,
     xgap=2, ygap=2,
     showscale=False,
