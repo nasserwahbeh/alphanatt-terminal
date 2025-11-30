@@ -20,11 +20,9 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- AUTO-REFRESH SETTINGS ---
+# --- SETTINGS ---
 with st.sidebar:
     st.header("⚙️ Settings")
-    auto_refresh = st.toggle("🔴 Live Updates", value=True, help="Automatically refresh data")
-    refresh_rate = st.slider("Poll Interval (s)", 1, 300, 60)
     if st.button("🔄 Force Refresh"):
         st.cache_data.clear()
         st.rerun()
@@ -242,8 +240,3 @@ if not raw_df.empty:
         yaxis=dict(gridcolor='rgba(255,255,255,0.05)')
     )
     st.plotly_chart(osc, use_container_width=True, config={'displayModeBar': False})
-
-# --- AUTO-REFRESH LOOP (Bottom of script) ---
-if auto_refresh:
-    time.sleep(refresh_rate)
-    st.rerun()
