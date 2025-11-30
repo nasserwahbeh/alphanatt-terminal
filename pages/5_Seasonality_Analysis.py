@@ -108,7 +108,7 @@ st.markdown(f"""
         <div class="top-right-info">
             <div class="live-indicator">
                 <div class="ping-dot"></div>
-                <span>Daily Data</span>
+                <span>Live Model</span>
             </div>
             <div class="update-text">Upd: {current_date} UTC</div>
         </div>
@@ -125,7 +125,7 @@ st.markdown("---")
 st.markdown("### 🗓️ Seasonal Performance Analyzer")
 
 # --- CONTROLS ---
-col1, col2, col3 = st.columns([1, 2, 1])
+col1, col2, col3, col4 = st.columns([1, 1, 1, 1])
 
 with col1:
     month_names = list(calendar.month_name)[1:]
@@ -134,23 +134,33 @@ with col1:
     selected_month = month_names.index(selected_month_name) + 1
 
 with col2:
-    all_years = sorted(df_raw.index.year.unique().tolist(), reverse=True)
-    exclude_years = st.multiselect("Exclude Years (Top Chart Only)", all_years, default=[])
+    years_back = st.slider("Years to Display", min_value=1, max_value=20, value=10)
 
 with col3:
-    st.markdown("<br>", unsafe_allow_html=True) # Align with dropdowns
+    st.markdown("<br>", unsafe_allow_html=True)
     normalize = st.toggle("Normalize to 100", value=True)
+
+with col4:
+    st.markdown("<br>", unsafe_allow_html=True)
+    show_average = st.toggle("Show Average Line", value=True)
 
 # --- LOGIC ---
 df_month = df_raw[df_raw.index.month == selected_month].copy()
 df_month['Year'] = df_month.index.year
 df_month['Day'] = df_month.index.day
 
+# Filter years based on years_back
+current_year = datetime.now().year
+available_years = sorted(df_month['Year'].unique())
+if len(available_years) > years_back:
+    years_to_plot = available_years[-years_back:]
+else:
+    years_to_plot = available_years
+
 seasonal_data = {}
 max_days = 0
-valid_years = [y for y in all_years if y not in exclude_years]
 
-for year in valid_years:
+for year in years_to_plot:
     year_data = df_month[df_month['Year'] == year]['close']
     if len(year_data) > 0:
         values = year_data.values
@@ -163,60 +173,120 @@ for year in valid_years:
 # --- PLOTTING ---
 fig_season = go.Figure()
 
-# Helper for Gradient Colors (Light Blue -> Dark Blue)
-def get_color(index, total):
-    if total <= 1: return "rgb(34, 211, 238)"
+# Helper for Gradient Colors (Oldest: Light Blue -> Newest: Dark Blue)
+def get_gradient_color(index, total):
+    if total <= 1: return "rgb(13, 71, 161)"
     ratio = index / (total - 1)
-    # Interpolate: 100,181,246 (Light) -> 13,71,161 (Dark)
-    r = 100 + (13 - 100) * ratio
-    g = 181 + (71 - 181) * ratio
-    b = 246 + (161 - 246) * ratio
-    return f"rgba({r},{g},{b}, 0.6)"
+    
+    r1, g1, b1 = 100, 181, 246
+    r2, g2, b2 = 13, 71, 161
+    
+    r = r1 * (1 - ratio) + r2 * ratio
+    g = g1 * (1 - ratio) + g2 * ratio
+    b = b1 * (1 - ratio) + b2 * ratio
+    
+    return f"rgba({int(r)},{int(g)},{int(b)}, 0.6)"
 
 # Calculate Average
-avg_curve = np.zeros(max_days)
-counts = np.zeros(max_days)
+avg_sums = np.zeros(31) # Max 31 days
+avg_counts = np.zeros(31)
 years_sorted = sorted(seasonal_data.keys())
 
+# Plot Years
 for i, year in enumerate(years_sorted):
     data = seasonal_data[year]
-    color = get_color(i, len(years_sorted))
-    is_current = (year == datetime.now().year)
+    color = get_gradient_color(i, len(years_sorted))
     
     fig_season.add_trace(go.Scatter(
         y=data,
+        x=list(range(1, len(data) + 1)),
         name=str(year),
         mode='lines',
-        line=dict(color="#ffffff" if is_current else color, width=3 if is_current else 1.5),
-        opacity=1.0 if is_current else 0.5,
+        line=dict(color=color, width=1.5),
         hovertemplate=f"<b>{year}</b>: %{{y:.2f}}<extra></extra>"
     ))
     
+    # Add to average
     for d in range(len(data)):
-        avg_curve[d] += data[d]
-        counts[d] += 1
+        if d < 31:
+            avg_sums[d] += data[d]
+            avg_counts[d] += 1
+            
+    # Year Label (Legend on chart)
+    if len(data) > 0:
+        fig_season.add_annotation(
+            x=len(data),
+            y=data[-1],
+            text=str(year),
+            xanchor="left",
+            yanchor="middle",
+            showarrow=False,
+            font=dict(color=color, size=10)
+        )
 
-final_avg = [avg_curve[d] / counts[d] for d in range(max_days) if counts[d] > 0]
+# Plot Average
+if show_average:
+    final_avg = []
+    for d in range(31):
+        if avg_counts[d] > 0:
+            final_avg.append(avg_sums[d] / avg_counts[d])
+    
+    if final_avg:
+        avg_color = "#FF019A"
+        fig_season.add_trace(go.Scatter(
+            y=final_avg,
+            x=list(range(1, len(final_avg) + 1)),
+            name="AVERAGE",
+            mode='lines',
+            line=dict(color=avg_color, width=3),
+            hovertemplate="<b>AVG</b>: %{y:.2f}<extra></extra>"
+        ))
+        
+        # AVG Label
+        fig_season.add_annotation(
+            x=len(final_avg),
+            y=final_avg[-1],
+            text="AVG",
+            xanchor="left",
+            yanchor="middle",
+            showarrow=False,
+            font=dict(color=avg_color, size=10, weight="bold")
+        )
 
-# Average Line
-fig_season.add_trace(go.Scatter(
-    y=final_avg,
-    name="AVERAGE",
-    mode='lines',
-    line=dict(color='#FF019A', width=4),
-    hovertemplate="<b>AVG</b>: %{y:.2f}<extra></extra>"
-))
+# Month Name Label (Bottom Center)
+fig_season.add_annotation(
+    x=15, # Approx center of 30 days
+    y=0,
+    xref="x",
+    yref="paper",
+    text=selected_month_name,
+    showarrow=False,
+    font=dict(color="rgba(255,255,255,0.1)", size=80, weight="bold"),
+    yanchor="bottom"
+)
 
+# Layout Updates
 fig_season.update_layout(
-    height=500,
+    height=600,
     template="plotly_dark",
     paper_bgcolor='rgba(0,0,0,0)',
     plot_bgcolor='rgba(0,0,0,0)',
-    xaxis=dict(title="Day of Month", showgrid=False, gridcolor='rgba(255,255,255,0.1)'),
-    yaxis=dict(title="Normalized (Base=100)" if normalize else "Price", showgrid=True, gridcolor='rgba(255,255,255,0.1)'),
+    xaxis=dict(
+        title="Day of Month", 
+        showgrid=False, 
+        gridcolor='rgba(255,255,255,0.1)',
+        dtick=1,
+        range=[0.5, 32]
+    ),
+    yaxis=dict(
+        title="Normalized (Base=100)" if normalize else "Price", 
+        showgrid=True, 
+        gridcolor='rgba(255,255,255,0.1)',
+        zeroline=False
+    ),
     hovermode="x unified",
-    margin=dict(l=0, r=0, t=30, b=0),
-    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+    margin=dict(l=0, r=40, t=30, b=0),
+    showlegend=False
 )
 
 st.plotly_chart(fig_season, use_container_width=True)
