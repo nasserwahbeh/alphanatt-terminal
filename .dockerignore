@@ -1,0 +1,30 @@
+# .dockerignore
+.git
+.gitignore
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+env
+venv
+pip-log.txt
+pip-delete-this-directory.txt
+.tox
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.pytest_cache
+.vscode
+.idea
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+# Exclude local data files if you don't want them baked into the image (optional, keeping for now based on user context)
+# backtest_results.csv 
