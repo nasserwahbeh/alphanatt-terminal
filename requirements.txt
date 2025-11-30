@@ -2,7 +2,7 @@ streamlit
 pandas
 numpy<2.0.0
 yfinance
-https://github.com/twopirllc/pandas-ta/archive/refs/heads/development.zip
+https://github.com/aarigs/pandas-ta/archive/master.zip
 plotly
 tqdm
 scikit-learn
