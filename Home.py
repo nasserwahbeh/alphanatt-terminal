@@ -21,7 +21,7 @@ import atexit
 
 def start_scheduler():
     scheduler = BackgroundScheduler()
-    # Run every day at 00:00 UTC
+    # Run every day at 00:01 UTC
     scheduler.add_job(run_update, 'cron', hour=0, minute=0, timezone='UTC')
     scheduler.start()
     # Shut down the scheduler when exiting the app

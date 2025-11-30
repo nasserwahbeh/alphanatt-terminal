@@ -8,6 +8,9 @@ import time
 from datetime import datetime, timedelta, timezone
 import io
 import requests
+import os
+import base64
+import json
 
 warnings.filterwarnings("ignore")
 
@@ -140,6 +143,7 @@ def fetch_all_data():
         except Exception as e:
             print(f"    ERROR {name}: {e}")
     
+    # 3. Fetch Bybit Assets
     print("\n--- Fetching from Bybit ---")
     for name, symbol in BYBIT_ASSETS.items():
         try:
@@ -224,6 +228,44 @@ def calculate_hurst_oscillator(series):
 
 def get_binary_trend(series):
     return (calculate_hurst_oscillator(series) > 0).astype(int)
+
+def update_github_file(file_path, content_str):
+    """Updates a file on GitHub using the API."""
+    token = os.getenv("GITHUB_TOKEN")
+    if not token:
+        print("WARNING: No GITHUB_TOKEN found. Cannot push to GitHub.")
+        return
+
+    repo = "nasserwahbeh/alphanatt-terminal"
+    path = file_path
+    url = f"https://api.github.com/repos/{repo}/contents/{path}"
+    headers = {
+        "Authorization": f"token {token}",
+        "Accept": "application/vnd.github.v3+json"
+    }
+
+    # 1. Get current SHA
+    r = requests.get(url, headers=headers)
+    if r.status_code != 200:
+        print(f"Error fetching file info: {r.status_code} {r.text}")
+        return
+    sha = r.json().get("sha")
+
+    # 2. Prepare payload
+    content_b64 = base64.b64encode(content_str.encode("utf-8")).decode("utf-8")
+    data = {
+        "message": f"Auto-update {file_path}",
+        "content": content_b64,
+        "sha": sha,
+        "branch": "main"
+    }
+
+    # 3. Push update
+    r = requests.put(url, headers=headers, json=data)
+    if r.status_code == 200:
+        print(f"Successfully pushed {file_path} to GitHub.")
+    else:
+        print(f"Error pushing to GitHub: {r.status_code} {r.text}")
 
 def run_update():
     now_utc = datetime.now(timezone.utc)
@@ -411,6 +453,11 @@ def run_update():
     print(f"CSV ends at:       {export_df.index[-1].date()}")
     print(f"Today's signal:    {export_df['State'].iloc[-1]}")
     print(f"Signal uses data from: {yesterday_utc} (confirmed)")
+    
+    # --- PUSH TO GITHUB ---
+    print("\nPushing updated CSV to GitHub...")
+    csv_content = export_df.to_csv()
+    update_github_file(CSV_FILENAME, csv_content)
 
 if __name__ == "__main__":
     run_update()
