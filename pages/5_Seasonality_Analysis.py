@@ -15,19 +15,6 @@ try:
 except ImportError:
     def inject_custom_css():
         pass # Fallback
-
-# --- PAGE CONFIG ---
-st.set_page_config(
-    page_title="Seasonality | AlphaNatt",
-    page_icon="📅",
-    layout="wide",
-    initial_sidebar_state="collapsed"
-)
-
-inject_custom_css()
-
-# --- ROBUST DATA LOADER ---
-@st.cache_data(ttl=3600)
 def get_btc_data():
     """
     Robust fetcher: Tries yfinance first, handles MultiIndex structure issues,

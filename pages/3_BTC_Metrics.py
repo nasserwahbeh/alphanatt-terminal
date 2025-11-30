@@ -12,19 +12,6 @@ import os
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
-
-# --- PAGE CONFIG ---
-st.set_page_config(
-    page_title="BTC Metrics | AlphaNatt",
-    page_icon=" ",
-    layout="wide",
-    initial_sidebar_state="collapsed"
-)
-
-# --- INJECT THEME ---
-inject_custom_css()
-
-# --- CUSTOM CSS ---
 st.markdown("""
 <style>
     /* Global Font */

@@ -1,24 +1,5 @@
 import streamlit as st
 import sys
-import os
-
-# --- PATH SETUP ---
-sys.path.append(os.path.abspath(os.path.dirname(__file__)))
-from utils import inject_custom_css
-
-# --- PAGE CONFIG ---
-st.set_page_config(
-    page_title="AlphaNatt Terminal",
-    page_icon="💠", 
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
-
-# --- BACKGROUND SCHEDULER ---
-from apscheduler.schedulers.background import BackgroundScheduler
-from daily_update_emrs import run_update
-import atexit
-
 def start_scheduler():
     scheduler = BackgroundScheduler()
     # Run every day at 00:01 UTC
