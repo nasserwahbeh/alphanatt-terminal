@@ -23,8 +23,8 @@ st.set_page_config(
 # --- AUTO-REFRESH SETTINGS ---
 with st.sidebar:
     st.header("⚙️ Settings")
-    auto_refresh = st.toggle("🔴 Live Updates", value=True, help="Automatically refresh data")
-    refresh_rate = st.slider("Poll Interval (s)", 1, 300, 60)
+    auto_refresh = st.toggle("🔴 Live Updates", value=False, help="Automatically refresh data")
+    refresh_rate = st.slider("Poll Interval (h)", 1, 24, 24)
     if st.button("🔄 Force Refresh"):
         st.cache_data.clear()
         st.rerun()
@@ -245,5 +245,5 @@ if not raw_df.empty:
 
 # --- AUTO-REFRESH LOOP (Bottom of script) ---
 if auto_refresh:
-    time.sleep(refresh_rate)
+    time.sleep(refresh_rate*3600)
     st.rerun()

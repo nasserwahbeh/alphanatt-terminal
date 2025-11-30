@@ -28,9 +28,9 @@ GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 # --- SIDEBAR SETTINGS ---
 with st.sidebar:
     st.header("⚙️ Settings")
-    auto_refresh = st.toggle("🔴 Live Updates", value=True, help="Automatically refresh data")
-    refresh_rate = st.slider("Refresh Interval (s)", 10, 300, 60)
-    cache_ttl = st.slider("Cache TTL (s)", 60, 600, 300, help="How long to cache data before fetching fresh")
+    auto_refresh = st.toggle("🔴 Live Updates", value=False, help="Automatically refresh data")
+    refresh_rate = st.slider("Refresh Interval (h)", 1, 24, 24)
+    cache_ttl = st.slider("Cache TTL (h)", 1, 24, 24, help="How long to cache data before fetching fresh")
     
     if st.button("🔄 Force Refresh"):
         st.cache_data.clear()
@@ -191,7 +191,7 @@ if not GITHUB_TOKEN:
     st.error("⚠️ Missing `GITHUB_TOKEN` in Streamlit secrets.")
     st.stop()
 
-cache_key = int(time.time() // cache_ttl)
+cache_key = int(time.time() // (cache_ttl*3600))
 df = load_data(GITHUB_RAW_URL, GITHUB_TOKEN, _cache_key=cache_key)
 
 # Crypto states for classification
@@ -503,5 +503,5 @@ with c3:
 
 # --- AUTO-REFRESH ---
 if auto_refresh:
-    time.sleep(refresh_rate)
+    time.sleep(refresh_rate*3600)
     st.rerun()
