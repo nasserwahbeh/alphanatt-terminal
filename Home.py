@@ -14,6 +14,23 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+# --- BACKGROUND SCHEDULER ---
+from apscheduler.schedulers.background import BackgroundScheduler
+from daily_update_emrs import run_update
+import atexit
+
+def start_scheduler():
+    scheduler = BackgroundScheduler()
+    # Run every day at 00:00 UTC
+    scheduler.add_job(run_update, 'cron', hour=0, minute=0, timezone='UTC')
+    scheduler.start()
+    # Shut down the scheduler when exiting the app
+    atexit.register(lambda: scheduler.shutdown())
+
+if "scheduler_started" not in st.session_state:
+    start_scheduler()
+    st.session_state["scheduler_started"] = True
+
 # --- INJECT THEME ---
 inject_custom_css()
 

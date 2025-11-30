@@ -23,7 +23,7 @@ st.set_page_config(
 
 # --- GITHUB CONFIG (PRIVATE REPO) ---
 GITHUB_RAW_URL = "https://raw.githubusercontent.com/nasserwahbeh/alphanatt-terminal/main/backtest_results.csv"
-GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", None)
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 
 # --- SIDEBAR SETTINGS ---
 with st.sidebar:

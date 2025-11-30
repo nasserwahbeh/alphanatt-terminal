@@ -9,3 +9,4 @@ scikit-learn
 ccxt
 requests
 optuna
+APScheduler
