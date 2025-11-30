@@ -21,6 +21,27 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
+# --- GITHUB CONFIG (PRIVATE REPO) ---
+GITHUB_RAW_URL = "https://raw.githubusercontent.com/nasserwahbeh/alphanatt-terminal/main/backtest_results.csv"
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
+
+# --- SIDEBAR SETTINGS ---
+with st.sidebar:
+    st.header("⚙️ Settings")
+    auto_refresh = st.toggle("🔴 Live Updates", value=True, help="Automatically refresh data")
+    refresh_rate = st.slider("Refresh Interval (s)", 10, 300, 60)
+    cache_ttl = st.slider("Cache TTL (s)", 60, 600, 300, help="How long to cache data before fetching fresh")
+    
+    if st.button("🔄 Force Refresh"):
+        st.cache_data.clear()
+        st.rerun()
+    
+    st.markdown("---")
+    st.caption("Data fetched directly from GitHub")
+
+# --- INJECT THEME ---
+inject_custom_css()
+
 # --- PAGE-SPECIFIC CSS ---
 st.markdown("""
 <style>
@@ -170,7 +191,6 @@ if not GITHUB_TOKEN:
     st.error("⚠️ Missing `GITHUB_TOKEN` in Streamlit secrets.")
     st.stop()
 
-cache_ttl = 300
 cache_key = int(time.time() // cache_ttl)
 df = load_data(GITHUB_RAW_URL, GITHUB_TOKEN, _cache_key=cache_key)
 
