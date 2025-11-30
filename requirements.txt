@@ -10,4 +10,3 @@ ccxt
 requests
 optuna
 APScheduler
-bcrypt

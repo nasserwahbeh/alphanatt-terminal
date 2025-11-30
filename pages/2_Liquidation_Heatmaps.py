@@ -15,6 +15,19 @@ from datetime import datetime, timezone
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
 from liquidation_heatmap import calculate_liquidation_heatmap, TIMEFRAMES, SYMBOLS
+
+# --- PAGE CONFIG ---
+st.set_page_config(
+    page_title="Liquidation Heatmaps | AlphaNatt",
+    page_icon=" ",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+# --- INJECT THEME ---
+inject_custom_css()
+
+# --- MINIMAL CSS ---
 st.markdown("""
 <style>
     .metric-card {

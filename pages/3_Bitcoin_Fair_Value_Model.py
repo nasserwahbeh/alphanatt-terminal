@@ -1,3 +1,39 @@
+import streamlit as st
+import pandas as pd
+import numpy as np
+import yfinance as yf
+import plotly.graph_objects as go
+from sklearn.linear_model import LinearRegression
+from sklearn.preprocessing import PolynomialFeatures
+import sys
+import os
+import time
+
+# --- PATH SETUP ---
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
+# --- PAGE CONFIG ---
+st.set_page_config(
+    page_title="BTCFair Value | AlphaNatt", 
+    page_icon=" ", 
+    layout="wide", 
+    initial_sidebar_state="collapsed"
+)
+
+# --- AUTO-REFRESH SETTINGS ---
+with st.sidebar:
+    st.header("⚙️ Settings")
+    auto_refresh = st.toggle("🔴 Live Updates", value=False, help="Automatically refresh data")
+    refresh_rate = st.slider("Poll Interval (h)", 1, 24, 24)
+    if st.button("🔄 Force Refresh"):
+        st.cache_data.clear()
+        st.rerun()
+
+# --- INJECT THEME ---
+from utils import inject_custom_css
+inject_custom_css()
+
+# --- PAGE-SPECIFIC CSS ---
 st.markdown("""
 <style>
     /* Ensure pill container takes full width for this specific layout if needed */

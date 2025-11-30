@@ -17,6 +17,19 @@ from datetime import datetime, timezone
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
 from dca_tool import BitcoinDCATool, fetch_bitcoin_data, MultiSystemValuation, AdaptiveDCAManager
+
+# --- PAGE CONFIG ---
+st.set_page_config(
+    page_title="Bitcoin DCA Engine | AlphaNatt",
+    page_icon=" ",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+# --- INJECT BASE THEME ---
+inject_custom_css()
+
+
 # --- DATA LOADING ---
 @st.cache_data(ttl=3600, show_spinner=False)
 def load_valuation_data():

@@ -12,6 +12,19 @@ from datetime import datetime, timezone
 # --- PATH SETUP ---
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from utils import inject_custom_css
+
+# --- PAGE CONFIG ---
+st.set_page_config(
+    page_title="EMRS | AlphaNatt",
+    page_icon=" ",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+# --- GITHUB CONFIG (PRIVATE REPO) ---
+GITHUB_RAW_URL = "https://raw.githubusercontent.com/nasserwahbeh/alphanatt-terminal/main/backtest_results.csv"
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
+
 # --- SIDEBAR SETTINGS ---
 with st.sidebar:
     st.header("⚙️ Settings")
