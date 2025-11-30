@@ -28,7 +28,7 @@ ASSETS = {
 
 # Parameter sets to evaluate
 PARAMS_LIST = [
-    {'HURST_LENGTH': 46, 'MOMENTUM_LENGTH': 22, 'LOOKBACK': 21, 'SMOOTHING': 16, 'LAG_GAMMA': 0.2803932015572149, 'LAG_ADAPTIVE': 59},
+    {'HURST_LENGTH': 20, 'MOMENTUM_LENGTH': 14, 'LOOKBACK': 50, 'SMOOTHING': 1, 'LAG_GAMMA': 0.5, 'LAG_ADAPTIVE': 20},
 ]
 
 # ==========================================

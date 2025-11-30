@@ -18,6 +18,7 @@ import time
 from datetime import datetime, timedelta, timezone
 import io
 
+
 warnings.filterwarnings("ignore")
 optuna.logging.set_verbosity(optuna.logging.WARNING)
 
@@ -26,7 +27,7 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 # ==========================================
 DOWNLOAD_START = "2019-06-01"
 OPTIMIZE_FROM = "2020-01-01"
-N_TRIALS = 100 
+N_TRIALS = 750 
 SHEET_URL = "https://docs.google.com/spreadsheets/d/1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo/export?format=csv"
 
 # Binance symbols
@@ -628,12 +629,12 @@ if __name__ == "__main__":
     def objective(trial):
         # Search around the known-good parameters
         params = {
-            "hurst_length": trial.suggest_int('hurst_length', 30, 60),
-            "momentum_length": trial.suggest_int('momentum_length', 15, 35),
-            "lookback": trial.suggest_int('lookback', 20, 50),
-            "smoothing": trial.suggest_int('smoothing', 15, 35),
-            "lag_gamma": trial.suggest_float('lag_gamma', 0.15, 0.40),
-            "lag_adaptive": trial.suggest_int('lag_adaptive', 40, 80),
+            "hurst_length": trial.suggest_int('hurst_length', 5, 60),
+            "momentum_length": trial.suggest_int('momentum_length', 5, 100),
+            "lookback": trial.suggest_int('lookback', 5, 100),
+            "smoothing": trial.suggest_int('smoothing', 5, 50),
+            "lag_gamma": trial.suggest_float('lag_gamma', 0.1, 0.99),
+            "lag_adaptive": trial.suggest_int('lag_adaptive', 5, 100),
         }
         
         res = run_simulation(aligned, crypto_cols, **params)
