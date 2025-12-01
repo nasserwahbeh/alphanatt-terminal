@@ -10,3 +10,4 @@ ccxt
 requests
 optuna
 APScheduler
+python-dotenv

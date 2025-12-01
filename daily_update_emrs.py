@@ -11,6 +11,9 @@ import requests
 import os
 import base64
 import json
+from dotenv import load_dotenv
+
+load_dotenv()
 
 warnings.filterwarnings("ignore")
 
