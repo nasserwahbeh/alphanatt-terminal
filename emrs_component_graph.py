@@ -3,7 +3,7 @@ import numpy as np
 import pandas_ta as ta
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-import ccxt
+
 import warnings
 import time
 
@@ -26,62 +26,55 @@ BINANCE_ASSETS = {
 }
 
 # EMRS Parameters
-LAG_GAMMA = 0.19584249210273288
-LAG_ADAPTIVE = 55
-HURST_LENGTH = 53
-MOMENTUM_LENGTH = 26    
-LOOKBACK = 28
-SMOOTHING = 18
+HURST_LENGTH = 20
+MOMENTUM_LENGTH = 14    
+LOOKBACK = 50
+SMOOTHING = 1
+LAG_GAMMA = 0.5
+LAG_ADAPTIVE = 20
 
 # --- DATA FETCHING ---
-def fetch_total_data(url):
-    print(f"\nFetching TOTAL market cap data...")
+# --- DATA FETCHING ---
+def fetch_all_data():
+    """Fetch ALL data from the single Google Sheet CSV."""
+    print(f"Fetching data from Google Sheets...", end=" ", flush=True)
     try:
-        df = pd.read_csv(url)
-        required_cols = ['time', 'close']
-        if not all(col in df.columns for col in required_cols):
-            return None
-        df['timestamp'] = pd.to_datetime(df['time'], unit='s', utc=True)
+        # 1. Read CSV
+        df = pd.read_csv(SHEET_URL)
+        
+        # 2. Rename columns to match system expectations (lowercase -> UPPERCASE)
+        rename_map = {
+            'time': 'timestamp',
+            'total': 'TOTAL',
+            'gold': 'GOLD',
+            'btc': 'BTC',
+            'eth': 'ETH',
+            'sol': 'SOL',
+            'xrp': 'XRP',
+            'bnb': 'BNB',
+            'doge': 'DOGE',
+            'ada': 'ADA',
+            'link': 'LINK',
+            'hype': 'HYPE',
+            'sui': 'SUI'
+        }
+        df.rename(columns=rename_map, inplace=True)
+        
+        # 3. Process Timestamp
+        df['timestamp'] = pd.to_datetime(df['timestamp'], unit='s', utc=True)
         df.set_index('timestamp', inplace=True)
         df.index = df.index.normalize()
-        df.index = df.index.tz_localize(None) 
+        df.index = df.index.tz_localize(None)
+        
+        # 4. Handle duplicates
         df = df[~df.index.duplicated(keep='last')]
-        print(f"    Got {len(df)} rows for TOTAL.")
-        return df['close']
+        
+        print(f"Done. {len(df)} rows.")
+        return df
+        
     except Exception as e:
-        print(f"    ERROR fetching TOTAL: {e}")
-        return None
-
-def fetch_gold_data():
-    print(f"Fetching XAUT/USDT (Gold)...")
-    exchange = ccxt.bybit({'enableRateLimit': True})
-    return fetch_ohlcv_generic(exchange, "XAUT/USDT")
-
-def fetch_ohlcv_generic(exchange, symbol, since_date='2019-01-01'):
-    since_ts = exchange.parse8601(f"{since_date}T00:00:00Z")
-    all_candles = []
-    limit = 1000
-    
-    while True:
-        try:
-            candles = exchange.fetch_ohlcv(symbol, '1d', since=since_ts, limit=limit)
-            if not candles: break
-            all_candles.extend(candles)
-            since_ts = candles[-1][0] + 1
-            if len(candles) < limit: break
-            time.sleep(exchange.rateLimit / 1000)
-        except Exception as e:
-            print(f"    Error fetching {symbol}: {e}")
-            break
-            
-    if not all_candles: return None
-    df = pd.DataFrame(all_candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
-    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
-    df.set_index('timestamp', inplace=True)
-    df.index = df.index.normalize()
-    df.index = df.index.tz_localize(None)
-    df = df[~df.index.duplicated(keep='last')]
-    return df['close']
+        print(f"FAILED ({e})")
+        return pd.DataFrame()
 
 # --- INDICATORS ---
 def get_laguerre_filter(close_series):
@@ -93,7 +86,7 @@ def get_laguerre_filter(close_series):
     final_filter = np.zeros(n)
     error_cov = 1.0
     
-    rolling_std = close_series.rolling(LAG_ADAPTIVE).std().values
+    rolling_std = close_series.rolling(LAG_ADAPTIVE).std(ddof=0).values
     with np.errstate(divide='ignore', invalid='ignore'):
         volatility = np.nan_to_num(rolling_std / prices)
 
@@ -135,8 +128,8 @@ def calculate_hurst_oscillator(series):
         high = series.rolling(scale).max()
         low = series.rolling(scale).min()
         rng = high - low
-        avg_range = rng.rolling(HURST_LENGTH).mean()
-        stdev_val = series.rolling(scale).std()
+        avg_range = rng.rolling(HURST_LENGTH - scale + 1).mean()
+        stdev_val = series.rolling(scale).std(ddof=0)
         with np.errstate(divide='ignore', invalid='ignore'):
             val = np.log(avg_range / stdev_val) / np.log(scale)
         rolling_hurst_sum += val.fillna(0)
@@ -196,17 +189,23 @@ def main():
     print("--- EMRS DASHBOARD GENERATOR ---")
     
     # 1. Fetch Data
-    total_series = fetch_total_data(SHEET_URL)
-    gold_series = fetch_gold_data()
+    df_all = fetch_all_data()
+    if df_all.empty:
+        print("ERROR: No data fetched.")
+        return
+
+    # Fill and filter
+    df_all = df_all.ffill()
     
-    print("Fetching Crypto Assets...")
-    exchange = ccxt.binance({'enableRateLimit': True})
-    crypto_data = {}
-    for name, symbol in BINANCE_ASSETS.items():
-        print(f"  {name}...", end="\r")
-        s = fetch_ohlcv_generic(exchange, symbol, "2023-01-01")
-        if s is not None: crypto_data[name] = s
-    print("\nDone fetching.")
+    # Extract Series
+    total_series = df_all['TOTAL']
+    gold_series = df_all['GOLD']
+    
+    # Crypto Assets
+    crypto_cols = [c for c in df_all.columns if c not in ['TOTAL', 'GOLD']]
+    crypto_data = {col: df_all[col] for col in crypto_cols}
+    
+    print(f"Loaded {len(crypto_cols)} crypto assets.")
 
     # 2. Calculate Indicators
     print("Calculating Indicators...")
@@ -247,10 +246,26 @@ def main():
                 day_scores.append((asset, s, t))
         
         day_scores.sort(key=lambda x: x[1], reverse=True)
-        print(f"{'Rank':<5} {'Asset':<10} {'Score':<10} {'Trend':<5}")
-        print("-" * 35)
+        
+        # Determine selection (Option B: Skip Top, Pick Next Uptrend)
+        selected_asset = None
+        candidates = day_scores[1:]
+        if len(candidates) > 0:
+            for asset, score, trend in candidates:
+                if trend == 1:
+                    selected_asset = asset
+                    break
+        
+        print(f"{'Rank':<5} {'Asset':<10} {'Score':<10} {'Trend':<5} {'Status'}")
+        print("-" * 45)
         for rank, (asset, score, trend) in enumerate(day_scores, 1):
-            print(f"{rank:<5} {asset:<10} {score:<10.2f} {trend:<5}")
+            status = ""
+            if asset == selected_asset:
+                status = "<-- PICK"
+            elif rank == 1:
+                status = "(Skipped Top)"
+            
+            print(f"{rank:<5} {asset:<10} {score:<10.2f} {trend:<5} {status}")
 
     # 4. Generate Plot
     print("\nGenerating Dashboard Plot...")

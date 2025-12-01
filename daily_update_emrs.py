@@ -1,162 +1,83 @@
+
 import numpy as np
 import pandas as pd
-import ccxt
 import pandas_ta as ta
-from tqdm import tqdm
-import warnings
-import time
-from datetime import datetime, timedelta, timezone
-import io
-import requests
 import os
+import requests
 import base64
 import json
+from datetime import datetime, timedelta, timezone
+from tqdm import tqdm
 from dotenv import load_dotenv
 
+# Load environment variables
 load_dotenv()
 
-warnings.filterwarnings("ignore")
-
-# --- CONFIGURATION ---
-CSV_FILENAME = "backtest_results.csv"
+# ==========================================
+# 1. CONFIGURATION
+# ==========================================
 DOWNLOAD_START_DATE = "2019-06-01"
+CSV_FILENAME = "backtest_results.csv"
 SHEET_URL = "https://docs.google.com/spreadsheets/d/1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo/export?format=csv"
 
-# Binance symbols (Tradable Assets)
-# Note: BTC is kept here as a tradable asset, but removed as the "Market Index"
-BINANCE_ASSETS = {
-    "BTC": "BTC/USDT",
-    "ETH": "ETH/USDT",
-    "SOL": "SOL/USDT",
-    "XRP": "XRP/USDT",
-    "BNB": "BNB/USDT",
-    "DOGE": "DOGE/USDT",
-    "ADA": "ADA/USDT",
-    "LINK": "LINK/USDT",
-    "HYPE": "HYPE/USDT",
-    "SUI": "SUI/USDT",
-}
+# Trading System Parameters
+HURST_LENGTH = 20
+MOMENTUM_LENGTH = 14
+LOOKBACK = 50
+SMOOTHING = 1
+LAG_GAMMA = 0.5
+LAG_ADAPTIVE = 20
 
-# Bybit for XAUT (has XAUT/USDT)
-BYBIT_ASSETS = {
-    "GOLD": "XAUT/USDT",
-}
+ALL_ASSETS = [
+    "BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "LINK", "HYPE", "SUI", "GOLD"
+]
 
-ALL_ASSETS = {**BINANCE_ASSETS, **BYBIT_ASSETS}
-
-#53,26,28,18,0.19584249210273288,55       12%           56k profit       1.84                 2.42           39% dd
-# --- PARAMETERS ---
-HURST_LENGTH = 53
-MOMENTUM_LENGTH = 26    
-LOOKBACK = 28
-SMOOTHING = 18
-LAG_GAMMA = 0.19584249210273288
-LAG_ADAPTIVE = 55
-
-def fetch_total_data(url):
-    """Fetch TOTAL market cap data from Google Sheet CSV export."""
-    print(f"\nFetching TOTAL market cap data from Google Sheets...")
-    try:
-        # Use pandas to read directly from the URL
-        df = pd.read_csv(url)
-        
-        # Ensure required columns exist
-        required_cols = ['time', 'close']
-        if not all(col in df.columns for col in required_cols):
-            print("ERROR: Google Sheet missing 'time' or 'close' columns")
-            return None
-
-        # Convert Unix timestamp (seconds) to Datetime
-        # The webhook sends seconds, and your historical data should be seconds
-        df['timestamp'] = pd.to_datetime(df['time'], unit='s', utc=True)
-        
-        # Set index and normalize to midnight UTC to match CCXT
-        df.set_index('timestamp', inplace=True)
-        df.index = df.index.normalize()
-        df.index = df.index.tz_localize(None) # Remove tz info to match ccxt structure
-        
-        # Handle duplicates (keep last update)
-        df = df[~df.index.duplicated(keep='last')]
-        
-        print(f"    Got {len(df)} rows for TOTAL. Range: {df.index[0].date()} to {df.index[-1].date()}")
-        return df['close']
-        
-    except Exception as e:
-        print(f"    ERROR fetching TOTAL data: {e}")
-        return None
-
-def fetch_ohlcv_full(exchange, symbol, timeframe='1d', since_date='2019-01-01'):
-    """Fetch full OHLCV history by paginating."""
-    since_ts = exchange.parse8601(f"{since_date}T00:00:00Z")
-    all_candles = []
-    limit = 1000
-    
-    print(f"  Fetching {symbol} from {exchange.id}...")
-    
-    while True:
-        try:
-            candles = exchange.fetch_ohlcv(symbol, timeframe, since=since_ts, limit=limit)
-            if not candles:
-                break
-            all_candles.extend(candles)
-            last_ts = candles[-1][0]
-            since_ts = last_ts + 1
-            if len(candles) < limit:
-                break
-            time.sleep(exchange.rateLimit / 1000)
-        except Exception as e:
-            print(f"    Error fetching {symbol}: {e}")
-            break
-    
-    if not all_candles:
-        return None
-        
-    df = pd.DataFrame(all_candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
-    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
-    df.set_index('timestamp', inplace=True)
-    df.index = df.index.normalize()
-    df.index = df.index.tz_localize(None)
-    df = df[~df.index.duplicated(keep='last')]
-    
-    # print(f"    Got {len(df)} candles from {df.index[0].date()} to {df.index[-1].date()}")
-    return df['close']
+# ==========================================
+# 2. DATA LOADING
+# ==========================================
 
 def fetch_all_data():
-    """Fetch data from Binance, Bybit, and Google Sheets (TOTAL)."""
-    print("Initializing exchanges...")
-    binance = ccxt.binance({'enableRateLimit': True})
-    bybit = ccxt.bybit({'enableRateLimit': True})
-    
-    all_closes = {}
-    
-    # 1. Fetch TOTAL from Google Sheet
-    total_series = fetch_total_data(SHEET_URL)
-    if total_series is not None:
-        all_closes['TOTAL'] = total_series
-    else:
-        print("CRITICAL WARNING: Could not fetch TOTAL data. System will fail.")
-    
-    # 2. Fetch Crypto Assets
-    print("\n--- Fetching from Binance ---")
-    for name, symbol in BINANCE_ASSETS.items():
-        try:
-            close_series = fetch_ohlcv_full(binance, symbol, '1d', DOWNLOAD_START_DATE)
-            if close_series is not None and len(close_series) > 0:
-                all_closes[name] = close_series
-        except Exception as e:
-            print(f"    ERROR {name}: {e}")
-    
-    # 3. Fetch Bybit Assets
-    print("\n--- Fetching from Bybit ---")
-    for name, symbol in BYBIT_ASSETS.items():
-        try:
-            close_series = fetch_ohlcv_full(bybit, symbol, '1d', DOWNLOAD_START_DATE)
-            if close_series is not None and len(close_series) > 0:
-                all_closes[name] = close_series
-        except Exception as e:
-            print(f"    ERROR {name}: {e}")
-    
-    return pd.DataFrame(all_closes)
+    """Fetch ALL data from the single Google Sheet CSV."""
+    print(f"Fetching data from Google Sheets...", end=" ", flush=True)
+    try:
+        # 1. Read CSV
+        df = pd.read_csv(SHEET_URL)
+        
+        # 2. Rename columns to match system expectations (lowercase -> UPPERCASE)
+        rename_map = {
+            'time': 'timestamp',
+            'total': 'TOTAL',
+            'gold': 'GOLD',
+            'btc': 'BTC',
+            'eth': 'ETH',
+            'sol': 'SOL',
+            'xrp': 'XRP',
+            'bnb': 'BNB',
+            'doge': 'DOGE',
+            'ada': 'ADA',
+            'link': 'LINK',
+            'hype': 'HYPE',
+            'sui': 'SUI'
+        }
+        df.rename(columns=rename_map, inplace=True)
+        
+        # 3. Process Timestamp
+        df['timestamp'] = pd.to_datetime(df['timestamp'], unit='s', utc=True)
+        df.set_index('timestamp', inplace=True)
+        df.index = df.index.normalize()
+        df.index = df.index.tz_localize(None)
+        
+        # 4. Handle duplicates
+        df = df[~df.index.duplicated(keep='last')]
+        
+        # 5. Ensure all expected columns exist
+        print(f"    Columns found: {df.columns.tolist()}")
+        
+        return df
+        
+    except Exception as e:
+        print(f"    CRITICAL ERROR fetching data: {e}")
+        return pd.DataFrame()
 
 def calc_laguerre_adaptive(close_series):
     prices = close_series.values
@@ -167,7 +88,7 @@ def calc_laguerre_adaptive(close_series):
     final_filter = np.zeros(n)
     error_cov = 1.0
     
-    rolling_std = close_series.rolling(LAG_ADAPTIVE).std().values
+    rolling_std = close_series.rolling(LAG_ADAPTIVE).std(ddof=0).values
     with np.errstate(divide='ignore', invalid='ignore'):
         volatility = np.nan_to_num(rolling_std / prices)
 
@@ -208,8 +129,8 @@ def calculate_hurst_oscillator(series):
         high = series.rolling(scale).max()
         low = series.rolling(scale).min()
         rng = high - low
-        avg_range = rng.rolling(HURST_LENGTH).mean()
-        stdev_val = series.rolling(scale).std()
+        avg_range = rng.rolling(HURST_LENGTH - scale + 1).mean()
+        stdev_val = series.rolling(scale).std(ddof=0)
         
         with np.errstate(divide='ignore', invalid='ignore'):
             val = np.log(avg_range / stdev_val) / np.log(scale)
@@ -342,7 +263,7 @@ def run_update():
     print("\nRunning simulation...")
     
     dates = aligned.index
-    BUFFER = LOOKBACK + HURST_LENGTH + 20
+    BUFFER = 60  # Reduced from 90 to start closer to Pine
     
     risk_on_arr = market_risk_on.values
     gold_lag_arr = gold_laguerre.values
@@ -357,13 +278,18 @@ def run_update():
     rows = []
     
     for i in tqdm(range(len(dates)), desc="Sim"):
-        # Need i >= 2 to calculate returns (need i-1 and i-2)
-        # Need i-1 >= BUFFER to have valid indicators at i-1
+        # BTC Benchmark (Calculate from Day 1)
+        if i > 0 and "BTC" in price:
+            bp1 = price["BTC"][i]
+            bp2 = price["BTC"][i-1]
+            if bp2 > 0 and not np.isnan(bp1) and not np.isnan(bp2):
+                btc_eq *= (1 + (bp1 - bp2) / bp2)
+
         if i < 2 or (i - 1) < BUFFER:
             rows.append({
                 'Date': dates[i],
                 'System_Equity': 1.0,
-                'BTC_Equity': 1.0,
+                'BTC_Equity': btc_eq,
                 'State': 'WARMUP'
             })
             continue
@@ -376,19 +302,12 @@ def run_update():
                 ret = (p1 - p2) / p2
                 equity *= (1 + ret)
         
-        # BTC benchmark
-        if "BTC" in price:
-            bp1 = price["BTC"][i-1]
-            bp2 = price["BTC"][i-2]
-            if bp2 > 0 and not np.isnan(bp1) and not np.isnan(bp2):
-                btc_eq *= (1 + (bp1 - bp2) / bp2)
-        
         # SIGNAL GENERATION (Using i-1 data)
         valid_assets = []
         for a in crypto_cols:
-            if i - 1 >= 50:
+            if i - 1 >= 2:
                 p_now = price[a][i-1]
-                p_ago = price[a][i-1-50]
+                p_ago = price[a][i-1-2]
                 if not np.isnan(p_now) and not np.isnan(p_ago):
                     valid_assets.append(a)
         

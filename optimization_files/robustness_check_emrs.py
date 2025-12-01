@@ -1,51 +1,30 @@
 """
 EMRS Robustness Check - TOTAL Index Version
-- Market Index: TOTAL (from Google Sheet)
-- Market Risk calculated on TOTAL
-- Uses CCXT (Binance/Bybit) for tradable assets
-- Robustness logic: Perturbs best parameters to check for overfitting
+- Uses Google Sheet CSV for all data
+- Matches daily_update_emrs.py logic (Option B: Skip Top Scorer)
 """
 
 import numpy as np
 import pandas as pd
-import ccxt
 import pandas_ta as ta
 from tqdm import tqdm
 import warnings
-import time
-from datetime import datetime, timedelta, timezone
 
 warnings.filterwarnings("ignore")
 
 # ==========================================
-# 1. CONFIGURATION & BASE PARAMETERS
+# 1. CONFIGURATION
 # ==========================================
 DOWNLOAD_START = "2019-06-01"
-OPTIMIZE_FROM = "2020-01-01"
 SHEET_URL = "https://docs.google.com/spreadsheets/d/1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo/export?format=csv"
 
-# Binance symbols (Tradable)
-BINANCE_ASSETS = {
-    "BTC": "BTC/USDT",
-    "ETH": "ETH/USDT",
-    "SOL": "SOL/USDT",
-    "XRP": "XRP/USDT",
-    "BNB": "BNB/USDT",
-    "DOGE": "DOGE/USDT",
-    "ADA": "ADA/USDT",
-    "LINK": "LINK/USDT",
-    "HYPE": "HYPE/USDT",
-    "SUI": "SUI/USDT",
+ASSETS = {
+    "BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD", "XRP": "XRP-USD",
+    "BNB": "BNB-USD", "DOGE": "DOGE-USD", "ADA": "ADA-USD", "LINK": "LINK-USD",
+    "HYPE": "HYPE32196-USD", "SUI": "SUI-USD", "GOLD": "XAUT-USD"
 }
 
-# Bybit for XAUT (Gold)
-BYBIT_ASSETS = {
-    "GOLD": "XAUT/USDT",
-}
-
-ALL_ASSETS = {**BINANCE_ASSETS, **BYBIT_ASSETS}
-
-# Base parameters (from your Optimization)
+# Base Parameters (from daily_update_emrs.py)
 BASE_PARAMS = {
     "HURST_LENGTH": {"value": 20, "type": int},
     "MOMENTUM_LENGTH": {"value": 14, "type": int},
@@ -55,145 +34,59 @@ BASE_PARAMS = {
     "LAG_ADAPTIVE": {"value": 20, "type": int}
 }
 
-
-#53,26,28,18,0.19584249210273288,55       12%           56k profit       1.84                 2.42           39% dd
-
-
-
 # ==========================================
 # 2. DATA LOADING
 # ==========================================
+print("Fetching data from Google Sheets...", end=" ", flush=True)
 
-def fetch_total_data(url):
-    """Fetch TOTAL market cap data from Google Sheet CSV export."""
-    print(f"  Fetching TOTAL (Google Sheet)...", end=" ")
+def fetch_all_data():
+    """Fetch ALL data from the single Google Sheet CSV."""
     try:
-        df = pd.read_csv(url)
-        
-        # Ensure required columns exist
-        required_cols = ['time', 'close']
-        if not all(col in df.columns for col in required_cols):
-            print("FAILED (Missing columns)")
-            return None
-
-        # Convert Unix timestamp (seconds) to Datetime
-        df['timestamp'] = pd.to_datetime(df['time'], unit='s', utc=True)
-        
-        # Set index and normalize
+        df = pd.read_csv(SHEET_URL)
+        rename_map = {
+            'time': 'timestamp',
+            'total': 'TOTAL',
+            'gold': 'GOLD',
+            'btc': 'BTC',
+            'eth': 'ETH',
+            'sol': 'SOL',
+            'xrp': 'XRP',
+            'bnb': 'BNB',
+            'doge': 'DOGE',
+            'ada': 'ADA',
+            'link': 'LINK',
+            'hype': 'HYPE',
+            'sui': 'SUI'
+        }
+        df.rename(columns=rename_map, inplace=True)
+        df['timestamp'] = pd.to_datetime(df['timestamp'], unit='s', utc=True)
         df.set_index('timestamp', inplace=True)
         df.index = df.index.normalize()
         df.index = df.index.tz_localize(None)
-        
-        # Handle duplicates
         df = df[~df.index.duplicated(keep='last')]
-        
-        print(f"{len(df)} rows")
-        return df['close']
-        
+        return df
     except Exception as e:
         print(f"FAILED ({e})")
-        return None
+        return pd.DataFrame()
 
-def fetch_ohlcv_full(exchange, symbol, timeframe='1d', since_date='2019-01-01'):
-    """Fetch full OHLCV history by paginating."""
-    since_ts = exchange.parse8601(f"{since_date}T00:00:00Z")
-    all_candles = []
-    limit = 1000
-    
-    while True:
-        try:
-            candles = exchange.fetch_ohlcv(symbol, timeframe, since=since_ts, limit=limit)
-            if not candles:
-                break
-            all_candles.extend(candles)
-            last_ts = candles[-1][0]
-            since_ts = last_ts + 1
-            if len(candles) < limit:
-                break
-            time.sleep(exchange.rateLimit / 1000)
-        except Exception as e:
-            print(f"    Error fetching {symbol}: {e}")
-            break
-    
-    if not all_candles:
-        return None
-        
-    df = pd.DataFrame(all_candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
-    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
-    df.set_index('timestamp', inplace=True)
-    df.index = df.index.normalize()
-    df.index = df.index.tz_localize(None)
-    df = df[~df.index.duplicated(keep='last')]
-    
-    return df['close']
-
-
-def fetch_all_data():
-    """Fetch data from Binance, Bybit, and Google Sheets."""
-    print("Initializing exchanges...")
-    binance = ccxt.binance({'enableRateLimit': True})
-    bybit = ccxt.bybit({'enableRateLimit': True})
-    
-    all_closes = {}
-    
-    # 1. Fetch TOTAL Index
-    total_series = fetch_total_data(SHEET_URL)
-    if total_series is not None:
-        all_closes['TOTAL'] = total_series
-    else:
-        print("CRITICAL WARNING: TOTAL data failed. System will default to Risk Off.")
-
-    # 2. Fetch Binance Assets
-    print("\n--- Fetching from Binance ---")
-    for name, symbol in BINANCE_ASSETS.items():
-        try:
-            print(f"  Fetching {name} ({symbol})...", end=" ")
-            close_series = fetch_ohlcv_full(binance, symbol, '1d', DOWNLOAD_START)
-            if close_series is not None and len(close_series) > 0:
-                all_closes[name] = close_series
-                print(f"{len(close_series)} candles")
-            else:
-                print("FAILED")
-        except Exception as e:
-            print(f"ERROR: {e}")
-    
-    # 3. Fetch Bybit Assets
-    print("\n--- Fetching from Bybit ---")
-    for name, symbol in BYBIT_ASSETS.items():
-        try:
-            print(f"  Fetching {name} ({symbol})...", end=" ")
-            close_series = fetch_ohlcv_full(bybit, symbol, '1d', DOWNLOAD_START)
-            if close_series is not None and len(close_series) > 0:
-                all_closes[name] = close_series
-                print(f"{len(close_series)} candles")
-            else:
-                print("FAILED")
-        except Exception as e:
-            print(f"ERROR: {e}")
-    
-    return pd.DataFrame(all_closes)
-
-
-print("--- 1. Downloading Data ---")
 df_close = fetch_all_data()
+print(f"Done. {len(df_close)} rows.")
 
-if df_close.empty:
-    print("ERROR: No data downloaded!")
-    import sys
-    sys.exit(1)
+if not df_close.empty:
+    aligned = df_close.ffill()
+    aligned = aligned[aligned.index >= DOWNLOAD_START]
+else:
+    print("Critical Data Error")
+    aligned = pd.DataFrame()
 
-# CRITICAL: Use ffill only.
-aligned = df_close.ffill()
-aligned = aligned[aligned.index >= DOWNLOAD_START]
+crypto_cols = [c for c in aligned.columns if c not in ["GOLD", "TOTAL"] and c in ASSETS.keys()]
+if not crypto_cols:
+     crypto_cols = [c for c in aligned.columns if c not in ["GOLD", "TOTAL"]]
 
-# Exclude TOTAL and GOLD from tradable crypto columns
-crypto_cols = [c for c in aligned.columns if c not in ["GOLD", "TOTAL"]]
-
-print(f"\nData loaded: {aligned.shape}")
+print(f"Data loaded: {aligned.shape}")
 print(f"Crypto columns (Tradable): {crypto_cols}")
 print(f"Market Index: TOTAL present? {'TOTAL' in aligned.columns}")
 print(f"Date range: {aligned.index[0].date()} to {aligned.index[-1].date()}")
-
 
 # ==========================================
 # 3. HELPER FUNCTIONS
@@ -201,19 +94,6 @@ print(f"Date range: {aligned.index[0].date()} to {aligned.index[-1].date()}")
 
 def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
     prices = close_series.values
-    n = len(prices)
-    
-    L0, L1, L2, L3 = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
-    L0_a, L1_a, L2_a, L3_a = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
-    estimate = np.zeros(n)
-    final_filter = np.zeros(n)
-    
-    rolling_std = close_series.rolling(adaptive_len).std().values
-    with np.errstate(divide='ignore', invalid='ignore'):
-        volatility = np.nan_to_num(rolling_std / prices)
-    
-    error_cov = 1.0
-
     for i in range(1, n):
         p = prices[i]
         if np.isnan(p) or p <= 0:
@@ -258,21 +138,17 @@ def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
 
 def calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smoothing):
     rolling_hurst_sum = pd.Series(0.0, index=series.index)
-    
     for scale in range(2, 11):
         high = series.rolling(scale).max()
         low = series.rolling(scale).min()
         rng = high - low
-        avg_range = rng.rolling(hurst_len).mean()
-        stdev_val = series.rolling(scale).std()
-        
+        avg_range = rng.rolling(hurst_len - scale + 1).mean()
+        stdev_val = series.rolling(scale).std(ddof=0)
         with np.errstate(divide='ignore', invalid='ignore'):
             val = np.log(avg_range / stdev_val) / np.log(scale)
-        
         rolling_hurst_sum += val.fillna(0)
         
     hurst = (rolling_hurst_sum / 9.0).clip(0, 1)
-    
     momentum = ta.roc(series, length=momentum_len)
     if momentum is None:
         momentum = series.pct_change(momentum_len) * 100
@@ -285,7 +161,6 @@ def calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smooth
     
     normalized = ((adj_momentum - lowest) / div - 0.5) * 200
     normalized = normalized.fillna(0)
-    
     result = ta.ema(normalized, length=smoothing)
     return result if result is not None else normalized
 
@@ -300,16 +175,10 @@ def get_binary_trend(series, hurst_len, momentum_len, lookback, smoothing):
 # ==========================================
 
 def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma, lag_adaptive):
-    """
-    Run simulation with TOTAL index logic.
-    """
     try:
-        # Check if TOTAL is present
         if "TOTAL" not in aligned.columns:
-            print("CRITICAL ERROR: TOTAL index missing.")
             return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'sortino': 0.0, 'max_drawdown': 1.0, 'btc_profit': 0.0}
 
-        # --- LOGIC CHANGE: Calculate Market Risk using TOTAL ---
         market_laguerre = calc_laguerre_adaptive(aligned["TOTAL"], lag_gamma, lag_adaptive)
         market_risk_on = (market_laguerre > 0)
         
@@ -317,7 +186,6 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         for col in crypto_cols:
             asset_trends[col] = get_binary_trend(aligned[col], hurst_length, momentum_length, lookback, smoothing)
         
-        # Gold indicator
         if "GOLD" in aligned.columns:
             gold_series = aligned["GOLD"]
             first_valid = gold_series.first_valid_index()
@@ -331,7 +199,6 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         else:
             gold_laguerre = pd.Series(0, index=aligned.index)
             
-        # Pair Scores
         pair_scores = {asset: pd.Series(0.0, index=aligned.index) for asset in crypto_cols}
         for asset_a in crypto_cols:
             for asset_b in crypto_cols:
@@ -343,7 +210,6 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
                 
         scores_df = pd.DataFrame(pair_scores)
         
-        # Convert to numpy
         dates = aligned.index
         BUFFER = lookback + hurst_length + 20
         
@@ -353,9 +219,6 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
         trend = {col: asset_trends[col].values for col in crypto_cols}
         score = {col: scores_df[col].values for col in crypto_cols}
         
-        # =====================================================================
-        # SIMULATION LOOP
-        # =====================================================================
         equity = 1.0
         btc_eq = 1.0
         prev_hold = None 
@@ -404,282 +267,134 @@ def run_simulation(hurst_length, momentum_length, lookback, smoothing, lag_gamma
             sorted_assets = sorted(curr_scores.keys(), key=lambda x: curr_scores[x], reverse=True)
             
             risk_on = risk_on_arr[i-1]
+            gold_risk_on = gold_lag_arr[i-1]
             
-            gold_val = price["GOLD"][i-1] if "GOLD" in price else np.nan
-            gold_up = (gold_lag_arr[i-1] == 1) if not np.isnan(gold_val) else False
+            if risk_on == 1:
+                # STRATEGY: OPTION B (SKIP TOP SCORER)
+                candidates = sorted_assets[1:]
+                found_asset = False
+                if len(candidates) > 0:
+                    for asset in candidates:
+                        if trend[asset][i-1] == 1:
+                            prev_hold = asset
+                            found_asset = True
+                            break
+                if not found_asset:
+                    prev_hold = None
+            else:
+                if gold_risk_on == 1:
+                    prev_hold = "GOLD"
+                else:
+                    prev_hold = None
+                    
+        # Stats
+        sys_arr = np.array(system_equity)
+        btc_arr = np.array(btc_equity)
+        
+        net_profit = (sys_arr[-1] - 1) * 100
+        btc_profit = (btc_arr[-1] - 1) * 100
+        
+        peak = np.maximum.accumulate(sys_arr)
+        dd = (sys_arr - peak) / peak
+        max_dd = np.min(dd)
+        
+        returns = pd.Series(sys_arr).pct_change().dropna()
+        if returns.std() == 0:
+            sharpe = 0
+            sortino = 0
+            omega = 0
+        else:
+            sharpe = (returns.mean() / returns.std()) * np.sqrt(365)
+            downside = returns[returns < 0]
+            if len(downside) > 0:
+                sortino = (returns.mean() / downside.std()) * np.sqrt(365)
+            else:
+                sortino = 100
             
-            hold_today = None
-            
-            # --- STRATEGY: OPTION B (SKIP TOP) ---
-            candidates = sorted_assets[1:] 
-            if risk_on and len(candidates) > 0:
-                for asset in candidates:
-                    if trend[asset][i-1] == 1:
-                        hold_today = asset
-                        break
-            if (hold_today == None and gold_up):
-                hold_today = "GOLD"
-
-            elif gold_up:
-                hold_today = "GOLD"
-            
-            prev_hold = hold_today
-        
-        # =====================================================================
-        # METRICS
-        # =====================================================================
-        equity_curve = pd.Series(system_equity, index=dates)
-        btc_curve = pd.Series(btc_equity, index=dates)
-        
-        view = equity_curve[equity_curve.index >= OPTIMIZE_FROM]
-        btc_view = btc_curve[btc_curve.index >= OPTIMIZE_FROM]
-        
-        if view.empty or view.iloc[0] <= 0:
-            return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'sortino': 0.0, 'max_drawdown': 1.0, 'btc_profit': 0.0}
-
-        view = view / view.iloc[0]
-        btc_view = btc_view / btc_view.iloc[0]
-        
-        daily_rets = view.pct_change().dropna()
-        
-        pos_sum = daily_rets[daily_rets > 0].sum()
-        neg_sum = abs(daily_rets[daily_rets < 0].sum())
-        
-        omega = pos_sum / neg_sum if neg_sum != 0 else 0.0
-        
-        net_profit = (view.iloc[-1] - 1) * 100
-        btc_profit = (btc_view.iloc[-1] - 1) * 100
-        
-        std_dev = daily_rets.std()
-        sharpe = (daily_rets.mean() / std_dev) * np.sqrt(365) if std_dev > 1e-9 else 0.0
-        
-        downside_rets = daily_rets[daily_rets < 0]
-        downside_std = downside_rets.std()
-        sortino = (daily_rets.mean() / downside_std) * np.sqrt(365) if downside_std > 1e-9 else 0.0
-        
-        running_max = view.cummax()
-        drawdown = (view - running_max) / running_max
-        max_drawdown = abs(drawdown.min())
-        
+            threshold = 0
+            gains = returns[returns > threshold].sum()
+            losses = abs(returns[returns < threshold].sum())
+            if losses > 0:
+                omega = gains / losses
+            else:
+                omega = 100
+                
         return {
             'omega': omega,
             'net_profit': net_profit,
             'sharpe': sharpe,
             'sortino': sortino,
-            'max_drawdown': max_drawdown,
+            'max_drawdown': max_dd,
             'btc_profit': btc_profit
         }
         
     except Exception as e:
-        print(f"Simulation error: {e}")
-        import traceback
-        traceback.print_exc()
+        print(f"Simulation Error: {e}")
         return {'omega': 0.0, 'net_profit': 0.0, 'sharpe': 0.0, 'sortino': 0.0, 'max_drawdown': 1.0, 'btc_profit': 0.0}
 
-
 # ==========================================
-# 5. ROBUSTNESS CHECK LOGIC
+# 5. ROBUSTNESS CHECK (Perturbation)
 # ==========================================
 
-def perturb_parameter(param_name, base_value, param_type):
-    """Returns list of tuples: (step, value)"""
-    variations = []
-    if param_type == int:
-        offsets = list(range(-5, 6))
-        for off in offsets:
-            val = base_value + off
-            if val < 1:
-                continue 
-            variations.append((off, val))
+def run_robustness_check():
+    print("\n--- EMRS Robustness Check ---")
+    print("Perturbing parameters around base values...\n")
+    
+    results = []
+    
+    # Base run
+    base_res = run_simulation(
+        BASE_PARAMS["HURST_LENGTH"]["value"],
+        BASE_PARAMS["MOMENTUM_LENGTH"]["value"],
+        BASE_PARAMS["LOOKBACK"]["value"],
+        BASE_PARAMS["SMOOTHING"]["value"],
+        BASE_PARAMS["LAG_GAMMA"]["value"],
+        BASE_PARAMS["LAG_ADAPTIVE"]["value"]
+    )
+    base_res['type'] = 'BASE'
+    results.append(base_res)
+    
+    print(f"BASE RUN: Profit={base_res['net_profit']:.2f}% Sharpe={base_res['sharpe']:.2f} MaxDD={base_res['max_drawdown']:.2%}")
+    
+    perturbations = 20
+    print(f"Running {perturbations} random perturbations...")
+    
+    for _ in tqdm(range(perturbations)):
+        p_hurst = int(BASE_PARAMS["HURST_LENGTH"]["value"] * np.random.uniform(0.9, 1.1))
+        p_mom = int(BASE_PARAMS["MOMENTUM_LENGTH"]["value"] * np.random.uniform(0.9, 1.1))
+        p_look = int(BASE_PARAMS["LOOKBACK"]["value"] * np.random.uniform(0.9, 1.1))
+        p_smooth = int(BASE_PARAMS["SMOOTHING"]["value"] * np.random.uniform(0.9, 1.1))
+        p_gamma = BASE_PARAMS["LAG_GAMMA"]["value"] * np.random.uniform(0.9, 1.1)
+        p_adapt = int(BASE_PARAMS["LAG_ADAPTIVE"]["value"] * np.random.uniform(0.9, 1.1))
+        
+        p_hurst = max(5, p_hurst)
+        p_mom = max(5, p_mom)
+        p_look = max(10, p_look)
+        p_smooth = max(1, p_smooth)
+        p_gamma = min(0.9, max(0.1, p_gamma))
+        p_adapt = max(5, p_adapt)
+        
+        res = run_simulation(p_hurst, p_mom, p_look, p_smooth, p_gamma, p_adapt)
+        res['type'] = 'PERTURBED'
+        results.append(res)
+        
+    df_res = pd.DataFrame(results)
+    
+    print("\n--- Results Summary ---")
+    print(df_res.describe())
+    
+    sharpes = df_res['sharpe']
+    cv_sharpe = sharpes.std() / sharpes.mean()
+    
+    print(f"\nSharpe CV: {cv_sharpe:.4f}")
+    if cv_sharpe < 0.1:
+        print("Robustness: EXCELLENT (Very Stable)")
+    elif cv_sharpe < 0.2:
+        print("Robustness: GOOD (Stable)")
+    elif cv_sharpe < 0.5:
+        print("Robustness: MODERATE (Some sensitivity)")
     else:
-        multipliers = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
-        steps = list(range(-5, 6))
-        
-        for step, m in zip(steps, multipliers):
-            val = base_value * m
-            variations.append((step, val))
-            
-    return variations
-
-
-def analyze_robustness(results_df):
-    """Analyze robustness results and print formatted tables."""
-    param_cvs = {} 
-    
-    # 1. Per-Parameter Tables
-    for param_name in results_df['Parameter'].unique():
-        sub_df = results_df[results_df['Parameter'] == param_name]
-        metrics = ['Max Drawdown', 'Sortino', 'Sharpe', 'Net Profit', 'Omega']
-        
-        print(f"\n[{param_name}]")
-        
-        steps = list(range(-5, 6))
-        header_str = f"{'Metric':<15} |"
-        for s in steps:
-            header_str += f" {s:>8} |"
-        header_str += "  Average |  StDev  |  CV   |"
-        
-        print("-" * len(header_str))
-        print(header_str)
-        print("-" * len(header_str))
-        
-        param_cvs[param_name] = {}
-        
-        for metric in metrics:
-            row_str = f"{metric:<15} |"
-            step_map = dict(zip(sub_df['Step'], sub_df[metric]))
-            
-            row_vals = []
-            for s in steps:
-                val = step_map.get(s, np.nan)
-                if np.isnan(val):
-                    row_str += f" {'-':>8} |"
-                else:
-                    row_vals.append(val)
-                    if metric in ['Max Drawdown', 'Net Profit']:
-                        if metric == 'Max Drawdown':
-                            row_str += f" {val:>7.2%} |"
-                        else:
-                            row_str += f" {val:>8.2f} |"
-                    else:
-                        row_str += f" {val:>8.2f} |"
-            
-            if row_vals:
-                avg = np.mean(row_vals)
-                std = np.std(row_vals)
-                cv = std / abs(avg) if avg != 0 else 0.0
-            else:
-                avg, std, cv = 0, 0, 0
-                
-            param_cvs[param_name][metric] = cv
-            
-            if metric == 'Max Drawdown':
-                row_str += f" {avg:>7.2%} | {std:>6.2%} | {cv:>5.2%} |"
-            elif metric == 'Net Profit':
-                row_str += f" {avg:>8.2f} | {std:>7.2f} | {cv:>5.2%} |"
-            else:
-                row_str += f" {avg:>8.2f} | {std:>7.2f} | {cv:>5.2%} |"
-                
-            print(row_str)
-        print("-" * len(header_str))
-            
-    # 2. Variable Average CoV Table
-    print("\n\n" + "="*40)
-    print("Variable Average CoV")
-    print("="*40)
-    print(f"{'Variable':<20} | {'Average CV':<10}")
-    print("-" * 35)
-    
-    metrics = ['Max Drawdown', 'Sortino', 'Sharpe', 'Net Profit', 'Omega']
-    
-    for m in metrics:
-        m_cvs = [param_cvs[p][m] for p in param_cvs]
-        avg_cv = np.mean(m_cvs)
-        print(f"{m:<20} | {avg_cv:>9.2%}")
-        
-    # 3. Parameter Average CoV Table
-    print("\n\n" + "="*40)
-    print("Parameter Average CoV")
-    print("="*40)
-    print(f"{'Parameter':<20} | {'Average CV':<10}")
-    print("-" * 35)
-    
-    param_final_scores = []
-    
-    for p in param_cvs:
-        p_cvs = list(param_cvs[p].values())
-        avg_p_cv = np.mean(p_cvs)
-        param_final_scores.append(avg_p_cv)
-        print(f"{p:<20} | {avg_p_cv:>9.2%}")
-        
-    # 4. Final Classification
-    final_score = np.mean(param_final_scores)
-    print("\n" + "="*40)
-    print(f"Parameter Final: {final_score:.2%}")
-    
-    if final_score < 0.10:
-        cls = "1st Class"
-    elif final_score < 0.20:
-        cls = "2nd Class"
-    elif final_score < 0.30:
-        cls = "3rd Class"
-    else:
-        cls = "Economy Class"
-        
-    print(f"Class: {cls}")
-    print("="*40)
-
-
-# ==========================================
-# 6. MAIN EXECUTION
-# ==========================================
+        print("Robustness: POOR (Highly sensitive to parameters)")
 
 if __name__ == "__main__":
-    all_results = []
-    
-    print("\n--- 2. Starting Robustness Check ---")
-    print(f"Optimization period: {OPTIMIZE_FROM} onwards")
-    
-    # First, run base parameters to show baseline
-    print("\n--- Baseline Results ---")
-    base_args = {k: v["value"] for k, v in BASE_PARAMS.items()}
-    base_res = run_simulation(
-        hurst_length=base_args["HURST_LENGTH"],
-        momentum_length=base_args["MOMENTUM_LENGTH"],
-        lookback=base_args["LOOKBACK"],
-        smoothing=base_args["SMOOTHING"],
-        lag_gamma=base_args["LAG_GAMMA"],
-        lag_adaptive=base_args["LAG_ADAPTIVE"]
-    )
-    print(f"  System Profit: {base_res['net_profit']:.2f}%")
-    print(f"  BTC Profit:    {base_res['btc_profit']:.2f}%")
-    print(f"  vs BTC:        {base_res['net_profit'] - base_res['btc_profit']:+.2f}%")
-    print(f"  Sharpe:        {base_res['sharpe']:.2f}")
-    print(f"  Sortino:       {base_res['sortino']:.2f}")
-    print(f"  Max Drawdown:  {base_res['max_drawdown']:.2%}")
-    
-    print("\n--- 3. Parameter Perturbation ---")
-    
-    for param_name, config in BASE_PARAMS.items():
-        base_val = config["value"]
-        p_type = config["type"]
-        
-        print(f"\nTesting {param_name} (Base: {base_val})...")
-        
-        # Get list of (step, value)
-        variations = perturb_parameter(param_name, base_val, p_type)
-        
-        for step, val in tqdm(variations, desc=param_name):
-            # Construct args
-            args = {k: v["value"] for k, v in BASE_PARAMS.items()}
-            args[param_name] = val
-            
-            # Map args to function params
-            res = run_simulation(
-                hurst_length=args["HURST_LENGTH"],
-                momentum_length=args["MOMENTUM_LENGTH"],
-                lookback=args["LOOKBACK"],
-                smoothing=args["SMOOTHING"],
-                lag_gamma=args["LAG_GAMMA"],
-                lag_adaptive=args["LAG_ADAPTIVE"]
-            )
-            
-            all_results.append({
-                "Parameter": param_name,
-                "Step": step,
-                "Value": val,
-                "Omega": res['omega'],
-                "Sharpe": res['sharpe'],
-                "Sortino": res['sortino'],
-                "Net Profit": res['net_profit'],
-                "Max Drawdown": res['max_drawdown'],
-                "BTC Profit": res['btc_profit']
-            })
-            
-    # Save Results
-    results_df = pd.DataFrame(all_results)
-    results_df.to_csv("robustness_results.csv", index=False)
-    print("\nResults saved to robustness_results.csv")
-    
-    # Analyze
-    analyze_robustness(results_df)
+    run_robustness_check()

@@ -9,7 +9,7 @@ EMRS Robust Optimization - TOTAL Index Version
 import numpy as np
 import pandas as pd
 import pandas_ta as ta
-import requests
+
 import optuna
 from tqdm import tqdm
 import warnings
@@ -26,7 +26,7 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 # 1. CONFIGURATION
 # ==========================================
 DOWNLOAD_START = "2019-06-01"
-OPTIMIZE_FROM = "2020-01-01"
+OPTIMIZE_FROM = "2019-06-01"
 N_TRIALS = 750 
 SHEET_URL = "https://docs.google.com/spreadsheets/d/1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo/export?format=csv"
 
@@ -53,219 +53,55 @@ BYBIT_ASSETS = {
 BINANCE_API = "https://api.binance.com/api/v3/klines"
 BYBIT_API = "https://api.bybit.com/v5/market/kline"
 
-
 # ==========================================
 # 2. DATA LOADING
 # ==========================================
 
-def fetch_total_data(url):
-    """Fetch TOTAL market cap data from Google Sheet CSV export."""
-    print(f"  TOTAL (Google Sheet)...", end=" ", flush=True)
+def fetch_all_data():
+    """Fetch ALL data from the single Google Sheet CSV."""
+    print(f"Fetching data from Google Sheets...", end=" ", flush=True)
     try:
-        df = pd.read_csv(url)
+        # 1. Read CSV
+        df = pd.read_csv(SHEET_URL)
         
-        # Ensure required columns exist
-        required_cols = ['time', 'close']
-        if not all(col in df.columns for col in required_cols):
-            print("FAILED (Missing columns)")
-            return None
-
-        # Convert Unix timestamp (seconds) to Datetime
-        df['timestamp'] = pd.to_datetime(df['time'], unit='s', utc=True)
+        # 2. Rename columns to match system expectations (lowercase -> UPPERCASE)
+        rename_map = {
+            'time': 'timestamp',
+            'total': 'TOTAL',
+            'gold': 'GOLD',
+            'btc': 'BTC',
+            'eth': 'ETH',
+            'sol': 'SOL',
+            'xrp': 'XRP',
+            'bnb': 'BNB',
+            'doge': 'DOGE',
+            'ada': 'ADA',
+            'link': 'LINK',
+            'hype': 'HYPE',
+            'sui': 'SUI'
+        }
+        df.rename(columns=rename_map, inplace=True)
         
-        # Set index and normalize
+        # 3. Process Timestamp
+        df['timestamp'] = pd.to_datetime(df['timestamp'], unit='s', utc=True)
         df.set_index('timestamp', inplace=True)
         df.index = df.index.normalize()
         df.index = df.index.tz_localize(None)
         
-        # Handle duplicates
+        # 4. Handle duplicates
         df = df[~df.index.duplicated(keep='last')]
         
-        print(f"{len(df)} rows")
-        return df['close']
+        print(f"Done. {len(df)} rows.")
+        return df
         
     except Exception as e:
         print(f"FAILED ({e})")
-        return None
-
-def fetch_binance_klines(symbol: str, interval: str = "1d", since_date: str = "2019-01-01") -> pd.Series:
-    """Fetch daily klines from Binance REST API."""
-    start_dt = datetime.strptime(since_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-    start_ms = int(start_dt.timestamp() * 1000)
-    end_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-    
-    all_candles = []
-    current_start = start_ms
-    
-    while current_start < end_ms:
-        try:
-            params = {
-                "symbol": symbol,
-                "interval": interval,
-                "startTime": current_start,
-                "endTime": end_ms,
-                "limit": 1000,
-            }
-            
-            response = requests.get(BINANCE_API, params=params, timeout=30)
-            response.raise_for_status()
-            klines = response.json()
-            
-            if not klines:
-                break
-            
-            all_candles.extend(klines)
-            current_start = klines[-1][0] + 1
-            
-            if len(klines) < 1000:
-                break
-            
-            time.sleep(0.1)
-            
-        except Exception as e:
-            print(f"    Error fetching {symbol}: {e}")
-            break
-    
-    if not all_candles:
-        return None
-    
-    df = pd.DataFrame(all_candles, columns=[
-        'timestamp', 'open', 'high', 'low', 'close', 'volume',
-        'close_time', 'quote_volume', 'trades', 'taker_buy_base',
-        'taker_buy_quote', 'ignore'
-    ])
-    
-    df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
-    df['close'] = df['close'].astype(float)
-    df.set_index('timestamp', inplace=True)
-    df.index = df.index.normalize().tz_localize(None)
-    df = df[~df.index.duplicated(keep='last')]
-    
-    return df['close']
-
-
-def fetch_bybit_klines(symbol: str, interval: str = "D", since_date: str = "2019-01-01", category: str = "spot") -> pd.Series:
-    """Fetch daily klines from Bybit REST API (supports spot and linear)."""
-    start_dt = datetime.strptime(since_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-    start_ms = int(start_dt.timestamp() * 1000)
-    end_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-    
-    all_candles = []
-    current_end = end_ms
-    
-    while True:
-        try:
-            params = {
-                "category": category,
-                "symbol": symbol,
-                "interval": interval,
-                "end": current_end,
-                "limit": 1000,
-            }
-            
-            response = requests.get(BYBIT_API, params=params, timeout=30)
-            response.raise_for_status()
-            data = response.json()
-            
-            if data.get("retCode") != 0:
-                print(f"    Bybit error: {data.get('retMsg')}")
-                break
-            
-            klines = data.get("result", {}).get("list", [])
-            
-            if not klines:
-                break
-            
-            all_candles.extend(klines)
-            oldest_ts = int(klines[-1][0])
-            
-            if oldest_ts <= start_ms:
-                break
-            
-            current_end = oldest_ts - 1
-            
-            if len(klines) < 1000:
-                break
-            
-            time.sleep(0.1)
-            
-        except Exception as e:
-            print(f"    Error fetching {symbol}: {e}")
-            break
-    
-    if not all_candles:
-        return None
-    
-    df = pd.DataFrame(all_candles, columns=[
-        'timestamp', 'open', 'high', 'low', 'close', 'volume', 'turnover'
-    ])
-    
-    df['timestamp'] = pd.to_datetime(df['timestamp'].astype(int), unit='ms', utc=True)
-    df['close'] = df['close'].astype(float)
-    df.set_index('timestamp', inplace=True)
-    df.index = df.index.normalize().tz_localize(None)
-    df = df.sort_index()
-    df = df[~df.index.duplicated(keep='last')]
-    df = df[df.index >= since_date]
-    
-    return df['close']
-
-
-def fetch_all_data():
-    """Fetch data from Binance, Bybit, and Google Sheets."""
-    all_closes = {}
-
-    # 1. Fetch TOTAL Index
-    print("\n--- Fetching TOTAL Index ---")
-    total_series = fetch_total_data(SHEET_URL)
-    if total_series is not None:
-        all_closes['TOTAL'] = total_series
-    
-    # 2. Fetch Binance
-    print("\n--- Fetching from Binance ---")
-    for name, symbol in BINANCE_ASSETS.items():
-        print(f"  {name}...", end=" ", flush=True)
-        close_series = fetch_binance_klines(symbol, "1d", DOWNLOAD_START)
-        if close_series is not None and len(close_series) > 0:
-            all_closes[name] = close_series
-            print(f"{len(close_series)} candles")
-        else:
-            print("FAILED")
-    
-    # 3. Fetch Bybit
-    print("\n--- Fetching from Bybit ---")
-    for name, (symbol, category) in BYBIT_ASSETS.items():
-        print(f"  {name} ({category})...", end=" ", flush=True)
-        close_series = fetch_bybit_klines(symbol, "D", DOWNLOAD_START, category=category)
-        if close_series is not None and len(close_series) > 0:
-            all_closes[name] = close_series
-            print(f"{len(close_series)} candles")
-        else:
-            print("FAILED")
-    
-    return pd.DataFrame(all_closes)
-
-
-# ==========================================
-# 3. HELPER FUNCTIONS
-# ==========================================
+        return pd.DataFrame()
 
 def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
     """Calculate Laguerre filter with adaptive component."""
     prices = close_series.values
     n = len(prices)
-    
-    L0, L1, L2, L3 = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
-    L0_a, L1_a, L2_a, L3_a = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
-    estimate = np.zeros(n)
-    final_filter = np.zeros(n)
-    
-    rolling_std = close_series.rolling(adaptive_len).std().values
-    with np.errstate(divide='ignore', invalid='ignore'):
-        volatility = np.nan_to_num(rolling_std / prices)
-    
-    error_cov = 1.0
-
     for i in range(1, n):
         p = prices[i]
         if np.isnan(p) or p <= 0:
@@ -316,8 +152,8 @@ def calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smooth
         high = series.rolling(scale).max() 
         low = series.rolling(scale).min()
         rng = high - low
-        avg_range = rng.rolling(hurst_len).mean()
-        stdev_val = series.rolling(scale).std()
+        avg_range = rng.rolling(hurst_len - scale + 1).mean()
+        stdev_val = series.rolling(scale).std(ddof=0)
         
         with np.errstate(divide='ignore', invalid='ignore'):
             val = np.log(avg_range / stdev_val) / np.log(scale)
@@ -606,12 +442,12 @@ if __name__ == "__main__":
     # Quick sanity test with user's known-good parameters
     print("\n--- 2. Sanity Test ---")
     test_params = {
-        "hurst_length": 53,
-        "momentum_length": 26,
-        "lookback": 28,
-        "smoothing": 18,
-        "lag_gamma": 0.19584249210273288,
-        "lag_adaptive": 55
+        "hurst_length": 20,
+        "momentum_length": 14,
+        "lookback": 50,
+        "smoothing": 1,
+        "lag_gamma": 0.5,
+        "lag_adaptive": 20
     }
 
 
