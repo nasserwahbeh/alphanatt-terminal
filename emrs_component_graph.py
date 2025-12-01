@@ -86,7 +86,7 @@ def get_laguerre_filter(close_series):
     final_filter = np.zeros(n)
     error_cov = 1.0
     
-    rolling_std = close_series.rolling(LAG_ADAPTIVE).std(ddof=0).values
+    rolling_std = close_series.rolling(LAG_ADAPTIVE).std().values
     with np.errstate(divide='ignore', invalid='ignore'):
         volatility = np.nan_to_num(rolling_std / prices)
 
@@ -128,8 +128,8 @@ def calculate_hurst_oscillator(series):
         high = series.rolling(scale).max()
         low = series.rolling(scale).min()
         rng = high - low
-        avg_range = rng.rolling(HURST_LENGTH - scale + 1).mean()
-        stdev_val = series.rolling(scale).std(ddof=0)
+        avg_range = rng.rolling(HURST_LENGTH).mean()
+        stdev_val = series.rolling(scale).std()
         with np.errstate(divide='ignore', invalid='ignore'):
             val = np.log(avg_range / stdev_val) / np.log(scale)
         rolling_hurst_sum += val.fillna(0)

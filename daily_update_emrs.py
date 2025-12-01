@@ -1,44 +1,58 @@
-
 import numpy as np
 import pandas as pd
 import pandas_ta as ta
-import os
+from tqdm import tqdm
+import warnings
+import time
+from datetime import datetime, timedelta, timezone
+import io
 import requests
+import os
 import base64
 import json
-from datetime import datetime, timedelta, timezone
-from tqdm import tqdm
 from dotenv import load_dotenv
 
-# Load environment variables
 load_dotenv()
 
-# ==========================================
-# 1. CONFIGURATION
-# ==========================================
-DOWNLOAD_START_DATE = "2019-06-01"
+warnings.filterwarnings("ignore")
+
+# --- CONFIGURATION ---
 CSV_FILENAME = "backtest_results.csv"
+DOWNLOAD_START_DATE = "2019-06-01"
 SHEET_URL = "https://docs.google.com/spreadsheets/d/1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo/export?format=csv"
 
-# Trading System Parameters
+# Binance symbols (Tradable Assets)
+BINANCE_ASSETS = {
+    "BTC": "BTC/USDT",
+    "ETH": "ETH/USDT",
+    "SOL": "SOL/USDT",
+    "XRP": "XRP/USDT",
+    "BNB": "BNB/USDT",
+    "DOGE": "DOGE/USDT",
+    "ADA": "ADA/USDT",
+    "LINK": "LINK/USDT",
+    "HYPE": "HYPE/USDT",
+    "SUI": "SUI/USDT",
+}
+
+# Bybit for XAUT (has XAUT/USDT)
+BYBIT_ASSETS = {
+    "GOLD": "XAUT/USDT",
+}
+
+ALL_ASSETS = {**BINANCE_ASSETS, **BYBIT_ASSETS}
+
+# --- PARAMETERS ---
 HURST_LENGTH = 20
-MOMENTUM_LENGTH = 14
+MOMENTUM_LENGTH = 14    
 LOOKBACK = 50
 SMOOTHING = 1
 LAG_GAMMA = 0.5
 LAG_ADAPTIVE = 20
 
-ALL_ASSETS = [
-    "BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "LINK", "HYPE", "SUI", "GOLD"
-]
-
-# ==========================================
-# 2. DATA LOADING
-# ==========================================
-
 def fetch_all_data():
     """Fetch ALL data from the single Google Sheet CSV."""
-    print(f"Fetching data from Google Sheets...", end=" ", flush=True)
+    print(f"Fetching data from Google Sheets...")
     try:
         # 1. Read CSV
         df = pd.read_csv(SHEET_URL)
@@ -88,7 +102,7 @@ def calc_laguerre_adaptive(close_series):
     final_filter = np.zeros(n)
     error_cov = 1.0
     
-    rolling_std = close_series.rolling(LAG_ADAPTIVE).std(ddof=0).values
+    rolling_std = close_series.rolling(LAG_ADAPTIVE).std().values
     with np.errstate(divide='ignore', invalid='ignore'):
         volatility = np.nan_to_num(rolling_std / prices)
 
@@ -129,8 +143,8 @@ def calculate_hurst_oscillator(series):
         high = series.rolling(scale).max()
         low = series.rolling(scale).min()
         rng = high - low
-        avg_range = rng.rolling(HURST_LENGTH - scale + 1).mean()
-        stdev_val = series.rolling(scale).std(ddof=0)
+        avg_range = rng.rolling(HURST_LENGTH).mean()
+        stdev_val = series.rolling(scale).std()
         
         with np.errstate(divide='ignore', invalid='ignore'):
             val = np.log(avg_range / stdev_val) / np.log(scale)
@@ -263,7 +277,7 @@ def run_update():
     print("\nRunning simulation...")
     
     dates = aligned.index
-    BUFFER = 60  # Reduced from 90 to start closer to Pine
+    BUFFER = LOOKBACK + HURST_LENGTH + 20
     
     risk_on_arr = market_risk_on.values
     gold_lag_arr = gold_laguerre.values
@@ -278,18 +292,13 @@ def run_update():
     rows = []
     
     for i in tqdm(range(len(dates)), desc="Sim"):
-        # BTC Benchmark (Calculate from Day 1)
-        if i > 0 and "BTC" in price:
-            bp1 = price["BTC"][i]
-            bp2 = price["BTC"][i-1]
-            if bp2 > 0 and not np.isnan(bp1) and not np.isnan(bp2):
-                btc_eq *= (1 + (bp1 - bp2) / bp2)
-
+        # Need i >= 2 to calculate returns (need i-1 and i-2)
+        # Need i-1 >= BUFFER to have valid indicators at i-1
         if i < 2 or (i - 1) < BUFFER:
             rows.append({
                 'Date': dates[i],
                 'System_Equity': 1.0,
-                'BTC_Equity': btc_eq,
+                'BTC_Equity': 1.0,
                 'State': 'WARMUP'
             })
             continue
@@ -301,6 +310,13 @@ def run_update():
             if p2 > 0 and not np.isnan(p1) and not np.isnan(p2):
                 ret = (p1 - p2) / p2
                 equity *= (1 + ret)
+        
+        # BTC benchmark
+        if "BTC" in price:
+            bp1 = price["BTC"][i-1]
+            bp2 = price["BTC"][i-2]
+            if bp2 > 0 and not np.isnan(bp1) and not np.isnan(bp2):
+                btc_eq *= (1 + (bp1 - bp2) / bp2)
         
         # SIGNAL GENERATION (Using i-1 data)
         valid_assets = []

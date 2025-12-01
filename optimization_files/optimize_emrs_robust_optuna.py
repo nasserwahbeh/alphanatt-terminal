@@ -102,6 +102,18 @@ def calc_laguerre_adaptive(close_series, gamma, adaptive_len):
     """Calculate Laguerre filter with adaptive component."""
     prices = close_series.values
     n = len(prices)
+    
+    L0, L1, L2, L3 = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
+    L0_a, L1_a, L2_a, L3_a = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
+    estimate = np.zeros(n)
+    final_filter = np.zeros(n)
+    
+    rolling_std = close_series.rolling(adaptive_len).std().values
+    with np.errstate(divide='ignore', invalid='ignore'):
+        volatility = np.nan_to_num(rolling_std / prices)
+    
+    error_cov = 1.0
+
     for i in range(1, n):
         p = prices[i]
         if np.isnan(p) or p <= 0:
@@ -152,8 +164,8 @@ def calculate_hurst_oscillator(series, hurst_len, momentum_len, lookback, smooth
         high = series.rolling(scale).max() 
         low = series.rolling(scale).min()
         rng = high - low
-        avg_range = rng.rolling(hurst_len - scale + 1).mean()
-        stdev_val = series.rolling(scale).std(ddof=0)
+        avg_range = rng.rolling(hurst_len).mean()
+        stdev_val = series.rolling(scale).std()
         
         with np.errstate(divide='ignore', invalid='ignore'):
             val = np.log(avg_range / stdev_val) / np.log(scale)
