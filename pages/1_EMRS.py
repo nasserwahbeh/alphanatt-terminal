@@ -28,7 +28,7 @@ GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 # --- SIDEBAR SETTINGS ---
 with st.sidebar:
     st.header("⚙️ Settings")
-    auto_refresh = st.toggle("🔴 Live Updates", value=False, help="Automatically refresh data")
+    auto_refresh = st.toggle("🔴 Live Updates", value=True, help="Automatically refresh data")
     refresh_rate = st.slider("Refresh Interval (h)", 1, 24, 24)
     cache_ttl = st.slider("Cache TTL (h)", 1, 24, 24, help="How long to cache data before fetching fresh")
     
@@ -311,7 +311,6 @@ else:
 
 # === LAYOUT ===
 fetch_time = datetime.now(timezone.utc).strftime('%H:%M UTC')
-pending_badge = '<span class="pending-badge">LIVE</span>' if is_pending else ""
 
 st.markdown(f"""
 <div style="width: 100%;">
@@ -322,7 +321,7 @@ st.markdown(f"""
                 <div class="ping-dot"></div>
                 <span>Live Model</span>
             </div>
-            <div class="update-text">Data: {last_update}{pending_badge} | Fetched: {fetch_time}</div>
+            <div class="update-text">Data: {last_update} | Fetched: {fetch_time}</div>
         </div>
     </div>
     <div class="lorem-text">
@@ -573,13 +572,12 @@ with c2:
 
 # Allocation box - show LIVE badge if pending
 alloc_title = "Today's Allocation" if is_pending else "Current Allocation"
-live_indicator = '<span class="pending-badge">LIVE</span>' if is_pending else ""
 
 with c3:
     st.markdown(f"""
     <div class="allocation-container" style="box-shadow: {alloc_box_shadow};">
         <div class="alloc-header">
-            <span class="alloc-title">{alloc_title}{live_indicator}</span>
+            <span class="alloc-title">{alloc_title}</span>
             <span class="alloc-status" style="color: {risk_color}; text-shadow: 0 0 15px {risk_color};">{risk_status}</span>
         </div>
         <div class="alloc-bar-bg">
