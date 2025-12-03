@@ -133,6 +133,20 @@ st.markdown("""
         font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
         text-shadow: 0 0 12px rgba(255, 255, 255, 0.3); 
     }
+    
+    .pending-badge {
+        display: inline-block;
+        background: rgba(251, 191, 36, 0.2);
+        color: #fbbf24;
+        font-size: 9px;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 4px;
+        margin-left: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border: 1px solid rgba(251, 191, 36, 0.3);
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -186,6 +200,21 @@ def calc_metrics(s):
     return net, sharpe, sortino, omega, mdd
 
 
+def detect_pending_state(df):
+    """
+    Detect if the last row is a pending state (bar open, equity not yet realized).
+    Returns True if last two rows have identical equity values.
+    """
+    if len(df) < 2:
+        return False
+    
+    last_eq = df['System_Equity'].iloc[-1]
+    prev_eq = df['System_Equity'].iloc[-2]
+    
+    # If equity is exactly the same, today's return hasn't been applied yet
+    return abs(last_eq - prev_eq) < 1e-10
+
+
 # --- MAIN APP LOGIC ---
 if not GITHUB_TOKEN:
     st.error("⚠️ Missing `GITHUB_TOKEN` in Streamlit secrets.")
@@ -201,13 +230,21 @@ if df.empty:
     st.warning("⚠️ Could not fetch data from GitHub.")
     st.stop()
 else:
-    sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df['System_Equity'])
-    btc_ret, _, _, _, _ = calc_metrics(df['BTC_Equity'])
+    # Detect if today's data is pending
+    is_pending = detect_pending_state(df)
+    
+    # For metrics calculation, exclude pending row if present
+    df_confirmed = df.iloc[:-1] if is_pending else df
+    
+    sys_ret, sys_shrp, sys_sort, sys_omega, sys_dd = calc_metrics(df_confirmed['System_Equity'])
+    btc_ret, _, _, _, _ = calc_metrics(df_confirmed['BTC_Equity'])
+    
     dates = df.index
     sys_vals = df['System_Equity']
     btc_vals = df['BTC_Equity']
     states = df['State']
     
+    # Current allocation = TODAY's signal (last row, even if pending)
     raw_state = df['State'].iloc[-1]
     if pd.isna(raw_state) or raw_state is None:
         current_position = "CASH"
@@ -250,6 +287,7 @@ else:
 
 # === LAYOUT ===
 fetch_time = datetime.now(timezone.utc).strftime('%H:%M UTC')
+pending_badge = '<span class="pending-badge">LIVE</span>' if is_pending else ""
 
 st.markdown(f"""
 <div style="width: 100%;">
@@ -260,7 +298,7 @@ st.markdown(f"""
                 <div class="ping-dot"></div>
                 <span>Live Model</span>
             </div>
-            <div class="update-text">Data: {last_update} | Fetched: {fetch_time}</div>
+            <div class="update-text">Data: {last_update}{pending_badge} | Fetched: {fetch_time}</div>
         </div>
     </div>
     <div class="lorem-text">
@@ -304,6 +342,7 @@ def classify_state(state_str):
 # Build arrays for each color with breaks (None) where needed
 crypto_x, crypto_y = [], []
 gold_x, gold_y = [], []
+pending_x, pending_y = [], []  # For the pending segment (dashed)
 hover_texts = []
 
 dates_list = dates.tolist()
@@ -315,8 +354,16 @@ for i in range(1, len(dates_list)):
     x_prev, x_curr = dates_list[i-1], dates_list[i]
     y_prev, y_curr = sys_list[i-1], sys_list[i]
     
+    # Check if this is the pending segment (last segment when is_pending=True)
+    is_pending_segment = is_pending and (i == len(dates_list) - 1)
+    
+    if is_pending_segment:
+        # Store pending segment separately for dashed line treatment
+        pending_x = [x_prev, x_curr]
+        pending_y = [y_prev, y_curr]
+        continue  # Don't add to regular segments
+    
     if state_type == 'crypto':
-        # Check if we need to insert a break (discontinuity)
         if len(crypto_x) > 0 and crypto_x[-1] != x_prev:
             crypto_x.append(None)
             crypto_y.append(None)
@@ -334,19 +381,21 @@ for i in range(1, len(dates_list)):
 glow_steps = 10
 glow_step_size = 0.01
 
-# White glow (base - all segments)
+# White glow (base - all segments except pending)
+confirmed_dates = dates[:-1] if is_pending else dates
+confirmed_vals = sys_vals[:-1] if is_pending else sys_vals
+
 for g in range(glow_steps):
     alpha = 0.3 * (1 - (g / glow_steps))
-    offset_vals = sys_vals * (1 - (g * glow_step_size))
+    offset_vals = confirmed_vals * (1 - (g * glow_step_size))
     fig.add_trace(go.Scatter(
-        x=dates, y=offset_vals, mode='lines',
+        x=confirmed_dates, y=offset_vals, mode='lines',
         line=dict(width=1, color=f'rgba(255, 255, 255, {alpha:.3f})'),
         hoverinfo='skip', showlegend=False
     ))
 
 # Crypto glow (cyan)
 if crypto_x:
-    crypto_y_array = np.array([np.nan if v is None else v for v in crypto_y])
     for g in range(glow_steps):
         alpha = 0.3 * (1 - (g / glow_steps))
         offset_y = [None if v is None else v * (1 - (g * glow_step_size)) for v in crypto_y]
@@ -370,21 +419,34 @@ if gold_x:
 # --- MAIN LINES ---
 
 # System Base (White) - with hover showing state
-# Build custom hover text that shows state[i] for each point
 hover_data = []
 for i in range(len(dates_list)):
     state_str = str(states_list[i]).replace("MDS_", "").replace("MRS_", "") if not pd.isna(states_list[i]) else "WARMUP"
+    if is_pending and i == len(dates_list) - 1:
+        state_str += " (LIVE)"
     hover_data.append(state_str)
 
+# Main confirmed line
 fig.add_trace(go.Scatter(
-    x=dates, y=sys_vals,
+    x=confirmed_dates, y=confirmed_vals,
     mode='lines',
     name='System', 
     line=dict(color='#ffffff', width=1.5),
     showlegend=True, 
-    customdata=hover_data,
+    customdata=hover_data[:-1] if is_pending else hover_data,
     hovertemplate="<b>System: %{y:.2f}</b><br>Holding: %{customdata}<extra></extra>"
 ))
+
+# Pending segment (dashed line)
+if is_pending and pending_x:
+    fig.add_trace(go.Scatter(
+        x=pending_x, y=pending_y,
+        mode='lines',
+        name='Pending',
+        line=dict(color='rgba(255, 255, 255, 0.5)', width=1.5, dash='dot'),
+        showlegend=False,
+        hovertemplate=f"<b>System: %{{y:.2f}}</b><br>Holding: {current_position} (LIVE)<extra></extra>"
+    ))
 
 # Crypto Overlay (Cyan)
 if crypto_x:
@@ -485,11 +547,15 @@ with c2:
     </div>
     """, unsafe_allow_html=True)
 
+# Allocation box - show LIVE badge if pending
+alloc_title = "Today's Allocation" if is_pending else "Current Allocation"
+live_indicator = '<span class="pending-badge">LIVE</span>' if is_pending else ""
+
 with c3:
     st.markdown(f"""
     <div class="allocation-container" style="box-shadow: {alloc_box_shadow};">
         <div class="alloc-header">
-            <span class="alloc-title">Current Allocation</span>
+            <span class="alloc-title">{alloc_title}{live_indicator}</span>
             <span class="alloc-status" style="color: {risk_color}; text-shadow: 0 0 15px {risk_color};">{risk_status}</span>
         </div>
         <div class="alloc-bar-bg">
