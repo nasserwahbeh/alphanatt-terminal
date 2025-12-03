@@ -526,6 +526,7 @@ def run_update():
         result = pd.concat([result, today_row])
         
         print(f"\nSaving to {CSV_FILENAME}...")
+        result.index.name = 'Date'  # Ensure index has a name
         result.to_csv(CSV_FILENAME)
         print(f"  Saved {len(result)} rows (including today's pending row)")
         print(f"  Today's signal: {signal}")
@@ -550,6 +551,7 @@ def run_update():
             result['BTC_Equity'] /= result['BTC_Equity'].iloc[0]
         
         print(f"\nSaving to {CSV_FILENAME}...")
+        result.index.name = 'Date'  # Ensure index has a name
         result.to_csv(CSV_FILENAME)
         print(f"  Saved {len(result)} rows")
         

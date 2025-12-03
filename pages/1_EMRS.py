@@ -162,7 +162,31 @@ def fetch_csv_from_github(url: str, token: str = None) -> pd.DataFrame:
         cache_buster = f"?t={int(time.time())}"
         response = requests.get(url + cache_buster, headers=headers, timeout=30)
         response.raise_for_status()
-        df = pd.read_csv(StringIO(response.text), index_col="Date", parse_dates=True)
+        
+        # Try to read with first column as index (most common case)
+        try:
+            df = pd.read_csv(StringIO(response.text), index_col=0, parse_dates=True)
+            return df
+        except Exception:
+            pass
+        
+        # Fallback: read without index, then find date column
+        df = pd.read_csv(StringIO(response.text))
+        
+        # Try to find the date column
+        date_col = None
+        for col in ['Date', 'date', 'Timestamp', 'timestamp', 'time']:
+            if col in df.columns:
+                date_col = col
+                break
+        
+        if date_col is None:
+            # Use first column
+            date_col = df.columns[0]
+        
+        df[date_col] = pd.to_datetime(df[date_col])
+        df.set_index(date_col, inplace=True)
+        
         return df
     except Exception as e:
         st.error(f"Failed to fetch data: {e}")
