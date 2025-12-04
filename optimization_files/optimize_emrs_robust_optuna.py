@@ -28,7 +28,7 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 # ==========================================
 DOWNLOAD_START = "2019-06-01"
 OPTIMIZE_FROM = "2020-01-01"
-N_TRIALS = 750
+N_TRIALS = 500
 
 SHEET_ID = "1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo"
 SHEET_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv"
@@ -427,12 +427,12 @@ def run_simulation(df_open, df_close, crypto_cols, hurst_length, momentum_length
 def get_robustness_score(df_open, df_close, crypto_cols, params):
     """Calculate robustness score by perturbing each parameter."""
     param_ranges = {
-        "hurst_length": [params["hurst_length"] + d for d in [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] if params["hurst_length"] + d > 0],
-        "momentum_length": [params["momentum_length"] + d for d in [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] if params["momentum_length"] + d > 0],
-        "lookback": [params["lookback"] + d for d in [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] if params["lookback"] + d > 0],
-        "smoothing": [params["smoothing"] + d for d in [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] if params["smoothing"] + d > 0],
-        "lag_gamma": [params["lag_gamma"] * m for m in [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]],
-        "lag_adaptive": [params["lag_adaptive"] + d for d in [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] if params["lag_adaptive"] + d > 0],
+        "hurst_length": [params["hurst_length"] + d for d in [-3, -2, -1, 0, 1, 2, 3] if params["hurst_length"] + d > 0],
+        "momentum_length": [params["momentum_length"] + d for d in [-3, -2, -1, 0, 1, 2, 3] if params["momentum_length"] + d > 0],
+        "lookback": [params["lookback"] + d for d in [-3, -2, -1, 0, 1, 2, 3] if params["lookback"] + d > 0],
+        "smoothing": [params["smoothing"] + d for d in [-3, -2, -1, 0, 1, 2, 3] if params["smoothing"] + d > 0],
+        "lag_gamma": [params["lag_gamma"] * m for m in [0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3]],
+        "lag_adaptive": [params["lag_adaptive"] + d for d in [-3, -2, -1, 0, 1, 2, 3] if params["lag_adaptive"] + d > 0],
     }
     
     all_profits = []
@@ -519,12 +519,12 @@ if __name__ == "__main__":
     
     def objective(trial):
         params = {
-            "hurst_length": trial.suggest_int('hurst_length', 5, 60),
-            "momentum_length": trial.suggest_int('momentum_length', 5, 100),
-            "lookback": trial.suggest_int('lookback', 5, 100),
-            "smoothing": trial.suggest_int('smoothing', 1, 50),
+            "hurst_length": trial.suggest_int('hurst_length', 4, 100),
+            "momentum_length": trial.suggest_int('momentum_length', 4, 100),
+            "lookback": trial.suggest_int('lookback', 4, 100),
+            "smoothing": trial.suggest_int('smoothing', 4, 50),
             "lag_gamma": trial.suggest_float('lag_gamma', 0.1, 0.99),
-            "lag_adaptive": trial.suggest_int('lag_adaptive', 5, 100),
+            "lag_adaptive": trial.suggest_int('lag_adaptive', 4, 100),
         }
         
         res = run_simulation(df_open, df_close, crypto_cols, **params)
@@ -543,9 +543,9 @@ if __name__ == "__main__":
         else:
             cv = 0.5
         
-        return net_profit, cv, max_dd
+        return net_profit, cv
     
-    study = optuna.create_study(directions=['maximize', 'minimize', 'minimize'])
+    study = optuna.create_study(directions=['maximize', 'minimize'])
     study.optimize(objective, n_trials=N_TRIALS, show_progress_bar=True)
     
     # Results
@@ -559,19 +559,18 @@ if __name__ == "__main__":
         
         print("\nTop 10 solutions:")
         for i, trial in enumerate(sorted_trials[:10]):
-            profit, cv, max_dd = trial.values[0], trial.values[1], trial.values[2]
-            print(f"  {i+1}. Trial {trial.number}: {profit:.1f}% profit, CV={cv:.2%}, DD={max_dd:.1%}")
+            profit, cv = trial.values[0], trial.values[1]
+            print(f"  {i+1}. Trial {trial.number}: {profit:.1f}% profit, CV={cv:.2%}")
             print(f"     Params: {trial.params}")
         
         best = sorted_trials[0]
         print(f"\n✅ Best Solution: Trial {best.number}")
         print(f"   Profit: {best.values[0]:.1f}%")
         print(f"   CV: {best.values[1]:.2%}")
-        print(f"   DD: {best.values[2]:.1%}")
         print(f"   Params: {best.params}")
         
         results_df = pd.DataFrame([
-            {'Trial': t.number, 'Profit': t.values[0], 'CV': t.values[1], 'DD': t.values[2], **t.params}
+            {'Trial': t.number, 'Profit': t.values[0], 'CV': t.values[1], **t.params}
             for t in sorted_trials
         ])
         results_df.to_csv('emrs_pareto_solutions.csv', index=False)

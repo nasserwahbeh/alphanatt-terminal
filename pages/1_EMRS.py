@@ -315,7 +315,7 @@ fetch_time = datetime.now(timezone.utc).strftime('%H:%M UTC')
 st.markdown(f"""
 <div style="width: 100%;">
     <div class="header-container">
-        <h1 class="main-title"><span class="title-gradient">Extended Majors</span> Rotation System</h1>
+        <h1 class="main-title"><span class="title-gradient">Extended Majors</span> Rotation System (DO NOT USE - UNDER CONSTRUCTION RIGHT NOW</h1>
         <div class="top-right-info">
             <div class="live-indicator">
                 <div class="ping-dot"></div>
