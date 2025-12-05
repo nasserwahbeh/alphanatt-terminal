@@ -1,0 +1,74 @@
+"""
+AlphaNatt Terminal - FastAPI Backend
+=====================================
+Production-grade API serving trading signals and analytics data.
+"""
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+import sys
+import os
+
+# Add parent directory to path to import existing modules
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from routers import emrs, dca, fair_value, liquidation, seasonality, metrics
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup and shutdown events."""
+    print("🚀 AlphaNatt Backend starting...")
+    yield
+    print("👋 AlphaNatt Backend shutting down...")
+
+
+app = FastAPI(
+    title="AlphaNatt Terminal API",
+    description="Production-grade quantitative trading analytics API",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+# CORS configuration for frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",  # Next.js dev server
+        "http://127.0.0.1:3000",
+        "https://*.railway.app",  # Railway production
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Mount routers
+app.include_router(emrs.router, prefix="/api/emrs", tags=["EMRS"])
+app.include_router(dca.router, prefix="/api/dca", tags=["DCA Engine"])
+app.include_router(fair_value.router, prefix="/api/fair-value", tags=["Fair Value"])
+app.include_router(liquidation.router, prefix="/api/liquidation", tags=["Liquidation"])
+app.include_router(seasonality.router, prefix="/api/seasonality", tags=["Seasonality"])
+app.include_router(metrics.router, prefix="/api/metrics", tags=["BTC Metrics"])
+
+
+@app.get("/")
+async def root():
+    """Health check endpoint."""
+    return {
+        "status": "online",
+        "service": "AlphaNatt Terminal API",
+        "version": "1.0.0",
+    }
+
+
+@app.get("/health")
+async def health():
+    """Health check for Railway/Docker."""
+    return {"status": "healthy"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

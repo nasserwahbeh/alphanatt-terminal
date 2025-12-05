@@ -1,0 +1,15 @@
+// API configuration for connecting to the backend
+// In production, set NEXT_PUBLIC_API_URL to your Railway backend URL
+
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export const API_ENDPOINTS = {
+    emrs: `${API_BASE_URL}/api/emrs/data`,
+    dca: `${API_BASE_URL}/api/dca/data`,
+    fairValue: `${API_BASE_URL}/api/fair-value/data`,
+    liquidation: (symbol: string, timeframe: string) =>
+        `${API_BASE_URL}/api/liquidation/data?symbol=${symbol}&timeframe=${timeframe}`,
+    seasonality: `${API_BASE_URL}/api/seasonality/data`,
+    metrics: `${API_BASE_URL}/api/metrics/data`,
+    health: `${API_BASE_URL}/api/health`,
+};
