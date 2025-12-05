@@ -43,9 +43,11 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
 USER nextjs
 
-EXPOSE 3000
-
+# Railway sets PORT env variable
 ENV PORT=3000
+EXPOSE $PORT
+
 ENV HOSTNAME="0.0.0.0"
 
-CMD ["node", "server.js"]
+# Use shell form to expand $PORT variable
+CMD node server.js
