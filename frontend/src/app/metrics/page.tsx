@@ -80,11 +80,13 @@ export default function MetricsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/metrics/data`);
-            if (!res.ok) throw new Error("Failed to fetch Metrics data");
+            const res = await fetch(`${API_URL}/api/metrics/data`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);
             setError(null);

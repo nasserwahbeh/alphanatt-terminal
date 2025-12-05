@@ -60,11 +60,14 @@ export default function EMRSPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // API URL - must be defined at component level for client-side
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/emrs/data`);
-            if (!res.ok) throw new Error("Failed to fetch EMRS data");
+            const res = await fetch(`${API_URL}/api/emrs/data`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             // Add allocation classification to each point
             json.equity_curve = json.equity_curve.map((point: EquityCurvePoint) => ({

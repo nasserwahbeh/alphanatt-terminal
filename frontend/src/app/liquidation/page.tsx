@@ -53,11 +53,13 @@ export default function LiquidationPage() {
     const [timeframe, setTimeframe] = useState("7d");
     const plotContainerRef = useRef<HTMLDivElement>(null);
 
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/liquidation/data?symbol=${symbol}&timeframe=${timeframe}`);
-            if (!res.ok) throw new Error("Failed to fetch Liquidation data");
+            const res = await fetch(`${API_URL}/api/liquidation/data?symbol=${symbol}&timeframe=${timeframe}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);
             setError(null);
