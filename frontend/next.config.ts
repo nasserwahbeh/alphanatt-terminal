@@ -1,12 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
-  // Allow images from any domain (for charts)
+  // Allow images from any domain
   images: {
     unoptimized: true,
   },
-  // Empty turbopack config to silence the warning
+  // Empty turbopack config for Next.js 16
   turbopack: {},
 };
 
