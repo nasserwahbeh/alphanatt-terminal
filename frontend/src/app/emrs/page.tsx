@@ -63,7 +63,7 @@ export default function EMRSPage() {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch("http://localhost:8000/api/emrs/data");
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/emrs/data`);
             if (!res.ok) throw new Error("Failed to fetch EMRS data");
             const json = await res.json();
             // Add allocation classification to each point

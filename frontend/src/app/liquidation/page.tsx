@@ -56,7 +56,7 @@ export default function LiquidationPage() {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`http://localhost:8000/api/liquidation/data?symbol=${symbol}&timeframe=${timeframe}`);
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/liquidation/data?symbol=${symbol}&timeframe=${timeframe}`);
             if (!res.ok) throw new Error("Failed to fetch Liquidation data");
             const json = await res.json();
             setData(json);

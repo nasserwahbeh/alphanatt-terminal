@@ -36,7 +36,7 @@ export default function SeasonalityPage() {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch("http://localhost:8000/api/seasonality/data");
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/seasonality/data`);
             if (!res.ok) throw new Error("Failed to fetch Seasonality data");
             const json = await res.json();
             setData(json);
