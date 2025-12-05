@@ -53,7 +53,7 @@ export default function LiquidationPage() {
     const [timeframe, setTimeframe] = useState("7d");
     const plotContainerRef = useRef<HTMLDivElement>(null);
 
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+    const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
     const fetchData = async () => {
         setLoading(true);

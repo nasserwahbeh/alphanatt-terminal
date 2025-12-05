@@ -60,8 +60,8 @@ export default function EMRSPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    // API URL - must be defined at component level for client-side
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+    // API URL - hardcoded for production
+    const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
     const fetchData = async () => {
         setLoading(true);
