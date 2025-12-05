@@ -53,8 +53,8 @@ def fetch_csv_from_github(url: str) -> pd.DataFrame:
     """Fetch CSV from GitHub or local file."""
     import os
     
-    # Try local file first
-    local_path = os.path.join(os.path.dirname(__file__), "..", "..", "backtest_results.csv")
+    # Try local file first - check in the backend directory (where we deploy)
+    local_path = os.path.join(os.path.dirname(__file__), "..", "backtest_results.csv")
     if os.path.exists(local_path):
         try:
             df = pd.read_csv(local_path)
