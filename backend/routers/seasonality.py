@@ -136,3 +136,79 @@ async def get_month_data(month: int):
         "worst_year": int(month_data.loc[month_data['Return'].idxmin(), 'Year']) if len(month_data) > 0 else None,
         "positive_rate": round((month_data['Return'] > 0).sum() / len(month_data) * 100, 1) if len(month_data) > 0 else 0,
     }
+
+
+@router.get("/granular/{month}")
+async def get_granular_seasonal_data(month: int, years_back: int = 10):
+    """Get daily normalized price data for a specific month across multiple years.
+    
+    Returns each year's daily prices normalized to 100 at the start of the month,
+    plus an average line across all years.
+    """
+    if not 1 <= month <= 12:
+        raise HTTPException(status_code=400, detail="Month must be 1-12")
+    
+    df = get_btc_data()
+    
+    # Add date components
+    df['Year'] = df.index.year
+    df['Month'] = df.index.month
+    df['Day'] = df.index.day
+    
+    # Filter to target month
+    df_month = df[df['Month'] == month].copy()
+    
+    # Get available years (most recent years_back years)
+    available_years = sorted(df_month['Year'].unique())[-years_back:]
+    
+    years_data = []
+    all_normalized_by_day = {}  # {day: [list of values across years]}
+    max_days = 0
+    
+    for year in available_years:
+        year_data = df_month[df_month['Year'] == year]['close'].values
+        if len(year_data) > 0:
+            # Normalize to 100 at start
+            first_value = year_data[0]
+            normalized = (year_data / first_value) * 100
+            
+            days = []
+            for day_idx, val in enumerate(normalized):
+                day_num = day_idx + 1
+                days.append({
+                    "day": day_num,
+                    "value": round(float(val), 2)
+                })
+                
+                # Track for average calculation
+                if day_num not in all_normalized_by_day:
+                    all_normalized_by_day[day_num] = []
+                all_normalized_by_day[day_num].append(float(val))
+            
+            max_days = max(max_days, len(days))
+            
+            years_data.append({
+                "year": int(year),
+                "days": days,
+                "final_value": round(float(normalized[-1]), 2) if len(normalized) > 0 else 100
+            })
+    
+    # Calculate average line
+    average = []
+    for day in range(1, max_days + 1):
+        if day in all_normalized_by_day and len(all_normalized_by_day[day]) > 0:
+            avg_val = sum(all_normalized_by_day[day]) / len(all_normalized_by_day[day])
+            average.append({
+                "day": day,
+                "value": round(avg_val, 2)
+            })
+    
+    return {
+        "month": month,
+        "month_name": calendar.month_name[month],
+        "years_data": years_data,
+        "average": average,
+        "num_years": len(years_data),
+        "max_days": max_days
+    }
+

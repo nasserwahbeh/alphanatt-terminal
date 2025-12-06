@@ -4,6 +4,16 @@ import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Calendar, ArrowLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
+import {
+    LineChart,
+    Line,
+    XAxis,
+    YAxis,
+    Tooltip,
+    ResponsiveContainer,
+    ReferenceLine,
+    Legend,
+} from "recharts";
 
 interface SeasonalityData {
     heatmap_data: Array<{
@@ -27,10 +37,39 @@ interface SeasonalityData {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// Gradient colors for year lines (oldest to newest)
+const getYearColor = (index: number, total: number): string => {
+    // Light cyan (#64b5f6) to dark blue (#0d47a1)
+    const oldColor = { r: 100, g: 181, b: 246 };
+    const newColor = { r: 13, g: 71, b: 161 };
+    const ratio = total > 1 ? index / (total - 1) : 0;
+    const r = Math.round(oldColor.r * (1 - ratio) + newColor.r * ratio);
+    const g = Math.round(oldColor.g * (1 - ratio) + newColor.g * ratio);
+    const b = Math.round(oldColor.b * (1 - ratio) + newColor.b * ratio);
+    return `rgb(${r}, ${g}, ${b})`;
+};
+
+interface GranularData {
+    month: number;
+    month_name: string;
+    years_data: Array<{
+        year: number;
+        days: Array<{ day: number; value: number }>;
+        final_value: number;
+    }>;
+    average: Array<{ day: number; value: number }>;
+    num_years: number;
+    max_days: number;
+}
 
 export default function SeasonalityPage() {
     const [data, setData] = useState<SeasonalityData | null>(null);
+    const [granularData, setGranularData] = useState<GranularData | null>(null);
+    const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
     const [loading, setLoading] = useState(true);
+    const [granularLoading, setGranularLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const API_URL = "https://alphanatt-terminal-production.up.railway.app";
@@ -53,6 +92,55 @@ export default function SeasonalityPage() {
     useEffect(() => {
         fetchData();
     }, []);
+
+    // Fetch granular data when selected month changes
+    const fetchGranularData = async (month: number) => {
+        setGranularLoading(true);
+        try {
+            const res = await fetch(`${API_URL}/api/seasonality/granular/${month}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+            const json = await res.json();
+            setGranularData(json);
+        } catch (err) {
+            console.error("Failed to fetch granular data:", err);
+        } finally {
+            setGranularLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchGranularData(selectedMonth);
+    }, [selectedMonth]);
+
+    // Transform granular data for chart
+    const chartData = useMemo(() => {
+        if (!granularData) return [];
+
+        const dataByDay: { [day: number]: any } = {};
+
+        // Initialize with days
+        for (let d = 1; d <= granularData.max_days; d++) {
+            dataByDay[d] = { day: d };
+        }
+
+        // Add each year's data
+        granularData.years_data.forEach((yearData) => {
+            yearData.days.forEach((point) => {
+                if (dataByDay[point.day]) {
+                    dataByDay[point.day][`year_${yearData.year}`] = point.value;
+                }
+            });
+        });
+
+        // Add average
+        granularData.average.forEach((point) => {
+            if (dataByDay[point.day]) {
+                dataByDay[point.day].average = point.value;
+            }
+        });
+
+        return Object.values(dataByDay);
+    }, [granularData]);
 
     const getReturnColor = (value: number) => {
         if (value > 30) return "bg-emerald-500";
@@ -201,6 +289,116 @@ export default function SeasonalityPage() {
                                     <span>Median Return (line)</span>
                                 </div>
                             </div>
+                        </div>
+
+                        {/* Seasonal Performance Analyzer Chart */}
+                        <div className="glass-card p-4">
+                            <div className="flex items-center justify-between mb-3">
+                                <div>
+                                    <h3 className="text-sm font-semibold text-white">Seasonal Performance Analyzer</h3>
+                                    <p className="text-[10px] text-slate-500">Daily price normalized to 100 at start of month</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-[10px] text-slate-500">Select Month:</span>
+                                    <select
+                                        value={selectedMonth}
+                                        onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                                        className="bg-slate-800 border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-green-500/50"
+                                    >
+                                        {MONTH_NAMES.map((name, idx) => (
+                                            <option key={idx} value={idx + 1}>
+                                                {name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+
+                            {granularLoading ? (
+                                <div className="h-[280px] flex items-center justify-center">
+                                    <div className="text-slate-400 text-sm">Loading chart data...</div>
+                                </div>
+                            ) : granularData && chartData.length > 0 ? (
+                                <>
+                                    <div className="h-[280px]">
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <LineChart data={chartData} margin={{ top: 10, right: 80, left: 10, bottom: 20 }}>
+                                                <XAxis
+                                                    dataKey="day"
+                                                    stroke="#475569"
+                                                    fontSize={10}
+                                                    tickLine={false}
+                                                    label={{ value: granularData.month_name, position: "bottom", fill: "#64748b", fontSize: 11 }}
+                                                />
+                                                <YAxis
+                                                    stroke="#475569"
+                                                    fontSize={10}
+                                                    domain={["dataMin - 5", "dataMax + 5"]}
+                                                    tickFormatter={(v) => v.toFixed(0)}
+                                                    label={{ value: "Value (Normalized to 100)", angle: -90, position: "insideLeft", fill: "#64748b", fontSize: 9 }}
+                                                />
+                                                <Tooltip
+                                                    contentStyle={{ backgroundColor: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px" }}
+                                                    labelFormatter={(day) => `Day ${day}`}
+                                                    formatter={(value: number, name: string) => {
+                                                        const yearMatch = name.match(/year_(\d+)/);
+                                                        const label = yearMatch ? yearMatch[1] : name === "average" ? "Average" : name;
+                                                        return [value.toFixed(2), label];
+                                                    }}
+                                                />
+                                                <ReferenceLine y={100} stroke="#475569" strokeDasharray="3 3" strokeOpacity={0.7} />
+
+                                                {/* Year lines */}
+                                                {granularData.years_data.map((yearData, idx) => (
+                                                    <Line
+                                                        key={yearData.year}
+                                                        type="monotone"
+                                                        dataKey={`year_${yearData.year}`}
+                                                        stroke={getYearColor(idx, granularData.years_data.length)}
+                                                        strokeWidth={1}
+                                                        dot={false}
+                                                        connectNulls
+                                                    />
+                                                ))}
+
+                                                {/* Average line - thicker and pink */}
+                                                <Line
+                                                    type="monotone"
+                                                    dataKey="average"
+                                                    stroke="#FF019A"
+                                                    strokeWidth={2.5}
+                                                    dot={false}
+                                                    connectNulls
+                                                />
+                                            </LineChart>
+                                        </ResponsiveContainer>
+                                    </div>
+
+                                    {/* Year labels legend */}
+                                    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 mt-3 text-[9px]">
+                                        {granularData.years_data.map((yearData, idx) => (
+                                            <div key={yearData.year} className="flex items-center gap-1">
+                                                <div
+                                                    className="w-3 h-0.5"
+                                                    style={{ backgroundColor: getYearColor(idx, granularData.years_data.length) }}
+                                                />
+                                                <span style={{ color: getYearColor(idx, granularData.years_data.length) }}>
+                                                    {yearData.year}
+                                                </span>
+                                                <span className="text-slate-600">({yearData.final_value.toFixed(0)})</span>
+                                            </div>
+                                        ))}
+                                        <div className="flex items-center gap-1">
+                                            <div className="w-4 h-0.5 bg-[#FF019A]" />
+                                            <span className="text-[#FF019A] font-medium">AVG</span>
+                                        </div>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="h-[280px] flex items-center justify-center">
+                                    <div className="text-slate-400 text-sm">No data available</div>
+                                </div>
+                            )}
                         </div>
 
                         {/* Heatmap */}
