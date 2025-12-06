@@ -2,7 +2,6 @@
 DCA Engine API Router
 =====================
 Bitcoin DCA with ML-optimized periods.
-Uses EMRS CSV data for up-to-date BTC prices.
 """
 
 from fastapi import APIRouter, HTTPException
@@ -11,7 +10,7 @@ from typing import List
 from datetime import datetime
 import pandas as pd
 import numpy as np
-import os
+import yfinance as yf
 
 router = APIRouter()
 
@@ -33,39 +32,13 @@ class DCAResponse(BaseModel):
     last_updated: str
 
 
-def get_bitcoin_data_from_csv() -> pd.DataFrame:
-    """Fetch Bitcoin price data from EMRS CSV."""
+def get_bitcoin_data(days: int = 1500) -> pd.DataFrame:
+    """Fetch Bitcoin price data."""
     try:
-        # Load from EMRS backtest CSV
-        csv_path = os.path.join(os.path.dirname(__file__), "..", "backtest_results.csv")
-        if not os.path.exists(csv_path):
-            raise HTTPException(status_code=500, detail="EMRS data file not found")
-        
-        df = pd.read_csv(csv_path)
-        
-        # The CSV has: date, equity, btc_equity, allocation
-        # We need to get BTC close prices from another source
-        # For now, use a simple approach - load from the Google Sheets source
-        import requests
-        from io import StringIO
-        
-        sheet_url = "https://docs.google.com/spreadsheets/d/1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0IKuDPiIhH0-S0/export?format=csv&gid=0"
-        response = requests.get(sheet_url, timeout=30)
-        response.raise_for_status()
-        
-        data_df = pd.read_csv(StringIO(response.text))
-        data_df['time'] = pd.to_datetime(data_df['time'])
-        data_df = data_df.set_index('time')
-        
-        # Create a DataFrame with just BTC close prices
-        btc_df = pd.DataFrame({
-            'Close': data_df['BTC_close'],
-            'Open': data_df['BTC_open']
-        })
-        btc_df = btc_df.dropna()
-        
-        return btc_df
-        
+        df = yf.download("BTC-USD", period=f"{days}d", interval="1d", progress=False)
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = df.columns.get_level_values(0)
+        return df
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch BTC data: {str(e)}")
 
@@ -73,6 +46,7 @@ def get_bitcoin_data_from_csv() -> pd.DataFrame:
 def calculate_zscore(df: pd.DataFrame) -> pd.Series:
     """
     Calculate composite Z-score from multiple valuation models.
+    Simplified version using moving averages.
     """
     close = df['Close']
     
@@ -124,34 +98,27 @@ def get_signal_from_zscore(z: float) -> DCASignal:
 async def get_dca_data():
     """Get DCA engine data."""
     
-    df = get_bitcoin_data_from_csv()
+    df = get_bitcoin_data(1500)
     zscore = calculate_zscore(df)
     
-    # Get the last confirmed row (excluding pending NaN rows)
-    valid_mask = df['Close'].notna()
-    last_valid_idx = df[valid_mask].index[-1]
-    
-    current_price = float(df.loc[last_valid_idx, 'Close'])
-    current_zscore = float(zscore.loc[last_valid_idx])
-    confirmed_date = last_valid_idx.strftime('%Y-%m-%d')
+    # Current values (use confirmed close - yesterday)
+    current_price = float(df['Close'].iloc[-2])
+    current_zscore = float(zscore.iloc[-2])
+    confirmed_date = df.index[-2].strftime('%Y-%m-%d')
     
     signal = get_signal_from_zscore(current_zscore)
     
     # Z-score history for chart
     max_points = 400
-    valid_df = df[valid_mask]
-    valid_zscore = zscore[valid_mask]
-    
-    step = len(valid_zscore) // max_points if len(valid_zscore) > max_points else 1
+    step = len(zscore) // max_points if len(zscore) > max_points else 1
     
     zscore_history = []
-    for i in range(0, len(valid_zscore), step):
-        idx = valid_df.index[i]
-        if pd.notna(valid_zscore.iloc[i]):
+    for i in range(0, len(zscore), step):
+        if pd.notna(zscore.iloc[i]):
             zscore_history.append({
-                "date": idx.strftime('%Y-%m-%d'),
-                "zscore": round(float(valid_zscore.iloc[i]), 3),
-                "price": round(float(valid_df.iloc[i]['Close']), 2),
+                "date": df.index[i].strftime('%Y-%m-%d'),
+                "zscore": round(float(zscore.iloc[i]), 3),
+                "price": round(float(df['Close'].iloc[i]), 2),
             })
     
     return DCAResponse(
@@ -166,19 +133,15 @@ async def get_dca_data():
 @router.get("/signal")
 async def get_current_dca_signal():
     """Get just the current DCA signal."""
-    df = get_bitcoin_data_from_csv()
+    df = get_bitcoin_data(400)
     zscore = calculate_zscore(df)
     
-    # Get last valid data point
-    valid_mask = df['Close'].notna()
-    last_valid_idx = df[valid_mask].index[-1]
-    
-    current_zscore = float(zscore.loc[last_valid_idx])
+    current_zscore = float(zscore.iloc[-2])
     signal = get_signal_from_zscore(current_zscore)
     
     return {
         "zscore": signal.zscore,
         "label": signal.label,
         "signal_type": signal.signal_type,
-        "price": round(float(df.loc[last_valid_idx, 'Close']), 2),
+        "price": round(float(df['Close'].iloc[-2]), 2),
     }

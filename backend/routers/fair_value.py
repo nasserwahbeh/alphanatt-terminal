@@ -2,7 +2,6 @@
 Fair Value Model API Router
 ===========================
 M2 Money Supply regression model.
-Uses Google Sheets data for up-to-date BTC prices.
 """
 
 from fastapi import APIRouter, HTTPException
@@ -11,8 +10,7 @@ from typing import List
 from datetime import datetime
 import pandas as pd
 import numpy as np
-import requests
-from io import StringIO
+import yfinance as yf
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import PolynomialFeatures
 
@@ -32,37 +30,28 @@ class FairValueResponse(BaseModel):
 
 
 def get_hybrid_data() -> pd.DataFrame:
-    """Fetch BTC price and M2 money supply data from Google Sheets."""
+    """Fetch BTC price and M2 money supply data."""
     try:
         # M2 from Google Sheet
-        m2_url = "https://docs.google.com/spreadsheets/d/1QkEUXSVxPqBgEhNxtoKY7sra5yc1515WqydeFSg7ibQ/export?format=csv"
-        m2_response = requests.get(m2_url, timeout=30)
-        m2_response.raise_for_status()
-        
-        m2_df = pd.read_csv(StringIO(m2_response.text))
+        sheet_url = "https://docs.google.com/spreadsheets/d/1QkEUXSVxPqBgEhNxtoKY7sra5yc1515WqydeFSg7ibQ/export?format=csv"
+        m2_df = pd.read_csv(sheet_url)
         m2_df.columns = m2_df.columns.str.strip().str.lower()
         m2_df["time"] = pd.to_datetime(m2_df["time"], unit="s")
         m2_df = m2_df.set_index("time").sort_index()
         m2_series = m2_df["lag 0"].rename("m2")
     except Exception:
+        # Fallback: use synthetic M2 proxy
         m2_series = None
 
-    try:
-        # BTC price from Google Sheets (same source as EMRS)
-        btc_url = "https://docs.google.com/spreadsheets/d/1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0IKuDPiIhH0-S0/export?format=csv&gid=0"
-        btc_response = requests.get(btc_url, timeout=30)
-        btc_response.raise_for_status()
-        
-        btc_raw = pd.read_csv(StringIO(btc_response.text))
-        btc_raw['time'] = pd.to_datetime(btc_raw['time'])
-        btc_raw = btc_raw.set_index('time').sort_index()
-        
-        df = pd.DataFrame(index=btc_raw.index)
-        df["close"] = btc_raw["BTC_close"]
-        df = df.dropna()
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch BTC data: {str(e)}")
+    # BTC price
+    btc_df = yf.download("BTC-USD", period="10y", interval="1d", progress=False)
+    if isinstance(btc_df.columns, pd.MultiIndex):
+        btc_df.columns = btc_df.columns.get_level_values(0)
+    if btc_df.index.tz is not None:
+        btc_df.index = btc_df.index.tz_localize(None)
+
+    df = pd.DataFrame(index=btc_df.index)
+    df["close"] = btc_df["Close"]
     
     if m2_series is not None:
         df["m2"] = m2_series.reindex(df.index, method='ffill')
