@@ -152,11 +152,15 @@ async def get_emrs_data():
     metrics_dict = calc_metrics(df['System_Equity'])
     metrics = EMRSMetrics(**metrics_dict)
     
-    # Prepare equity curve for chart (sample if too large)
+    # Prepare equity curve for chart (sample if too large, but always include recent data)
     max_points = 500
     if len(df) > max_points:
         step = len(df) // max_points
-        df_sampled = df.iloc[::step]
+        # Sample older data, but keep last 7 days complete
+        cutoff = len(df) - 7
+        df_sampled_old = df.iloc[:cutoff:step]
+        df_recent = df.iloc[cutoff:]
+        df_sampled = pd.concat([df_sampled_old, df_recent])
     else:
         df_sampled = df
     
