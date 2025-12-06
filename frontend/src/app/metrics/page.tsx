@@ -21,11 +21,14 @@ interface MetricsData {
     taker_ratio: Array<{ date: string; value: number }>;
     funding_rate: Array<{ date: string; value: number }>;
     nupl: Array<{ date: string; value: number }>;
+    crypto_breadth: Array<{ date: string; value: number }>;
+    price_history: Array<{ date: string; value: number }>;
     current_values: {
         sth_sopr: number;
         taker_ratio: number;
         funding_rate: number;
         nupl: number;
+        crypto_breadth: number;
         price: number;
     };
     last_updated: string;
@@ -72,6 +75,14 @@ const INDICATORS: IndicatorConfig[] = [
         color: "#10b981",
         refLine: 0,
         interpretation: { bullish: "> 0.5", bearish: "< 0" }
+    },
+    {
+        key: "crypto_breadth",
+        label: "Crypto Breadth",
+        description: "% of Top 50 Cryptos Above 50-Day EMA",
+        color: "#eab308",
+        refLine: 0.5,
+        interpretation: { bullish: "> 0.6", bearish: "< 0.4" }
     },
 ];
 
@@ -141,6 +152,8 @@ export default function MetricsPage() {
                 return value > 0.01 ? "bullish" : value < -0.01 ? "bearish" : "neutral";
             case "nupl":
                 return value > 0.5 ? "bullish" : value < 0 ? "bearish" : "neutral";
+            case "crypto_breadth":
+                return value > 0.6 ? "bullish" : value < 0.4 ? "bearish" : "neutral";
             default:
                 return "neutral";
         }
@@ -246,8 +259,8 @@ export default function MetricsPage() {
                                 key={level}
                                 onClick={() => setZoomLevel(level)}
                                 className={`px-2 py-1 text-[10px] rounded transition-all ${zoomLevel === level
-                                        ? "bg-blue-500/30 text-blue-400 border border-blue-500/50"
-                                        : "bg-white/5 text-slate-500 border border-white/10 hover:bg-white/10"
+                                    ? "bg-blue-500/30 text-blue-400 border border-blue-500/50"
+                                    : "bg-white/5 text-slate-500 border border-white/10 hover:bg-white/10"
                                     }`}
                             >
                                 {level === 0 ? "All" : `${level}D`}
@@ -309,7 +322,18 @@ export default function MetricsPage() {
                         <div className="grid grid-cols-2 gap-3">
                             {INDICATORS.map((indicator) => {
                                 const rawData = data[indicator.key as keyof MetricsData] as Array<{ date: string; value: number }>;
-                                const chartData = getZoomedData(rawData);
+                                const zoomedIndicatorData = getZoomedData(rawData);
+                                const zoomedPriceData = getZoomedData(data.price_history);
+
+                                // Merge indicator data with price data for overlay
+                                const chartData = zoomedIndicatorData?.map((point) => {
+                                    const pricePoint = zoomedPriceData?.find(p => p.date === point.date);
+                                    return {
+                                        ...point,
+                                        price: pricePoint?.value || null,
+                                    };
+                                }) || [];
+
                                 const currentValue = data.current_values[indicator.key as keyof typeof data.current_values];
                                 const status = getSignalStatus(indicator.key, Number(currentValue));
 
@@ -357,6 +381,7 @@ export default function MetricsPage() {
                                                         tickLine={false}
                                                     />
                                                     <YAxis
+                                                        yAxisId="left"
                                                         stroke="#334155"
                                                         fontSize={8}
                                                         domain={["auto", "auto"]}
@@ -364,22 +389,47 @@ export default function MetricsPage() {
                                                         axisLine={false}
                                                         tickLine={false}
                                                     />
+                                                    <YAxis
+                                                        yAxisId="right"
+                                                        orientation="right"
+                                                        stroke="#78716c"
+                                                        fontSize={7}
+                                                        domain={["dataMin", "dataMax"]}
+                                                        axisLine={false}
+                                                        tickLine={false}
+                                                        width={0}
+                                                        hide
+                                                    />
                                                     <Tooltip content={(props) => <CustomTooltip {...props} color={indicator.color} />} />
                                                     {indicator.refLine !== undefined && (
                                                         <ReferenceLine
+                                                            yAxisId="left"
                                                             y={indicator.refLine}
                                                             stroke="#475569"
                                                             strokeDasharray="3 3"
                                                             strokeOpacity={0.5}
                                                         />
                                                     )}
+                                                    {/* BTC Price overlay - subtle */}
+                                                    <Line
+                                                        yAxisId="right"
+                                                        type="monotone"
+                                                        dataKey="price"
+                                                        stroke="#f59e0b"
+                                                        strokeWidth={1}
+                                                        strokeOpacity={0.25}
+                                                        dot={false}
+                                                        connectNulls
+                                                    />
                                                     <Area
+                                                        yAxisId="left"
                                                         type="monotone"
                                                         dataKey="value"
                                                         stroke="none"
                                                         fill={`url(#gradient-${indicator.key})`}
                                                     />
                                                     <Line
+                                                        yAxisId="left"
                                                         type="monotone"
                                                         dataKey="value"
                                                         stroke={indicator.color}

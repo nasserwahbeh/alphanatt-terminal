@@ -23,6 +23,8 @@ class MetricsResponse(BaseModel):
     liquidation_risk: List[dict]
     miner_outflows: List[dict]
     nupl: List[dict]
+    crypto_breadth: List[dict]
+    price_history: List[dict]
     current_values: dict
     last_updated: str
 
@@ -74,6 +76,110 @@ def calc_nupl_proxy(df: pd.DataFrame) -> pd.Series:
     return (df['Close'] - wma_200) / wma_200
 
 
+def calc_crypto_breadth() -> pd.DataFrame:
+    """Calculate crypto breadth: % of top 50 coins above their 50-day EMA.
+    
+    Dynamically fetches top 50 coins by market cap from CoinGecko.
+    Returns DataFrame with date and breadth ratio (0-1).
+    """
+    import requests
+    
+    try:
+        # Fetch top 50 coins by market cap from CoinGecko
+        coingecko_url = "https://api.coingecko.com/api/v3/coins/markets"
+        params = {
+            "vs_currency": "usd",
+            "order": "market_cap_desc",
+            "per_page": 50,
+            "page": 1,
+            "sparkline": False
+        }
+        
+        response = requests.get(coingecko_url, params=params, timeout=10)
+        response.raise_for_status()
+        coins_data = response.json()
+        
+        # Convert CoinGecko symbols to yfinance tickers
+        # CoinGecko uses lowercase symbols, yfinance uses SYMBOL-USD format
+        top_coins = []
+        for coin in coins_data:
+            symbol = coin.get("symbol", "").upper()
+            if symbol and symbol not in ["USDT", "USDC", "BUSD", "DAI", "TUSD", "USDP", "USDD", "FRAX", "FDUSD"]:
+                # Skip stablecoins - they won't show meaningful trend data
+                top_coins.append(f"{symbol}-USD")
+        
+        if not top_coins:
+            print("No valid coins found from CoinGecko")
+            return pd.DataFrame()
+        
+        print(f"Fetching data for {len(top_coins)} top coins: {top_coins[:10]}...")
+        
+        # Download data for all coins at once (more efficient)
+        data = yf.download(top_coins, period="2y", interval="1d", progress=False, group_by="ticker")
+        
+        if data.empty:
+            return pd.DataFrame()
+        
+        # For each day, calculate how many coins are above their 50-day EMA
+        # Get the close prices for all tickers
+        close_prices = pd.DataFrame()
+        for ticker in top_coins:
+            try:
+                if ticker in data.columns.get_level_values(0):
+                    close_prices[ticker] = data[ticker]['Close']
+            except:
+                continue
+        
+        if close_prices.empty:
+            return pd.DataFrame()
+        
+        # Calculate 50-day EMA for each coin
+        ema_50 = close_prices.ewm(span=50, adjust=False).mean()
+        
+        # Count how many coins are above their EMA each day
+        above_ema = (close_prices > ema_50).astype(int)
+        
+        # Calculate breadth ratio (0-1)
+        breadth = above_ema.sum(axis=1) / above_ema.count(axis=1)
+        breadth = breadth.dropna()
+        
+        # Create DataFrame with date index
+        result = pd.DataFrame({'breadth': breadth})
+        return result
+        
+    except requests.exceptions.RequestException as e:
+        print(f"Error fetching from CoinGecko: {e}")
+        # Fallback to a smaller hardcoded list if API fails
+        fallback_coins = [
+            "BTC-USD", "ETH-USD", "BNB-USD", "XRP-USD", "ADA-USD", "DOGE-USD", "SOL-USD",
+            "TRX-USD", "DOT-USD", "MATIC-USD", "LTC-USD", "AVAX-USD", "LINK-USD",
+            "ATOM-USD", "UNI-USD", "ETC-USD", "XLM-USD", "BCH-USD", "NEAR-USD", "ICP-USD"
+        ]
+        try:
+            data = yf.download(fallback_coins, period="2y", interval="1d", progress=False, group_by="ticker")
+            if data.empty:
+                return pd.DataFrame()
+            close_prices = pd.DataFrame()
+            for ticker in fallback_coins:
+                try:
+                    if ticker in data.columns.get_level_values(0):
+                        close_prices[ticker] = data[ticker]['Close']
+                except:
+                    continue
+            if close_prices.empty:
+                return pd.DataFrame()
+            ema_50 = close_prices.ewm(span=50, adjust=False).mean()
+            above_ema = (close_prices > ema_50).astype(int)
+            breadth = above_ema.sum(axis=1) / above_ema.count(axis=1)
+            return pd.DataFrame({'breadth': breadth.dropna()})
+        except Exception as e2:
+            print(f"Fallback also failed: {e2}")
+            return pd.DataFrame()
+    except Exception as e:
+        print(f"Error calculating crypto breadth: {e}")
+        return pd.DataFrame()
+
+
 def series_to_chart_data(series: pd.Series, limit: int = 365) -> List[dict]:
     """Convert series to chart-friendly format."""
     data = series.tail(limit).dropna()
@@ -97,12 +203,29 @@ async def get_metrics_data():
     miner_outflows = calc_miner_outflows_proxy(df)
     nupl = calc_nupl_proxy(df)
     
+    # Calculate crypto breadth
+    breadth_df = calc_crypto_breadth()
+    crypto_breadth_data = []
+    if not breadth_df.empty:
+        breadth_series = breadth_df['breadth'].tail(365)
+        crypto_breadth_data = [
+            {"date": idx.strftime('%Y-%m-%d'), "value": round(float(val), 3)}
+            for idx, val in breadth_series.items()
+        ]
+    
+    # BTC price history for overlay
+    price_history = [
+        {"date": idx.strftime('%Y-%m-%d'), "value": round(float(val), 2)}
+        for idx, val in df['Close'].tail(365).items()
+    ]
+    
     # Current values
     current_values = {
         "sth_sopr": round(float(sth_sopr.iloc[-1]), 3) if pd.notna(sth_sopr.iloc[-1]) else None,
         "taker_ratio": round(float(taker_ratio.iloc[-1]), 3) if pd.notna(taker_ratio.iloc[-1]) else None,
         "funding_rate": round(float(funding_rate.iloc[-1]), 3) if pd.notna(funding_rate.iloc[-1]) else None,
         "nupl": round(float(nupl.iloc[-1]), 3) if pd.notna(nupl.iloc[-1]) else None,
+        "crypto_breadth": round(float(breadth_df['breadth'].iloc[-1]), 3) if not breadth_df.empty and pd.notna(breadth_df['breadth'].iloc[-1]) else None,
         "price": round(float(df['Close'].iloc[-1]), 2),
     }
     
@@ -113,6 +236,8 @@ async def get_metrics_data():
         liquidation_risk=series_to_chart_data(liquidation_risk, 180),
         miner_outflows=series_to_chart_data(miner_outflows, 365),
         nupl=series_to_chart_data(nupl, 365),
+        crypto_breadth=crypto_breadth_data,
+        price_history=price_history,
         current_values=current_values,
         last_updated=datetime.utcnow().isoformat(),
     )
