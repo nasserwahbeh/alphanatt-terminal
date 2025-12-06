@@ -1,36 +1,38 @@
 @import "tailwindcss";
 
 /* ============================================
-   ALPHANATT TERMINAL - ULTRAMODERN MONOCHROME
-   Black / White / Grey - Clean & Premium
+   ALPHANATT TERMINAL - DEEP BLUE SEA THEME
+   Black base with Turquoise & Purple accents
    ============================================ */
 
 :root {
-  /* Core Colors - Pure Black Theme */
-  --bg-primary: #000000;
-  --bg-secondary: #0a0a0a;
-  --bg-tertiary: #111111;
-  --bg-elevated: #161616;
-  
-  /* Accent Colors - Monochrome with subtle warmth */
-  --accent-white: #ffffff;
-  --accent-light: #e5e5e5;
-  --accent-mid: #a3a3a3;
-  --accent-subtle: #525252;
-  
+  /* Core Colors - Deep Blue Sea */
+  --bg-primary: #050a14;
+  --bg-secondary: #0a1628;
+  --bg-tertiary: #0f1f38;
+  --bg-elevated: #152642;
+
+  /* Accent Colors - Turquoise & Purple */
+  --accent-turquoise: #4ecdc4;
+  --accent-teal: #2ba8a0;
+  --accent-purple: #a855f7;
+  --accent-violet: #7c3aed;
+  --accent-cyan: #22d3ee;
+
   /* Text Colors */
-  --text-primary: #ffffff;
-  --text-secondary: #a3a3a3;
-  --text-muted: #525252;
-  
-  /* Glassmorphism - Ultra subtle */
-  --glass-bg: rgba(255, 255, 255, 0.02);
-  --glass-border: rgba(255, 255, 255, 0.06);
-  --glass-hover: rgba(255, 255, 255, 0.05);
-  
-  /* Shadows & Glows - Soft white */
-  --glow-white: 0 0 60px rgba(255, 255, 255, 0.08);
-  --glow-soft: 0 0 40px rgba(255, 255, 255, 0.04);
+  --text-primary: #f0f9ff;
+  --text-secondary: #94a3b8;
+  --text-muted: #475569;
+
+  /* Glassmorphism - Deep Blue tint */
+  --glass-bg: rgba(15, 31, 56, 0.6);
+  --glass-border: rgba(78, 205, 196, 0.12);
+  --glass-hover: rgba(78, 205, 196, 0.08);
+
+  /* Shadows & Glows - Turquoise glow */
+  --glow-turquoise: 0 0 60px rgba(78, 205, 196, 0.25);
+  --glow-purple: 0 0 60px rgba(168, 85, 247, 0.2);
+  --glow-soft: 0 0 40px rgba(78, 205, 196, 0.1);
   --shadow-deep: 0 25px 60px -15px rgba(0, 0, 0, 0.8);
 }
 
@@ -47,7 +49,8 @@ html {
 }
 
 body {
-  background: var(--bg-primary);
+  background: linear-gradient(180deg, var(--bg-primary) 0%, var(--bg-secondary) 50%, var(--bg-tertiary) 100%);
+  background-attachment: fixed;
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   min-height: 100vh;
@@ -57,7 +60,7 @@ body {
 }
 
 /* ============================================
-   ANIMATED BACKGROUND - Subtle grain & glow
+   ANIMATED BACKGROUND - Floating orbs
    ============================================ */
 
 .bg-orbs {
@@ -74,97 +77,153 @@ body {
 .orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(120px);
-  opacity: 0.15;
-  animation: float 30s ease-in-out infinite;
+  filter: blur(100px);
+  opacity: 0.4;
+  animation: float 25s ease-in-out infinite;
 }
 
 .orb-1 {
-  top: -30%;
+  top: -10%;
   left: 5%;
-  width: 800px;
-  height: 800px;
-  background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
-  animation-delay: 0s;
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, rgba(78, 205, 196, 0.3) 0%, transparent 70%);
+  animation: float 30s ease-in-out infinite;
 }
 
 .orb-2 {
-  bottom: -20%;
-  right: 5%;
-  width: 600px;
-  height: 600px;
-  background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%);
-  animation-delay: -10s;
+  bottom: -10%;
+  right: 10%;
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.25) 0%, transparent 70%);
+  animation: floatReverse 35s ease-in-out infinite;
 }
 
 .orb-3 {
   top: 50%;
-  left: 40%;
+  left: 50%;
   width: 400px;
   height: 400px;
-  background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 70%);
-  animation-delay: -20s;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.15) 0%, transparent 70%);
+  animation: pulse 20s ease-in-out infinite;
 }
 
 @keyframes float {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translate(0, 0) scale(1);
   }
-  33% {
-    transform: translate(40px, -40px) scale(1.1);
+
+  25% {
+    transform: translate(50px, -30px) scale(1.1);
   }
-  66% {
-    transform: translate(-30px, 30px) scale(0.9);
+
+  50% {
+    transform: translate(-30px, 50px) scale(0.95);
+  }
+
+  75% {
+    transform: translate(30px, 30px) scale(1.05);
+  }
+}
+
+@keyframes floatReverse {
+
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+
+  25% {
+    transform: translate(-40px, 40px) scale(1.05);
+  }
+
+  50% {
+    transform: translate(40px, -20px) scale(0.9);
+  }
+
+  75% {
+    transform: translate(-20px, -40px) scale(1.1);
+  }
+}
+
+@keyframes pulse {
+
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.3;
+  }
+
+  50% {
+    transform: translate(-50%, -50%) scale(1.2);
+    opacity: 0.5;
   }
 }
 
 /* ============================================
-   GLASSMORPHISM - Ultra smooth
+   GLASSMORPHISM - Premium glass effect
    ============================================ */
 
 .glass-card {
   background: var(--glass-bg);
-  backdrop-filter: blur(40px);
-  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--glass-border);
   border-radius: 20px;
-  transition: all 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 .glass-card:hover {
-  background: var(--glass-hover);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: var(--glow-white);
-  transform: translateY(-2px);
+  background: rgba(15, 31, 56, 0.8);
+  border-color: rgba(78, 205, 196, 0.25);
+  box-shadow: var(--glow-turquoise);
+  transform: translateY(-4px);
 }
 
 /* ============================================
-   GRADIENT TEXT - Crisp white to grey
+   GRADIENT TEXT - Turquoise to Purple
    ============================================ */
 
 .gradient-text {
-  background: linear-gradient(135deg, var(--accent-white) 0%, var(--accent-mid) 100%);
+  background: linear-gradient(135deg, var(--accent-turquoise) 0%, var(--accent-teal) 50%, var(--accent-purple) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  animation: shimmer 3s ease-in-out infinite;
+  background-size: 200% 200%;
+}
+
+@keyframes shimmer {
+
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
 }
 
 .gradient-text-glow {
-  filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.3));
+  filter: drop-shadow(0 0 30px rgba(78, 205, 196, 0.5));
 }
 
 /* ============================================
-   BUTTONS - Minimal & elegant
+   BUTTONS - Glowing turquoise
    ============================================ */
 
 .glow-button {
   position: relative;
-  padding: 12px 32px;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 14px 32px;
+  background: linear-gradient(135deg, rgba(78, 205, 196, 0.15) 0%, rgba(168, 85, 247, 0.1) 100%);
+  border: 1px solid rgba(78, 205, 196, 0.4);
   border-radius: 100px;
-  color: var(--text-primary);
-  font-weight: 500;
+  color: var(--accent-turquoise);
+  font-weight: 600;
   font-size: 14px;
   letter-spacing: 0.02em;
   transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -172,15 +231,30 @@ body {
   overflow: hidden;
 }
 
+.glow-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--accent-turquoise), var(--accent-purple));
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  z-index: -1;
+  border-radius: 100px;
+}
+
 .glow-button:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.4);
-  box-shadow: 0 0 40px rgba(255, 255, 255, 0.1);
-  transform: translateY(-1px);
+  border-color: var(--accent-turquoise);
+  box-shadow: 0 0 40px rgba(78, 205, 196, 0.4), inset 0 0 30px rgba(78, 205, 196, 0.1);
+  color: white;
+  transform: translateY(-2px);
+}
+
+.glow-button:hover::before {
+  opacity: 0.2;
 }
 
 /* ============================================
-   NAVBAR - Floating & minimal
+   NAVBAR - Floating glass
    ============================================ */
 
 .navbar {
@@ -189,17 +263,18 @@ body {
   left: 0;
   right: 0;
   z-index: 100;
-  padding: 20px 48px;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(40px);
-  -webkit-backdrop-filter: blur(40px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  padding: 18px 48px;
+  background: rgba(5, 10, 20, 0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(78, 205, 196, 0.08);
   transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 .navbar-scrolled {
-  padding: 14px 48px;
-  background: rgba(0, 0, 0, 0.9);
+  padding: 12px 48px;
+  background: rgba(5, 10, 20, 0.95);
+  border-bottom-color: rgba(78, 205, 196, 0.15);
 }
 
 .nav-link {
@@ -207,43 +282,44 @@ body {
   color: var(--text-muted);
   font-size: 13px;
   font-weight: 500;
-  padding: 10px 18px;
+  padding: 10px 16px;
   border-radius: 100px;
   transition: all 0.3s ease;
   letter-spacing: 0.01em;
 }
 
 .nav-link:hover {
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.04);
+  color: var(--accent-turquoise);
+  background: rgba(78, 205, 196, 0.08);
 }
 
 .nav-link::after {
   content: '';
   position: absolute;
-  bottom: 6px;
+  bottom: 4px;
   left: 50%;
   width: 0;
-  height: 1px;
-  background: var(--accent-white);
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent-turquoise), var(--accent-purple));
   transition: all 0.3s ease;
   transform: translateX(-50%);
+  border-radius: 2px;
 }
 
 .nav-link:hover::after {
-  width: 40%;
+  width: 50%;
 }
 
 .nav-link-active {
-  color: var(--text-primary);
+  color: var(--accent-turquoise);
 }
 
 .nav-link-active::after {
-  width: 40%;
+  width: 50%;
 }
 
 /* ============================================
-   HERO - Bold & clean
+   HERO - Bold with glow
    ============================================ */
 
 .hero-title {
@@ -251,7 +327,7 @@ body {
   font-weight: 700;
   letter-spacing: -0.05em;
   line-height: 0.9;
-  text-shadow: 0 0 80px rgba(255, 255, 255, 0.1);
+  text-shadow: 0 0 80px rgba(78, 205, 196, 0.2);
 }
 
 .hero-subtitle {
@@ -263,14 +339,14 @@ body {
 }
 
 /* ============================================
-   MODULE CARDS - Clean with soft glow
+   MODULE CARDS - Deep sea glass
    ============================================ */
 
 .module-card {
   position: relative;
-  padding: 36px;
+  padding: 32px;
   background: var(--glass-bg);
-  backdrop-filter: blur(40px);
+  backdrop-filter: blur(20px);
   border: 1px solid var(--glass-border);
   border-radius: 24px;
   overflow: hidden;
@@ -283,23 +359,40 @@ body {
   top: 0;
   left: 0;
   right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-turquoise), var(--accent-purple), transparent);
   opacity: 0;
   transition: opacity 0.4s ease;
+}
+
+.module-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse at top, rgba(78, 205, 196, 0.05) 0%, transparent 50%);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
 }
 
 .module-card:hover::before {
   opacity: 1;
 }
 
+.module-card:hover::after {
+  opacity: 1;
+}
+
 .module-card:hover {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(15, 31, 56, 0.85);
+  border-color: rgba(78, 205, 196, 0.2);
   transform: translateY(-6px);
-  box-shadow: 
+  box-shadow:
     0 30px 60px -20px rgba(0, 0, 0, 0.7),
-    0 0 60px rgba(255, 255, 255, 0.03);
+    var(--glow-soft);
 }
 
 .module-icon {
@@ -308,21 +401,34 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(78, 205, 196, 0.1) 0%, rgba(168, 85, 247, 0.05) 100%);
+  border: 1px solid rgba(78, 205, 196, 0.2);
+  border-radius: 16px;
   margin-bottom: 24px;
   transition: all 0.4s ease;
 }
 
 .module-card:hover .module-icon {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow: 0 0 30px rgba(255, 255, 255, 0.08);
+  background: linear-gradient(135deg, rgba(78, 205, 196, 0.2) 0%, rgba(168, 85, 247, 0.1) 100%);
+  border-color: var(--accent-turquoise);
+  box-shadow: 0 0 30px rgba(78, 205, 196, 0.2);
+  animation: iconPulse 2s ease-in-out infinite;
+}
+
+@keyframes iconPulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 30px rgba(78, 205, 196, 0.2);
+  }
+
+  50% {
+    box-shadow: 0 0 40px rgba(78, 205, 196, 0.35);
+  }
 }
 
 /* ============================================
-   LIVE INDICATOR - Subtle pulse
+   LIVE INDICATOR - Turquoise pulse
    ============================================ */
 
 .live-indicator {
@@ -330,13 +436,13 @@ body {
   align-items: center;
   gap: 8px;
   padding: 8px 18px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(78, 205, 196, 0.1);
+  border: 1px solid rgba(78, 205, 196, 0.3);
   border-radius: 100px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
-  color: var(--text-secondary);
+  color: var(--accent-turquoise);
   text-transform: uppercase;
 }
 
@@ -344,9 +450,9 @@ body {
   position: relative;
   width: 6px;
   height: 6px;
-  background: var(--accent-white);
+  background: var(--accent-turquoise);
   border-radius: 50%;
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+  box-shadow: 0 0 10px var(--accent-turquoise);
 }
 
 .live-dot::after {
@@ -354,13 +460,15 @@ body {
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  background: var(--accent-white);
-  opacity: 0.3;
+  background: var(--accent-turquoise);
+  opacity: 0.4;
   animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 @keyframes ping {
-  75%, 100% {
+
+  75%,
+  100% {
     transform: scale(2.5);
     opacity: 0;
   }
@@ -393,36 +501,44 @@ body {
 }
 
 /* ============================================
-   SCROLLBAR - Minimal
+   SCROLLBAR - Turquoise accent
    ============================================ */
 
 ::-webkit-scrollbar {
-  width: 6px;
+  width: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--bg-primary);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
+  background: rgba(78, 205, 196, 0.2);
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(78, 205, 196, 0.4);
 }
 
 /* ============================================
    UTILITY CLASSES
    ============================================ */
 
-.text-glow {
-  text-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
+.text-turquoise {
+  color: var(--accent-turquoise);
+}
+
+.text-purple {
+  color: var(--accent-purple);
+}
+
+.glow-text {
+  text-shadow: 0 0 30px rgba(78, 205, 196, 0.4);
 }
 
 .border-glow {
-  box-shadow: 0 0 40px rgba(255, 255, 255, 0.05);
+  box-shadow: var(--glow-turquoise);
 }
 
 .animate-fade-up {
@@ -434,25 +550,80 @@ body {
     opacity: 0;
     transform: translateY(40px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
-.delay-100 { animation-delay: 0.1s; }
-.delay-200 { animation-delay: 0.2s; }
-.delay-300 { animation-delay: 0.3s; }
-.delay-400 { animation-delay: 0.4s; }
-.delay-500 { animation-delay: 0.5s; }
-.delay-600 { animation-delay: 0.6s; }
+/* Stagger delays for animations */
+.delay-100 {
+  animation-delay: 0.1s;
+}
+
+.delay-200 {
+  animation-delay: 0.2s;
+}
+
+.delay-300 {
+  animation-delay: 0.3s;
+}
+
+.delay-400 {
+  animation-delay: 0.4s;
+}
+
+.delay-500 {
+  animation-delay: 0.5s;
+}
+
+.delay-600 {
+  animation-delay: 0.6s;
+}
+
+/* Subtle breathing animation */
+.animate-breathe {
+  animation: breathe 4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+
+  0%,
+  100% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+
+/* Subtle float animation */
+.animate-float {
+  animation: floatSmall 6s ease-in-out infinite;
+}
+
+@keyframes floatSmall {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-10px);
+  }
+}
 
 /* ============================================
-   FOCUS STATES - Accessible
+   FOCUS STATES
    ============================================ */
 
 :focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline: 2px solid var(--accent-turquoise);
   outline-offset: 2px;
 }
 
@@ -461,6 +632,6 @@ body {
    ============================================ */
 
 ::selection {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(78, 205, 196, 0.3);
   color: white;
 }
