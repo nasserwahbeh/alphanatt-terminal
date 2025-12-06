@@ -212,3 +212,85 @@ async def get_granular_seasonal_data(month: int, years_back: int = 10):
         "max_days": max_days
     }
 
+
+@router.get("/cumulative")
+async def get_cumulative_seasonality(lookback: int = 20):
+    """Get cumulative seasonality data for the entire year.
+    
+    Calculates average daily percent change for each day of the year,
+    then cumulates to show seasonal patterns.
+    
+    Based on TradingView's Seasonality Chart indicator.
+    """
+    df = get_btc_data()
+    
+    # Calculate daily percent change
+    df['pct_change'] = df['close'].pct_change() * 100
+    
+    # Add date components
+    df['Year'] = df.index.year
+    df['Month'] = df.index.month
+    df['Day'] = df.index.day
+    
+    current_year = df.index[-1].year
+    start_year = current_year - lookback
+    
+    # Filter to lookback period
+    df_filtered = df[df['Year'] >= start_year].copy()
+    
+    # Days in each month
+    days_in_month = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    month_names = ["January", "February", "March", "April", "May", "June", 
+                   "July", "August", "September", "October", "November", "December"]
+    
+    # For each day of year, calculate average percent change
+    chart_data = []
+    cumulative = 0.0
+    day_of_year = 0
+    
+    for month_idx in range(12):
+        month = month_idx + 1
+        num_days = days_in_month[month_idx]
+        
+        for day in range(1, num_days + 1):
+            # Get all historical values for this month/day
+            mask = (df_filtered['Month'] == month) & (df_filtered['Day'] == day)
+            day_data = df_filtered.loc[mask, 'pct_change'].dropna()
+            
+            if len(day_data) > 0:
+                avg_change = day_data.mean()
+            else:
+                avg_change = 0.0
+            
+            cumulative += avg_change
+            day_of_year += 1
+            
+            chart_data.append({
+                "day_of_year": day_of_year,
+                "month": month,
+                "month_name": month_names[month_idx],
+                "day": day,
+                "avg_change": round(avg_change, 4),
+                "cumulative": round(cumulative, 2),
+            })
+    
+    # Calculate month start positions for x-axis labels
+    month_starts = []
+    pos = 0
+    for month_idx in range(12):
+        month_starts.append({
+            "month": month_idx + 1,
+            "month_name": month_names[month_idx],
+            "day_of_year": pos + 1
+        })
+        pos += days_in_month[month_idx]
+    
+    return {
+        "chart_data": chart_data,
+        "month_starts": month_starts,
+        "lookback_years": lookback,
+        "total_days": len(chart_data),
+        "final_cumulative": round(cumulative, 2)
+    }
+
+

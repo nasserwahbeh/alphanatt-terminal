@@ -28,6 +28,8 @@ interface FairValueData {
         fair_value: number;
         upper: number;
         lower: number;
+        upper_2: number;
+        lower_2: number;
         z_score: number;
     }>;
     last_updated: string;
@@ -274,12 +276,12 @@ export default function FairValuePage() {
                                         <span className="text-slate-400">Fair Value</span>
                                     </div>
                                     <div className="flex items-center gap-1">
-                                        <div className="w-3 h-0.5 bg-pink-500/50" />
-                                        <span className="text-slate-400">Upper 2σ</span>
+                                        <div className="w-3 h-0.5 bg-pink-500/30" />
+                                        <span className="text-slate-400">±1σ</span>
                                     </div>
                                     <div className="flex items-center gap-1">
-                                        <div className="w-3 h-0.5 bg-cyan-500/50" />
-                                        <span className="text-slate-400">Lower 2σ</span>
+                                        <div className="w-3 h-0.5 bg-pink-500/60" />
+                                        <span className="text-slate-400">±2σ</span>
                                     </div>
                                 </div>
                             </div>
@@ -310,25 +312,47 @@ export default function FairValuePage() {
                                         />
                                         <Tooltip content={<CustomTooltip />} />
 
-                                        {/* Upper band */}
+                                        {/* Upper 2σ band */}
+                                        <Line
+                                            type="monotone"
+                                            dataKey="upper_2"
+                                            stroke="#ec4899"
+                                            strokeWidth={1}
+                                            strokeOpacity={0.6}
+                                            strokeDasharray="4 4"
+                                            dot={false}
+                                        />
+
+                                        {/* Lower 2σ band */}
+                                        <Line
+                                            type="monotone"
+                                            dataKey="lower_2"
+                                            stroke="#22d3ee"
+                                            strokeWidth={1}
+                                            strokeOpacity={0.6}
+                                            strokeDasharray="4 4"
+                                            dot={false}
+                                        />
+
+                                        {/* Upper 1σ band */}
                                         <Line
                                             type="monotone"
                                             dataKey="upper"
                                             stroke="#ec4899"
                                             strokeWidth={1}
-                                            strokeOpacity={0.5}
-                                            strokeDasharray="4 4"
+                                            strokeOpacity={0.3}
+                                            strokeDasharray="2 2"
                                             dot={false}
                                         />
 
-                                        {/* Lower band */}
+                                        {/* Lower 1σ band */}
                                         <Line
                                             type="monotone"
                                             dataKey="lower"
                                             stroke="#22d3ee"
                                             strokeWidth={1}
-                                            strokeOpacity={0.5}
-                                            strokeDasharray="4 4"
+                                            strokeOpacity={0.3}
+                                            strokeDasharray="2 2"
                                             dot={false}
                                         />
 

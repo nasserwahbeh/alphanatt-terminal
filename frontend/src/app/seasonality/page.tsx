@@ -5,14 +5,15 @@ import { motion } from "framer-motion";
 import { Calendar, ArrowLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import {
-    LineChart,
+    ComposedChart,
+    Area,
     Line,
     XAxis,
     YAxis,
     Tooltip,
     ResponsiveContainer,
     ReferenceLine,
-    Legend,
+    Bar,
 } from "recharts";
 
 interface SeasonalityData {
@@ -51,25 +52,30 @@ const getYearColor = (index: number, total: number): string => {
     return `rgb(${r}, ${g}, ${b})`;
 };
 
-interface GranularData {
-    month: number;
-    month_name: string;
-    years_data: Array<{
-        year: number;
-        days: Array<{ day: number; value: number }>;
-        final_value: number;
+interface CumulativeData {
+    chart_data: Array<{
+        day_of_year: number;
+        month: number;
+        month_name: string;
+        day: number;
+        avg_change: number;
+        cumulative: number;
     }>;
-    average: Array<{ day: number; value: number }>;
-    num_years: number;
-    max_days: number;
+    month_starts: Array<{
+        month: number;
+        month_name: string;
+        day_of_year: number;
+    }>;
+    lookback_years: number;
+    total_days: number;
+    final_cumulative: number;
 }
 
 export default function SeasonalityPage() {
     const [data, setData] = useState<SeasonalityData | null>(null);
-    const [granularData, setGranularData] = useState<GranularData | null>(null);
-    const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
+    const [cumulativeData, setCumulativeData] = useState<CumulativeData | null>(null);
     const [loading, setLoading] = useState(true);
-    const [granularLoading, setGranularLoading] = useState(false);
+    const [cumulativeLoading, setCumulativeLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const API_URL = "https://alphanatt-terminal-production.up.railway.app";
@@ -93,54 +99,24 @@ export default function SeasonalityPage() {
         fetchData();
     }, []);
 
-    // Fetch granular data when selected month changes
-    const fetchGranularData = async (month: number) => {
-        setGranularLoading(true);
+    // Fetch cumulative seasonality data
+    const fetchCumulativeData = async () => {
+        setCumulativeLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/seasonality/granular/${month}`);
+            const res = await fetch(`${API_URL}/api/seasonality/cumulative`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
-            setGranularData(json);
+            setCumulativeData(json);
         } catch (err) {
-            console.error("Failed to fetch granular data:", err);
+            console.error("Failed to fetch cumulative data:", err);
         } finally {
-            setGranularLoading(false);
+            setCumulativeLoading(false);
         }
     };
 
     useEffect(() => {
-        fetchGranularData(selectedMonth);
-    }, [selectedMonth]);
-
-    // Transform granular data for chart
-    const chartData = useMemo(() => {
-        if (!granularData) return [];
-
-        const dataByDay: { [day: number]: any } = {};
-
-        // Initialize with days
-        for (let d = 1; d <= granularData.max_days; d++) {
-            dataByDay[d] = { day: d };
-        }
-
-        // Add each year's data
-        granularData.years_data.forEach((yearData) => {
-            yearData.days.forEach((point) => {
-                if (dataByDay[point.day]) {
-                    dataByDay[point.day][`year_${yearData.year}`] = point.value;
-                }
-            });
-        });
-
-        // Add average
-        granularData.average.forEach((point) => {
-            if (dataByDay[point.day]) {
-                dataByDay[point.day].average = point.value;
-            }
-        });
-
-        return Object.values(dataByDay);
-    }, [granularData]);
+        fetchCumulativeData();
+    }, []);
 
     const getReturnColor = (value: number) => {
         if (value > 30) return "bg-emerald-500";
@@ -291,34 +267,20 @@ export default function SeasonalityPage() {
                             </div>
                         </div>
 
-                        {/* Seasonal Performance Analyzer Chart */}
+                        {/* Cumulative Seasonality Chart */}
                         <div className="glass-card p-4">
                             <div className="flex items-center justify-between mb-3">
                                 <div>
-                                    <h3 className="text-sm font-semibold text-white">Seasonal Performance Analyzer</h3>
-                                    <p className="text-[10px] text-slate-500">Daily price normalized to 100 at start of month</p>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <span className="text-[10px] text-slate-500">Select Month:</span>
-                                    <select
-                                        value={selectedMonth}
-                                        onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                                        className="bg-slate-800 border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-green-500/50"
-                                    >
-                                        {MONTH_NAMES.map((name, idx) => (
-                                            <option key={idx} value={idx + 1}>
-                                                {name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    <h3 className="text-sm font-semibold text-white">Cumulative Seasonality Chart</h3>
+                                    <p className="text-[10px] text-slate-500">Average daily % change cumulated across the year ({cumulativeData?.lookback_years || 20}-year average)</p>
                                 </div>
                             </div>
 
-                            {granularLoading ? (
+                            {cumulativeLoading ? (
                                 <div className="h-[280px] flex items-center justify-center">
                                     <div className="text-slate-400 text-sm">Loading chart data...</div>
                                 </div>
-                            ) : granularData && chartData.length > 0 ? (
+                            ) : cumulativeData && cumulativeData.chart_data.length > 0 ? (
                                 <>
                                     <div className="h-[280px] relative overflow-hidden">
                                         {/* Watermark */}
@@ -329,121 +291,87 @@ export default function SeasonalityPage() {
                                         </div>
 
                                         <ResponsiveContainer width="100%" height="100%">
-                                            <LineChart data={chartData} margin={{ top: 10, right: 80, left: 10, bottom: 20 }}>
+                                            <ComposedChart data={cumulativeData.chart_data} margin={{ top: 10, right: 10, left: 10, bottom: 30 }}>
+                                                <defs>
+                                                    <linearGradient id="cumulativeGradientPos" x1="0" y1="1" x2="0" y2="0">
+                                                        <stop offset="0%" stopColor="#14b8a6" stopOpacity={0.1} />
+                                                        <stop offset="100%" stopColor="#14b8a6" stopOpacity={0.4} />
+                                                    </linearGradient>
+                                                    <linearGradient id="cumulativeGradientNeg" x1="0" y1="0" x2="0" y2="1">
+                                                        <stop offset="0%" stopColor="#ef4444" stopOpacity={0.1} />
+                                                        <stop offset="100%" stopColor="#ef4444" stopOpacity={0.4} />
+                                                    </linearGradient>
+                                                </defs>
                                                 <XAxis
-                                                    dataKey="day"
+                                                    dataKey="day_of_year"
                                                     stroke="#475569"
-                                                    fontSize={10}
+                                                    fontSize={9}
                                                     tickLine={false}
-                                                    label={{ value: granularData.month_name, position: "bottom", fill: "#64748b", fontSize: 11 }}
+                                                    axisLine={{ stroke: '#475569' }}
+                                                    ticks={cumulativeData.month_starts.map(m => m.day_of_year)}
+                                                    tickFormatter={(value) => {
+                                                        const month = cumulativeData.month_starts.find(m => m.day_of_year === value);
+                                                        return month ? month.month_name.slice(0, 3) : '';
+                                                    }}
                                                 />
                                                 <YAxis
                                                     stroke="#475569"
                                                     fontSize={10}
-                                                    domain={["dataMin - 5", "dataMax + 5"]}
-                                                    tickFormatter={(v) => v.toFixed(0)}
-                                                    label={{ value: "Value (Normalized to 100)", angle: -90, position: "insideLeft", fill: "#64748b", fontSize: 9 }}
+                                                    tickFormatter={(v) => `${v.toFixed(0)}%`}
+                                                    domain={['dataMin', 'dataMax']}
                                                 />
                                                 <Tooltip
                                                     contentStyle={{ backgroundColor: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px" }}
-                                                    labelFormatter={(day) => `Day ${day}`}
+                                                    labelFormatter={(value) => {
+                                                        const point = cumulativeData.chart_data.find(d => d.day_of_year === value);
+                                                        return point ? `${point.month_name} ${point.day}` : '';
+                                                    }}
                                                     formatter={(value: number, name: string) => {
-                                                        const yearMatch = name.match(/year_(\d+)/);
-                                                        const label = yearMatch ? yearMatch[1] : name === "average" ? "Average" : name;
-                                                        return [value.toFixed(2), label];
+                                                        if (name === 'cumulative') return [`${value.toFixed(2)}%`, 'Cumulative'];
+                                                        return [`${value.toFixed(4)}%`, 'Daily Avg'];
                                                     }}
                                                 />
-                                                <ReferenceLine y={100} stroke="#475569" strokeDasharray="3 3" strokeOpacity={0.7} />
+                                                <ReferenceLine y={0} stroke="#64748b" strokeWidth={2} />
 
-                                                {/* Year lines */}
-                                                {granularData.years_data.map((yearData, idx) => (
-                                                    <Line
-                                                        key={yearData.year}
-                                                        type="monotone"
-                                                        dataKey={`year_${yearData.year}`}
-                                                        stroke={getYearColor(idx, granularData.years_data.length)}
-                                                        strokeWidth={1}
-                                                        dot={false}
-                                                        connectNulls
-                                                    />
-                                                ))}
+                                                {/* Positive area */}
+                                                <Area
+                                                    type="monotone"
+                                                    dataKey="cumulative"
+                                                    stroke="#14b8a6"
+                                                    strokeWidth={1.5}
+                                                    fill="url(#cumulativeGradientPos)"
+                                                    baseValue={0}
+                                                    isAnimationActive={false}
+                                                />
 
-                                                {/* Average line - thicker and pink */}
+                                                {/* Cumulative line */}
                                                 <Line
                                                     type="monotone"
-                                                    dataKey="average"
-                                                    stroke="#FF019A"
-                                                    strokeWidth={2.5}
+                                                    dataKey="cumulative"
+                                                    stroke="#14b8a6"
+                                                    strokeWidth={2}
                                                     dot={false}
-                                                    connectNulls
                                                 />
-                                            </LineChart>
+                                            </ComposedChart>
                                         </ResponsiveContainer>
-
-                                        {/* Year labels positioned on right side of chart */}
-                                        <div className="absolute right-1 top-2 bottom-6 flex flex-col justify-between pointer-events-none" style={{ width: '50px' }}>
-                                            {granularData.years_data.map((yearData, idx) => {
-                                                // Calculate approximate vertical position based on final value
-                                                const allFinalValues = granularData.years_data.map(y => y.final_value);
-                                                const minVal = Math.min(...allFinalValues, ...granularData.average.map(a => a.value)) - 5;
-                                                const maxVal = Math.max(...allFinalValues, ...granularData.average.map(a => a.value)) + 5;
-                                                const range = maxVal - minVal;
-                                                const normalizedPos = range > 0 ? (maxVal - yearData.final_value) / range : 0.5;
-
-                                                return (
-                                                    <div
-                                                        key={yearData.year}
-                                                        className="absolute text-[9px] font-medium whitespace-nowrap"
-                                                        style={{
-                                                            top: `${normalizedPos * 100}%`,
-                                                            color: getYearColor(idx, granularData.years_data.length),
-                                                            transform: 'translateY(-50%)',
-                                                        }}
-                                                    >
-                                                        {yearData.year}
-                                                    </div>
-                                                );
-                                            })}
-                                            {/* Average label */}
-                                            {granularData.average.length > 0 && (() => {
-                                                const avgFinal = granularData.average[granularData.average.length - 1]?.value || 100;
-                                                const allFinalValues = granularData.years_data.map(y => y.final_value);
-                                                const minVal = Math.min(...allFinalValues, ...granularData.average.map(a => a.value)) - 5;
-                                                const maxVal = Math.max(...allFinalValues, ...granularData.average.map(a => a.value)) + 5;
-                                                const range = maxVal - minVal;
-                                                const normalizedPos = range > 0 ? (maxVal - avgFinal) / range : 0.5;
-                                                return (
-                                                    <div
-                                                        className="absolute text-[9px] font-bold whitespace-nowrap text-[#FF019A]"
-                                                        style={{
-                                                            top: `${normalizedPos * 100}%`,
-                                                            transform: 'translateY(-50%)',
-                                                        }}
-                                                    >
-                                                        AVG
-                                                    </div>
-                                                );
-                                            })()}
-                                        </div>
                                     </div>
 
-                                    {/* Year labels legend */}
-                                    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 mt-3 text-[9px]">
-                                        {granularData.years_data.map((yearData, idx) => (
-                                            <div key={yearData.year} className="flex items-center gap-1">
-                                                <div
-                                                    className="w-3 h-0.5"
-                                                    style={{ backgroundColor: getYearColor(idx, granularData.years_data.length) }}
-                                                />
-                                                <span style={{ color: getYearColor(idx, granularData.years_data.length) }}>
-                                                    {yearData.year}
-                                                </span>
-                                                <span className="text-slate-600">({yearData.final_value.toFixed(0)})</span>
+                                    {/* Legend and info */}
+                                    <div className="flex items-center justify-between mt-3 text-[10px]">
+                                        <div className="flex items-center gap-4">
+                                            <div className="flex items-center gap-1">
+                                                <div className="w-3 h-2 rounded-sm bg-teal-500/50" />
+                                                <span className="text-slate-400">Cumulative Return</span>
                                             </div>
-                                        ))}
-                                        <div className="flex items-center gap-1">
-                                            <div className="w-4 h-0.5 bg-[#FF019A]" />
-                                            <span className="text-[#FF019A] font-medium">AVG</span>
+                                            <div className="flex items-center gap-1">
+                                                <div className="w-3 h-0.5 bg-slate-500" />
+                                                <span className="text-slate-400">Zero Line</span>
+                                            </div>
+                                        </div>
+                                        <div className="text-slate-500">
+                                            Year-End: <span className={cumulativeData.final_cumulative >= 0 ? 'text-teal-400' : 'text-red-400'}>
+                                                {cumulativeData.final_cumulative >= 0 ? '+' : ''}{cumulativeData.final_cumulative.toFixed(2)}%
+                                            </span>
                                         </div>
                                     </div>
                                 </>

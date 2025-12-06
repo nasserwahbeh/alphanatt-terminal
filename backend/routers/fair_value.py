@@ -136,6 +136,8 @@ async def get_fair_value_data():
             "fair_value": round(float(row["fair_value"]), 2),
             "upper": round(float(row["upper_1"]), 2),
             "lower": round(float(row["lower_1"]), 2),
+            "upper_2": round(float(row["upper_2"]), 2),
+            "lower_2": round(float(row["lower_2"]), 2),
             "z_score": round(float(row["z_score"]), 3),
         })
     
