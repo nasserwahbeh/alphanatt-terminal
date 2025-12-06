@@ -42,21 +42,21 @@ export default function Navbar() {
             <div className="max-w-7xl mx-auto flex items-center justify-between">
                 {/* Logo */}
                 <Link href="/" className="flex items-center gap-3 group">
-                    <div className="relative">
-                        <motion.div
-                            className="w-10 h-10 rounded-xl bg-[rgba(78,205,196,0.1)] border border-[rgba(78,205,196,0.25)] flex items-center justify-center group-hover:border-[rgba(78,205,196,0.5)] transition-all duration-300"
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
-                        >
+                    <motion.div
+                        className="relative"
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                    >
+                        <div className="w-10 h-10 rounded-xl bg-[rgba(78,205,196,0.08)] border border-[rgba(78,205,196,0.25)] flex items-center justify-center group-hover:border-[rgba(78,205,196,0.5)] group-hover:shadow-[0_0_25px_rgba(78,205,196,0.3)] transition-all duration-400">
                             <span className="text-xl font-bold gradient-text">α</span>
-                        </motion.div>
-                        <div className="absolute inset-0 rounded-xl bg-[#4ecdc4] blur-xl opacity-0 group-hover:opacity-20 transition-opacity duration-500" />
-                    </div>
+                        </div>
+                        <div className="absolute inset-0 rounded-xl bg-[#4ecdc4] blur-2xl opacity-0 group-hover:opacity-15 transition-opacity duration-500" />
+                    </motion.div>
                     <div className="hidden sm:block">
-                        <div className="text-sm font-semibold tracking-widest text-white">
+                        <div className="text-sm font-bold tracking-widest text-white group-hover:text-[#4ecdc4] transition-colors duration-300">
                             ALPHANATT
                         </div>
-                        <div className="text-[9px] font-medium tracking-[0.3em] text-[#475569]">
+                        <div className="text-[9px] font-medium tracking-[0.3em] text-[#52525b]">
                             TERMINAL
                         </div>
                     </div>
@@ -71,8 +71,7 @@ export default function Navbar() {
                             <Link
                                 key={item.name}
                                 href={item.href}
-                                className={`nav-link flex items-center gap-2 ${isActive ? "nav-link-active" : ""
-                                    }`}
+                                className={`nav-link flex items-center gap-2 ${isActive ? "nav-link-active" : ""}`}
                             >
                                 <Icon className="w-3.5 h-3.5" />
                                 <span>{item.name}</span>
@@ -83,15 +82,20 @@ export default function Navbar() {
 
                 {/* Live Indicator */}
                 <div className="hidden lg:flex items-center">
-                    <div className="live-indicator">
+                    <motion.div
+                        className="live-indicator"
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: 0.5, duration: 0.4 }}
+                    >
                         <div className="live-dot" />
                         <span>Live</span>
-                    </div>
+                    </motion.div>
                 </div>
 
                 {/* Mobile Menu Button */}
                 <motion.button
-                    className="md:hidden p-2 text-[#475569] hover:text-[#4ecdc4] transition-colors duration-200"
+                    className="md:hidden p-2 text-[#52525b] hover:text-[#4ecdc4] transition-colors duration-200"
                     onClick={() => setMobileOpen(!mobileOpen)}
                     whileTap={{ scale: 0.9 }}
                 >
@@ -106,7 +110,7 @@ export default function Navbar() {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] }}
+                        transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
                         className="md:hidden overflow-hidden"
                     >
                         <div className="pt-6 pb-4 space-y-1">
@@ -123,9 +127,9 @@ export default function Navbar() {
                                         <Link
                                             href={item.href}
                                             onClick={() => setMobileOpen(false)}
-                                            className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${isActive
-                                                ? "bg-[rgba(78,205,196,0.1)] text-[#4ecdc4] border border-[rgba(78,205,196,0.2)]"
-                                                : "text-[#475569] hover:text-[#4ecdc4] hover:bg-[rgba(78,205,196,0.05)]"
+                                            className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 ${isActive
+                                                ? "bg-[rgba(78,205,196,0.08)] text-[#4ecdc4] border border-[rgba(78,205,196,0.2)] shadow-[0_0_20px_rgba(78,205,196,0.1)]"
+                                                : "text-[#52525b] hover:text-[#4ecdc4] hover:bg-[rgba(78,205,196,0.04)]"
                                                 }`}
                                         >
                                             <Icon className="w-4 h-4" />

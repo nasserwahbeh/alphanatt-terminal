@@ -10,7 +10,7 @@ import {
   Calendar,
   BarChart3,
   ArrowRight,
-  Sparkles,
+  Zap,
 } from "lucide-react";
 
 const modules = [
@@ -63,65 +63,73 @@ const containerVariants: Variants = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.1,
-      delayChildren: 0.2,
+      staggerChildren: 0.08,
+      delayChildren: 0.3,
     },
   },
 };
 
 const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 30 },
+  hidden: { opacity: 0, y: 40, scale: 0.95 },
   visible: {
     opacity: 1,
     y: 0,
+    scale: 1,
     transition: {
       duration: 0.6,
-      ease: [0.25, 0.46, 0.45, 0.94],
+      ease: [0.23, 1, 0.32, 1],
     },
   },
 };
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen relative">
+      {/* Ambient Glow Orbs */}
+      <div className="bg-orbs">
+        <div className="orb orb-1" />
+        <div className="orb orb-2" />
+        <div className="orb orb-3" />
+      </div>
+
       {/* Hero Section */}
-      <section className="relative px-6 pt-28 pb-36 md:px-12 lg:px-20">
+      <section className="relative z-10 px-6 pt-32 pb-40 md:px-12 lg:px-20">
         <div className="max-w-7xl mx-auto">
           <motion.div
-            initial={{ opacity: 0, y: 40 }}
+            initial={{ opacity: 0, y: 50 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94] }}
+            transition={{ duration: 1, ease: [0.23, 1, 0.32, 1] }}
             className="text-center"
           >
             {/* Subtitle Badge */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
+              initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.2, duration: 0.5 }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[rgba(78,205,196,0.08)] border border-[rgba(78,205,196,0.25)] mb-10"
+              transition={{ delay: 0.2, duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[rgba(78,205,196,0.06)] border border-[rgba(78,205,196,0.2)] mb-12"
             >
-              <Sparkles className="w-4 h-4 text-[#4ecdc4]" />
+              <Zap className="w-4 h-4 text-[#4ecdc4]" />
               <span className="text-xs font-semibold text-[#4ecdc4] tracking-[0.15em] uppercase">
                 Quantitative Trading Terminal
               </span>
             </motion.div>
 
             {/* Main Title */}
-            <h1 className="hero-title mb-8">
+            <h1 className="hero-title mb-10">
               <motion.span
                 className="text-white inline-block"
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3, duration: 0.6 }}
+                transition={{ delay: 0.3, duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
               >
                 COMMAND
               </motion.span>
               <br />
               <motion.span
-                className="gradient-text inline-block"
-                initial={{ opacity: 0, y: 20 }}
+                className="gradient-text gradient-text-glow inline-block"
+                initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4, duration: 0.6 }}
+                transition={{ delay: 0.5, duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
               >
                 CENTER
               </motion.span>
@@ -131,8 +139,8 @@ export default function HomePage() {
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: 0.5, duration: 0.6 }}
-              className="max-w-xl mx-auto text-base text-[#94a3b8] mb-14 leading-relaxed"
+              transition={{ delay: 0.7, duration: 0.8 }}
+              className="max-w-lg mx-auto text-base text-[#a1a1aa] mb-16 leading-relaxed"
             >
               Institutional-grade analytics and trading signals powered by
               machine learning. Monitor markets, execute strategies, and
@@ -141,18 +149,18 @@ export default function HomePage() {
 
             {/* CTA Buttons */}
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6, duration: 0.5 }}
-              className="flex flex-wrap justify-center gap-4"
+              transition={{ delay: 0.9, duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+              className="flex flex-wrap justify-center gap-5"
             >
-              <Link href="/emrs" className="glow-button flex items-center gap-2 group">
+              <Link href="/emrs" className="glow-button flex items-center gap-3 group">
                 <span>Launch EMRS</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-300" />
               </Link>
               <Link
                 href="/dca"
-                className="px-8 py-3.5 rounded-full border border-[rgba(168,85,247,0.3)] text-[#a855f7] hover:text-white hover:border-[rgba(168,85,247,0.5)] hover:bg-[rgba(168,85,247,0.1)] transition-all duration-300 font-medium text-sm"
+                className="px-8 py-3.5 rounded-full border border-[rgba(168,85,247,0.3)] text-[#a855f7] hover:text-white hover:border-[rgba(168,85,247,0.6)] hover:bg-[rgba(168,85,247,0.08)] hover:shadow-[0_0_30px_rgba(168,85,247,0.2)] transition-all duration-400 font-semibold text-sm"
               >
                 Explore DCA Engine
               </Link>
@@ -162,13 +170,13 @@ export default function HomePage() {
       </section>
 
       {/* Stats Bar */}
-      <section className="border-y border-[rgba(78,205,196,0.1)] py-12 px-6">
+      <section className="relative z-10 border-y border-[rgba(255,255,255,0.04)] py-14 px-6">
         <div className="max-w-7xl mx-auto">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.8, duration: 0.6 }}
-            className="grid grid-cols-2 md:grid-cols-4 gap-10"
+            transition={{ delay: 1.1, duration: 0.8 }}
+            className="grid grid-cols-2 md:grid-cols-4 gap-12"
           >
             {[
               { label: "Active Strategies", value: "6" },
@@ -181,12 +189,12 @@ export default function HomePage() {
                 className="text-center"
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.9 + index * 0.1, duration: 0.5 }}
+                transition={{ delay: 1.2 + index * 0.1, duration: 0.5 }}
               >
-                <div className="text-3xl font-semibold text-white mb-2 animate-breathe">
+                <div className="text-4xl font-bold text-white mb-2 tracking-tight">
                   {stat.value}
                 </div>
-                <div className="text-[11px] text-[#475569] uppercase tracking-[0.2em]">
+                <div className="text-[11px] text-[#52525b] uppercase tracking-[0.2em]">
                   {stat.label}
                 </div>
               </motion.div>
@@ -196,18 +204,18 @@ export default function HomePage() {
       </section>
 
       {/* Modules Grid */}
-      <section className="px-6 py-28 md:px-12 lg:px-20">
+      <section className="relative z-10 px-6 py-32 md:px-12 lg:px-20">
         <div className="max-w-7xl mx-auto">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.6 }}
+            transition={{ delay: 0.4, duration: 0.8 }}
             className="text-center mb-20"
           >
-            <h2 className="text-2xl font-semibold text-white mb-4 tracking-tight">
+            <h2 className="text-3xl font-bold text-white mb-4 tracking-tight">
               Trading Modules
             </h2>
-            <p className="text-[#94a3b8] text-sm max-w-md mx-auto">
+            <p className="text-[#a1a1aa] text-sm max-w-md mx-auto">
               Select a module to dive into real-time analysis and actionable insights
             </p>
           </motion.div>
@@ -218,7 +226,7 @@ export default function HomePage() {
             animate="visible"
             className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
           >
-            {modules.map((module, index) => {
+            {modules.map((module) => {
               const Icon = module.icon;
               return (
                 <motion.div key={module.name} variants={itemVariants}>
@@ -226,32 +234,36 @@ export default function HomePage() {
                     <div className="module-card h-full">
                       {/* Icon */}
                       <div className="module-icon">
-                        <Icon className="w-5 h-5 text-[#4ecdc4] group-hover:text-white transition-colors duration-300" />
+                        <Icon className="w-5 h-5 text-[#4ecdc4] group-hover:text-white transition-colors duration-400" />
                       </div>
 
                       {/* Title */}
-                      <h3 className="text-lg font-semibold text-white mb-2 tracking-tight group-hover:text-[#4ecdc4] transition-colors duration-300">
+                      <h3 className="text-lg font-bold text-white mb-3 tracking-tight group-hover:text-[#4ecdc4] transition-colors duration-400">
                         {module.name}
                       </h3>
 
                       {/* Description */}
-                      <p className="text-[#94a3b8] text-sm mb-8 leading-relaxed">
+                      <p className="text-[#a1a1aa] text-sm mb-8 leading-relaxed">
                         {module.description}
                       </p>
 
                       {/* Stats */}
-                      <div className="flex items-center justify-between pt-5 border-t border-[rgba(78,205,196,0.1)]">
+                      <div className="flex items-center justify-between pt-5 border-t border-[rgba(255,255,255,0.04)]">
                         <div>
-                          <div className="text-[10px] uppercase tracking-[0.15em] text-[#475569] mb-1">
+                          <div className="text-[10px] uppercase tracking-[0.15em] text-[#52525b] mb-1">
                             {module.stats.label}
                           </div>
-                          <div className="text-sm font-medium text-[#4ecdc4]">
+                          <div className="text-sm font-semibold text-[#4ecdc4]">
                             {module.stats.value}
                           </div>
                         </div>
-                        <div className="w-10 h-10 rounded-full bg-[rgba(78,205,196,0.08)] border border-[rgba(78,205,196,0.15)] flex items-center justify-center group-hover:bg-[rgba(78,205,196,0.15)] group-hover:border-[rgba(78,205,196,0.3)] transition-all duration-300">
+                        <motion.div
+                          className="w-10 h-10 rounded-full bg-[rgba(78,205,196,0.06)] border border-[rgba(78,205,196,0.15)] flex items-center justify-center"
+                          whileHover={{ scale: 1.1 }}
+                          whileTap={{ scale: 0.95 }}
+                        >
                           <ArrowRight className="w-4 h-4 text-[#4ecdc4] group-hover:translate-x-0.5 transition-transform duration-300" />
-                        </div>
+                        </motion.div>
                       </div>
                     </div>
                   </Link>
@@ -263,16 +275,22 @@ export default function HomePage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[rgba(78,205,196,0.08)] py-14 px-6">
+      <footer className="relative z-10 border-t border-[rgba(255,255,255,0.04)] py-16 px-6">
         <div className="max-w-7xl mx-auto text-center">
-          <div className="text-sm text-[#94a3b8] mb-3 font-medium tracking-tight">
-            AlphaNatt Terminal
-          </div>
-          <div className="text-xs text-[#475569]">
-            Data provided for informational purposes only. Not financial advice.
-          </div>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 1.5, duration: 0.6 }}
+          >
+            <div className="text-sm text-[#a1a1aa] mb-3 font-medium tracking-tight">
+              AlphaNatt Terminal
+            </div>
+            <div className="text-xs text-[#52525b]">
+              Data provided for informational purposes only. Not financial advice.
+            </div>
+          </motion.div>
         </div>
-      </footer>
-    </div>
+      </footer >
+    </div >
   );
 }
