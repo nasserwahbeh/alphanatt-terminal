@@ -17,7 +17,7 @@ import {
 
 const navItems = [
     { name: "EMRS", href: "/emrs", icon: TrendingUp },
-    { name: "DCA Engine", href: "/dca", icon: Target },
+    { name: "DCA", href: "/dca", icon: Target },
     { name: "Fair Value", href: "/fair-value", icon: LineChart },
     { name: "Liquidation", href: "/liquidation", icon: Flame },
     { name: "Seasonality", href: "/seasonality", icon: Calendar },
@@ -43,23 +43,23 @@ export default function Navbar() {
                 {/* Logo */}
                 <Link href="/" className="flex items-center gap-3 group">
                     <div className="relative">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-purple-500/20 border border-cyan-500/30 flex items-center justify-center group-hover:border-cyan-500/50 transition-all duration-300">
-                            <span className="text-xl font-bold gradient-text">α</span>
+                        <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center group-hover:border-white/20 group-hover:bg-white/[0.06] transition-all duration-300">
+                            <span className="text-lg font-bold text-white">α</span>
                         </div>
-                        <div className="absolute inset-0 rounded-xl bg-cyan-500/20 blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                        <div className="absolute inset-0 rounded-xl bg-white/10 blur-xl opacity-0 group-hover:opacity-50 transition-opacity duration-300" />
                     </div>
                     <div className="hidden sm:block">
-                        <div className="text-sm font-bold tracking-wider text-white/90">
+                        <div className="text-sm font-semibold tracking-widest text-white">
                             ALPHANATT
                         </div>
-                        <div className="text-[10px] font-semibold tracking-[0.2em] text-slate-500">
+                        <div className="text-[9px] font-medium tracking-[0.3em] text-white/30">
                             TERMINAL
                         </div>
                     </div>
                 </Link>
 
                 {/* Desktop Navigation */}
-                <div className="hidden md:flex items-center gap-1">
+                <div className="hidden md:flex items-center gap-0.5">
                     {navItems.map((item) => {
                         const isActive = pathname === item.href;
                         const Icon = item.icon;
@@ -70,7 +70,7 @@ export default function Navbar() {
                                 className={`nav-link flex items-center gap-2 ${isActive ? "nav-link-active" : ""
                                     }`}
                             >
-                                <Icon className="w-4 h-4" />
+                                <Icon className="w-3.5 h-3.5" />
                                 <span>{item.name}</span>
                             </Link>
                         );
@@ -87,10 +87,10 @@ export default function Navbar() {
 
                 {/* Mobile Menu Button */}
                 <button
-                    className="md:hidden p-2 text-slate-400 hover:text-white transition-colors"
+                    className="md:hidden p-2 text-white/40 hover:text-white transition-colors duration-200"
                     onClick={() => setMobileOpen(!mobileOpen)}
                 >
-                    {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                    {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                 </button>
             </div>
 
@@ -101,10 +101,10 @@ export default function Navbar() {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.3 }}
+                        transition={{ duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] }}
                         className="md:hidden overflow-hidden"
                     >
-                        <div className="pt-4 pb-2 space-y-1">
+                        <div className="pt-6 pb-4 space-y-1">
                             {navItems.map((item) => {
                                 const isActive = pathname === item.href;
                                 const Icon = item.icon;
@@ -113,13 +113,13 @@ export default function Navbar() {
                                         key={item.name}
                                         href={item.href}
                                         onClick={() => setMobileOpen(false)}
-                                        className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${isActive
-                                                ? "bg-cyan-500/10 text-cyan-400"
-                                                : "text-slate-400 hover:text-white hover:bg-white/5"
+                                        className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${isActive
+                                            ? "bg-white/[0.06] text-white"
+                                            : "text-white/40 hover:text-white hover:bg-white/[0.03]"
                                             }`}
                                     >
-                                        <Icon className="w-5 h-5" />
-                                        <span className="font-medium">{item.name}</span>
+                                        <Icon className="w-4 h-4" />
+                                        <span className="font-medium text-sm">{item.name}</span>
                                     </Link>
                                 );
                             })}
