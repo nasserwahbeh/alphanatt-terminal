@@ -39,11 +39,11 @@ interface SeasonalityData {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-// Gradient colors for year lines (oldest to newest)
+// Gradient colors for year lines (oldest to newest) - green/emerald theme
 const getYearColor = (index: number, total: number): string => {
-    // Light cyan (#64b5f6) to dark blue (#0d47a1)
-    const oldColor = { r: 100, g: 181, b: 246 };
-    const newColor = { r: 13, g: 71, b: 161 };
+    // Light green (#86efac) to dark emerald (#047857)
+    const oldColor = { r: 134, g: 239, b: 172 };
+    const newColor = { r: 4, g: 120, b: 87 };
     const ratio = total > 1 ? index / (total - 1) : 0;
     const r = Math.round(oldColor.r * (1 - ratio) + newColor.r * ratio);
     const g = Math.round(oldColor.g * (1 - ratio) + newColor.g * ratio);
@@ -320,7 +320,14 @@ export default function SeasonalityPage() {
                                 </div>
                             ) : granularData && chartData.length > 0 ? (
                                 <>
-                                    <div className="h-[280px]">
+                                    <div className="h-[280px] relative overflow-hidden">
+                                        {/* Watermark */}
+                                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                                            <span className="text-[60px] font-bold text-white/[0.02] tracking-wider">
+                                                AlphaNatt
+                                            </span>
+                                        </div>
+
                                         <ResponsiveContainer width="100%" height="100%">
                                             <LineChart data={chartData} margin={{ top: 10, right: 80, left: 10, bottom: 20 }}>
                                                 <XAxis
@@ -372,6 +379,52 @@ export default function SeasonalityPage() {
                                                 />
                                             </LineChart>
                                         </ResponsiveContainer>
+
+                                        {/* Year labels positioned on right side of chart */}
+                                        <div className="absolute right-1 top-2 bottom-6 flex flex-col justify-between pointer-events-none" style={{ width: '50px' }}>
+                                            {granularData.years_data.map((yearData, idx) => {
+                                                // Calculate approximate vertical position based on final value
+                                                const allFinalValues = granularData.years_data.map(y => y.final_value);
+                                                const minVal = Math.min(...allFinalValues, ...granularData.average.map(a => a.value)) - 5;
+                                                const maxVal = Math.max(...allFinalValues, ...granularData.average.map(a => a.value)) + 5;
+                                                const range = maxVal - minVal;
+                                                const normalizedPos = range > 0 ? (maxVal - yearData.final_value) / range : 0.5;
+
+                                                return (
+                                                    <div
+                                                        key={yearData.year}
+                                                        className="absolute text-[9px] font-medium whitespace-nowrap"
+                                                        style={{
+                                                            top: `${normalizedPos * 100}%`,
+                                                            color: getYearColor(idx, granularData.years_data.length),
+                                                            transform: 'translateY(-50%)',
+                                                        }}
+                                                    >
+                                                        {yearData.year}
+                                                    </div>
+                                                );
+                                            })}
+                                            {/* Average label */}
+                                            {granularData.average.length > 0 && (() => {
+                                                const avgFinal = granularData.average[granularData.average.length - 1]?.value || 100;
+                                                const allFinalValues = granularData.years_data.map(y => y.final_value);
+                                                const minVal = Math.min(...allFinalValues, ...granularData.average.map(a => a.value)) - 5;
+                                                const maxVal = Math.max(...allFinalValues, ...granularData.average.map(a => a.value)) + 5;
+                                                const range = maxVal - minVal;
+                                                const normalizedPos = range > 0 ? (maxVal - avgFinal) / range : 0.5;
+                                                return (
+                                                    <div
+                                                        className="absolute text-[9px] font-bold whitespace-nowrap text-[#FF019A]"
+                                                        style={{
+                                                            top: `${normalizedPos * 100}%`,
+                                                            transform: 'translateY(-50%)',
+                                                        }}
+                                                    >
+                                                        AVG
+                                                    </div>
+                                                );
+                                            })()}
+                                        </div>
                                     </div>
 
                                     {/* Year labels legend */}
