@@ -294,14 +294,26 @@ export default function SeasonalityPage() {
                                             <ComposedChart data={cumulativeData.chart_data} margin={{ top: 10, right: 10, left: 10, bottom: 30 }}>
                                                 <defs>
                                                     <linearGradient id="cumulativeGradientPos" x1="0" y1="1" x2="0" y2="0">
-                                                        <stop offset="0%" stopColor="#14b8a6" stopOpacity={0.1} />
-                                                        <stop offset="100%" stopColor="#14b8a6" stopOpacity={0.4} />
+                                                        <stop offset="0%" stopColor="#22c55e" stopOpacity={0.05} />
+                                                        <stop offset="100%" stopColor="#22c55e" stopOpacity={0.3} />
                                                     </linearGradient>
                                                     <linearGradient id="cumulativeGradientNeg" x1="0" y1="0" x2="0" y2="1">
-                                                        <stop offset="0%" stopColor="#ef4444" stopOpacity={0.1} />
-                                                        <stop offset="100%" stopColor="#ef4444" stopOpacity={0.4} />
+                                                        <stop offset="0%" stopColor="#ef4444" stopOpacity={0.05} />
+                                                        <stop offset="100%" stopColor="#ef4444" stopOpacity={0.3} />
                                                     </linearGradient>
                                                 </defs>
+
+                                                {/* Vertical lines for month separators */}
+                                                {cumulativeData.month_starts.map((m) => (
+                                                    <ReferenceLine
+                                                        key={m.month}
+                                                        x={m.day_of_year}
+                                                        stroke="#334155"
+                                                        strokeDasharray="3 3"
+                                                        strokeOpacity={0.6}
+                                                    />
+                                                ))}
+
                                                 <XAxis
                                                     dataKey="day_of_year"
                                                     stroke="#475569"
@@ -311,8 +323,10 @@ export default function SeasonalityPage() {
                                                     ticks={cumulativeData.month_starts.map(m => m.day_of_year)}
                                                     tickFormatter={(value) => {
                                                         const month = cumulativeData.month_starts.find(m => m.day_of_year === value);
-                                                        return month ? month.month_name.slice(0, 3) : '';
+                                                        return month ? month.month_name : '';
                                                     }}
+                                                    tick={{ fill: '#64748b', fontSize: 9 }}
+                                                    interval={0}
                                                 />
                                                 <YAxis
                                                     stroke="#475569"
@@ -333,12 +347,11 @@ export default function SeasonalityPage() {
                                                 />
                                                 <ReferenceLine y={0} stroke="#64748b" strokeWidth={2} />
 
-                                                {/* Positive area */}
+                                                {/* Area fill */}
                                                 <Area
                                                     type="monotone"
                                                     dataKey="cumulative"
-                                                    stroke="#14b8a6"
-                                                    strokeWidth={1.5}
+                                                    stroke="none"
                                                     fill="url(#cumulativeGradientPos)"
                                                     baseValue={0}
                                                     isAnimationActive={false}
@@ -348,7 +361,7 @@ export default function SeasonalityPage() {
                                                 <Line
                                                     type="monotone"
                                                     dataKey="cumulative"
-                                                    stroke="#14b8a6"
+                                                    stroke="#22c55e"
                                                     strokeWidth={2}
                                                     dot={false}
                                                 />
@@ -360,7 +373,7 @@ export default function SeasonalityPage() {
                                     <div className="flex items-center justify-between mt-3 text-[10px]">
                                         <div className="flex items-center gap-4">
                                             <div className="flex items-center gap-1">
-                                                <div className="w-3 h-2 rounded-sm bg-teal-500/50" />
+                                                <div className="w-3 h-2 rounded-sm bg-green-500/50" />
                                                 <span className="text-slate-400">Cumulative Return</span>
                                             </div>
                                             <div className="flex items-center gap-1">
@@ -369,7 +382,7 @@ export default function SeasonalityPage() {
                                             </div>
                                         </div>
                                         <div className="text-slate-500">
-                                            Year-End: <span className={cumulativeData.final_cumulative >= 0 ? 'text-teal-400' : 'text-red-400'}>
+                                            Year-End: <span className={cumulativeData.final_cumulative >= 0 ? 'text-green-400' : 'text-red-400'}>
                                                 {cumulativeData.final_cumulative >= 0 ? '+' : ''}{cumulativeData.final_cumulative.toFixed(2)}%
                                             </span>
                                         </div>

@@ -217,15 +217,17 @@ async def get_granular_seasonal_data(month: int, years_back: int = 10):
 async def get_cumulative_seasonality(lookback: int = 20):
     """Get cumulative seasonality data for the entire year.
     
-    Calculates average daily percent change for each day of the year,
+    Calculates average daily percent change (open to close) for each day of the year,
     then cumulates to show seasonal patterns.
     
     Based on TradingView's Seasonality Chart indicator.
+    Uses intraday change (open -> close) not day-over-day change.
     """
     df = get_btc_data()
     
-    # Calculate daily percent change
-    df['pct_change'] = df['close'].pct_change() * 100
+    # Calculate intraday percent change (open to close) - matches PineScript logic
+    # (close - open) / open * 100
+    df['intraday_pct'] = ((df['close'] - df['open']) / df['open']) * 100
     
     # Add date components
     df['Year'] = df.index.year
@@ -255,7 +257,7 @@ async def get_cumulative_seasonality(lookback: int = 20):
         for day in range(1, num_days + 1):
             # Get all historical values for this month/day
             mask = (df_filtered['Month'] == month) & (df_filtered['Day'] == day)
-            day_data = df_filtered.loc[mask, 'pct_change'].dropna()
+            day_data = df_filtered.loc[mask, 'intraday_pct'].dropna()
             
             if len(day_data) > 0:
                 avg_change = day_data.mean()
