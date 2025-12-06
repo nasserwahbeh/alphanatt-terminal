@@ -30,7 +30,7 @@ def get_btc_data() -> pd.DataFrame:
         df = yf.download("BTC-USD", period="max", interval="1d", progress=False)
         if isinstance(df.columns, pd.MultiIndex):
             df.columns = df.columns.get_level_values(0)
-        df = df[['Close']].rename(columns={'Close': 'close'})
+        df = df[['Open', 'Close']].rename(columns={'Open': 'open', 'Close': 'close'})
         return df
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch data: {str(e)}")
