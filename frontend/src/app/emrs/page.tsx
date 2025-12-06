@@ -192,6 +192,9 @@ export default function EMRSPage() {
                                 <p className="text-xs text-slate-500">
                                     Multi-layered relative strength analysis with adaptive filtering • Cross-validated for out-of-sample performance
                                 </p>
+                                <p className="text-xs text-slate-500">
+                                    Asset pool: BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, HYPE, SUI
+                                </p>
                             </div>
                         </div>
                         <div className="flex items-center gap-3">

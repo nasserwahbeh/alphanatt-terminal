@@ -267,6 +267,10 @@ export default function DCAPage() {
                                         <div className="w-2 h-2 rounded-full bg-orange-400" />
                                         <span className="text-slate-400">Overvalued (&gt;1.5)</span>
                                     </div>
+                                    <div className="flex items-center gap-1">
+                                        <div className="w-6 h-0.5 bg-amber-500/40" />
+                                        <span className="text-slate-400">BTC Price</span>
+                                    </div>
                                 </div>
                             </div>
 
@@ -291,20 +295,44 @@ export default function DCAPage() {
                                             interval="preserveStartEnd"
                                         />
                                         <YAxis
+                                            yAxisId="left"
                                             stroke="#475569"
                                             fontSize={10}
                                             domain={[-3, 3]}
                                             ticks={[-3, -1.5, 0, 1.5, 3]}
                                         />
+                                        <YAxis
+                                            yAxisId="right"
+                                            orientation="right"
+                                            stroke="#78716c"
+                                            fontSize={9}
+                                            tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`}
+                                            domain={["dataMin", "dataMax"]}
+                                            axisLine={false}
+                                            tickLine={false}
+                                            width={45}
+                                        />
                                         <Tooltip content={<CustomTooltip />} />
 
                                         {/* Reference zones */}
-                                        <ReferenceLine y={1.5} stroke="#f97316" strokeDasharray="3 3" strokeOpacity={0.5} />
-                                        <ReferenceLine y={0} stroke="#475569" strokeDasharray="3 3" />
-                                        <ReferenceLine y={-1.5} stroke="#22d3ee" strokeDasharray="3 3" strokeOpacity={0.5} />
+                                        <ReferenceLine yAxisId="left" y={1.5} stroke="#f97316" strokeDasharray="3 3" strokeOpacity={0.5} />
+                                        <ReferenceLine yAxisId="left" y={0} stroke="#475569" strokeDasharray="3 3" />
+                                        <ReferenceLine yAxisId="left" y={-1.5} stroke="#22d3ee" strokeDasharray="3 3" strokeOpacity={0.5} />
+
+                                        {/* BTC Price overlay - subtle */}
+                                        <Line
+                                            yAxisId="right"
+                                            type="monotone"
+                                            dataKey="price"
+                                            stroke="#f59e0b"
+                                            strokeWidth={1}
+                                            strokeOpacity={0.35}
+                                            dot={false}
+                                        />
 
                                         {/* Fill area */}
                                         <Area
+                                            yAxisId="left"
                                             type="monotone"
                                             dataKey="zscore"
                                             stroke="none"
@@ -313,6 +341,7 @@ export default function DCAPage() {
 
                                         {/* Main line */}
                                         <Line
+                                            yAxisId="left"
                                             type="monotone"
                                             dataKey="zscore"
                                             stroke="#ffffff"

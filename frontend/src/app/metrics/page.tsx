@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { BarChart3, ArrowLeft, RefreshCw, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { BarChart3, ArrowLeft, RefreshCw, TrendingUp, TrendingDown, Minus, ZoomIn, ZoomOut } from "lucide-react";
 import Link from "next/link";
 import {
     LineChart,
@@ -79,6 +79,9 @@ export default function MetricsPage() {
     const [data, setData] = useState<MetricsData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [zoomLevel, setZoomLevel] = useState<number>(365); // Days to show: 30, 90, 180, 365, or 0 for all
+
+    const ZOOM_LEVELS = [30, 90, 180, 365, 0]; // 0 = all data
 
     const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
@@ -100,6 +103,33 @@ export default function MetricsPage() {
     useEffect(() => {
         fetchData();
     }, []);
+
+    // Filter data based on zoom level
+    const getZoomedData = useMemo(() => {
+        return (chartData: Array<{ date: string; value: number }>) => {
+            if (!chartData || zoomLevel === 0) return chartData;
+            return chartData.slice(-zoomLevel);
+        };
+    }, [zoomLevel]);
+
+    const handleZoomIn = () => {
+        const currentIdx = ZOOM_LEVELS.indexOf(zoomLevel);
+        if (currentIdx > 0) {
+            setZoomLevel(ZOOM_LEVELS[currentIdx - 1]);
+        }
+    };
+
+    const handleZoomOut = () => {
+        const currentIdx = ZOOM_LEVELS.indexOf(zoomLevel);
+        if (currentIdx < ZOOM_LEVELS.length - 1) {
+            setZoomLevel(ZOOM_LEVELS[currentIdx + 1]);
+        }
+    };
+
+    const getZoomLabel = () => {
+        if (zoomLevel === 0) return "All";
+        return `${zoomLevel}D`;
+    };
 
     const getSignalStatus = (key: string, value: number) => {
         switch (key) {
@@ -181,6 +211,51 @@ export default function MetricsPage() {
                     </div>
                 </motion.div>
 
+                {/* Zoom Controls */}
+                <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.3 }}
+                    className="flex items-center justify-end gap-2 mb-3"
+                >
+                    <span className="text-[10px] text-slate-500 uppercase tracking-wider">Chart Range:</span>
+                    <div className="flex items-center gap-1 bg-white/5 rounded-lg p-0.5 border border-white/10">
+                        <button
+                            onClick={handleZoomIn}
+                            disabled={zoomLevel === ZOOM_LEVELS[0]}
+                            className="p-1.5 rounded hover:bg-white/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="Zoom In (less days)"
+                        >
+                            <ZoomIn className="w-3.5 h-3.5 text-slate-400" />
+                        </button>
+                        <span className="text-xs font-medium text-slate-300 min-w-[36px] text-center">
+                            {getZoomLabel()}
+                        </span>
+                        <button
+                            onClick={handleZoomOut}
+                            disabled={zoomLevel === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+                            className="p-1.5 rounded hover:bg-white/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="Zoom Out (more days)"
+                        >
+                            <ZoomOut className="w-3.5 h-3.5 text-slate-400" />
+                        </button>
+                    </div>
+                    <div className="flex gap-1">
+                        {ZOOM_LEVELS.map((level) => (
+                            <button
+                                key={level}
+                                onClick={() => setZoomLevel(level)}
+                                className={`px-2 py-1 text-[10px] rounded transition-all ${zoomLevel === level
+                                        ? "bg-blue-500/30 text-blue-400 border border-blue-500/50"
+                                        : "bg-white/5 text-slate-500 border border-white/10 hover:bg-white/10"
+                                    }`}
+                            >
+                                {level === 0 ? "All" : `${level}D`}
+                            </button>
+                        ))}
+                    </div>
+                </motion.div>
+
                 {/* Loading/Error */}
                 {loading && !data && (
                     <div className="glass-card p-12 text-center">
@@ -233,7 +308,8 @@ export default function MetricsPage() {
                         {/* Indicator Grid - 2x2 */}
                         <div className="grid grid-cols-2 gap-3">
                             {INDICATORS.map((indicator) => {
-                                const chartData = data[indicator.key as keyof MetricsData] as Array<{ date: string; value: number }>;
+                                const rawData = data[indicator.key as keyof MetricsData] as Array<{ date: string; value: number }>;
+                                const chartData = getZoomedData(rawData);
                                 const currentValue = data.current_values[indicator.key as keyof typeof data.current_values];
                                 const status = getSignalStatus(indicator.key, Number(currentValue));
 

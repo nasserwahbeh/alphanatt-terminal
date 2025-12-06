@@ -98,7 +98,7 @@ export default function SeasonalityPage() {
                             </div>
                             <div>
                                 <h1 className="text-2xl font-bold">
-                                    <span className="text-green-400">Seasonality</span>{" "}
+                                    <span className="text-green-400">Bitcoin Seasonality</span>{" "}
                                     <span className="text-white">Analysis</span>
                                 </h1>
                                 <p className="text-xs text-slate-500">
