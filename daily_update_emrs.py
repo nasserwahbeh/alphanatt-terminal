@@ -1,27 +1,30 @@
 """
-EMRS BACKTEST - FINAL VERSION v6
+EMRS BACKTEST - EXACT LINE-BY-LINE PINE TRANSLATION
+====================================================
 
-EXECUTION MODES:
-- BAR_OPEN: Today's signal generated, equity pending (flat line for today)
-- BAR_CLOSE: Full backtest with today's realized returns
+Pine data access patterns:
+- open[0] = day X's open price
+- barstate.isconfirmed ? close : close[1] = if on day X unconfirmed, use day X-1's close
 
-OUTPUT CSV:
-- In bar_open mode: Includes today's row with State=signal, Equity=yesterday's (pending)
-- In bar_close mode: All data with realized returns
+For backtest simulation (all bars confirmed):
+- We simulate bar-by-bar
+- On bar i, Laguerre/Hurst are calculated using closes up to bar i-1 (confirmed)
+- Signal on bar i determines what to hold on bar i
+- Equity on bar i uses bar i's open→close for bar i-1's winners
 """
 
 import os
 import numpy as np
 import pandas as pd
-import pandas_ta as ta
 from datetime import datetime, timezone
 from tqdm import tqdm
 from dotenv import load_dotenv
+from numba import njit, prange
 
 load_dotenv()
 
 # ==========================================
-# CONFIGURATION
+# CONFIGURATION - Exact Pine match
 # ==========================================
 DOWNLOAD_START_DATE = "2019-06-01"
 SIMULATION_START_DATE = "2020-01-01"
@@ -29,7 +32,6 @@ CSV_FILENAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backtes
 
 SHEET_ID = "1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo"
 SHEET_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv"
-USE_LOCAL = False
 
 # Pine Script Parameters
 HURST_LENGTH = 20
@@ -44,48 +46,27 @@ THRESHOLD = 0.001
 CRYPTO_ASSETS = ["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "LINK", "HYPE", "SUI"]
 
 
-# ==========================================
-# DATA LOADING
-# ==========================================
 def fetch_data():
     print("Fetching data from Google Sheets...")
-    print(f"  URL: {SHEET_URL[:70]}...")
-    
-    try:
-        df = pd.read_csv(SHEET_URL)
-        print(f"  Downloaded {len(df)} rows")
-    except Exception as e:
-        print(f"  FAILED: {e}")
-        raise
-    
-    print(f"  Columns: {list(df.columns)}")
+    df = pd.read_csv(SHEET_URL)
+    print(f"  Downloaded {len(df)} rows")
     
     df['timestamp'] = pd.to_datetime(df['time'], unit='s', utc=True)
     df.set_index('timestamp', inplace=True)
     df.index = df.index.normalize().tz_localize(None)
     df = df[~df.index.duplicated(keep='last')]
     
-    # Check execution mode based on last row's closes
-    last_row = df.iloc[-1]
-    last_btc_close = last_row.get('BTC_close', np.nan)
+    last_btc_close = df.iloc[-1].get('BTC_close', np.nan)
     today_date = df.index[-1]
-    
-    print(f"  Last row date: {today_date}")
-    print(f"  Last BTC_close: {last_btc_close} (type: {type(last_btc_close).__name__})")
     
     try:
         close_val = float(last_btc_close) if last_btc_close else 0
-    except (ValueError, TypeError):
+    except:
         close_val = 0
     
-    if close_val == 0 or pd.isna(last_btc_close):
-        execution_mode = "bar_open"
-        print(f"  Mode: BAR OPEN (today's bar just opened, closes pending)")
-    else:
-        execution_mode = "bar_close"
-        print(f"  Mode: BAR CLOSE (today's bar complete)")
+    execution_mode = "bar_open" if (close_val == 0 or pd.isna(last_btc_close)) else "bar_close"
+    print(f"  Mode: {execution_mode.upper()}, Last date: {today_date}")
     
-    # Build DataFrames
     open_cols = {}
     close_cols = {}
     
@@ -106,106 +87,272 @@ def fetch_data():
     df_open = pd.DataFrame(open_cols)
     df_close = pd.DataFrame(close_cols)
     
-    print(f"  Opens:  {list(df_open.columns)}")
-    print(f"  Closes: {list(df_close.columns)}")
-    
     return df_open, df_close, execution_mode, today_date
 
 
 # ==========================================
-# LAGUERRE FILTER (uses CLOSE)
+# LAGUERRE FILTER - Line by line from Pine
 # ==========================================
-def calc_laguerre_adaptive(close_series):
-    prices = close_series.values
+# Pine:
+# L0 := (1 - gamma) * close + gamma * nz(L0[1])
+# L1 := -gamma * L0 + nz(L0[1]) + gamma * nz(L1[1])
+# L2 := -gamma * L1 + nz(L1[1]) + gamma * nz(L2[1])  
+# L3 := -gamma * L2 + nz(L2[1]) + gamma * nz(L3[1])
+# laguerreFilter = (L0 + 2 * L1 + 2 * L2 + L3) / 6
+# ... Kalman + adaptive ...
+# smoothed = ta.ema(finalFilter, 3)
+# filterTrend = smoothed > smoothed[1] + threshold
+# priceTrend = close > smoothed and close[1] > smoothed[1]
+# laguerrelong = barstate.isconfirmed ? ((filterTrend and priceTrend) ? 1 : 0) : ((filterTrend[1] and priceTrend)[1] ? 1 : 0)
+
+@njit
+def calc_laguerre_core(prices, gamma, adaptive_period, noise_level, threshold):
     n = len(prices)
     
-    L0, L1, L2, L3 = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
-    L0_a, L1_a, L2_a, L3_a = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
+    L0 = np.zeros(n)
+    L1 = np.zeros(n)
+    L2 = np.zeros(n)
+    L3 = np.zeros(n)
+    L0_a = np.zeros(n)
+    L1_a = np.zeros(n)
+    L2_a = np.zeros(n)
+    L3_a = np.zeros(n)
     estimate = np.full(n, np.nan)
-    final_filter = np.zeros(n)
     error_cov = 1.0
+    final_filter = np.zeros(n)
+    smoothed = np.zeros(n)
+    laguerre_signal = np.zeros(n, dtype=np.int32)
     
-    rolling_std = close_series.rolling(ADAPTIVE_PERIOD).std(ddof=0).values
-    volatility = np.where((prices > 0) & ~np.isnan(rolling_std), rolling_std / prices, 0)
+    # Rolling volatility for adaptive gamma
+    volatility = np.zeros(n)
+    for i in range(adaptive_period, n):
+        window = prices[i-adaptive_period+1:i+1]
+        mean_val = 0.0
+        cnt = 0
+        for v in window:
+            if not np.isnan(v):
+                mean_val += v
+                cnt += 1
+        if cnt > 0:
+            mean_val /= cnt
+            var_sum = 0.0
+            for v in window:
+                if not np.isnan(v):
+                    var_sum += (v - mean_val) ** 2
+            std_val = np.sqrt(var_sum / cnt)
+            if prices[i] > 0:
+                volatility[i] = std_val / prices[i]
     
     for i in range(1, n):
         p = prices[i]
         if np.isnan(p) or p <= 0:
-            final_filter[i] = final_filter[i-1]
+            L0[i] = L0[i-1]
+            L1[i] = L1[i-1]
+            L2[i] = L2[i-1]
+            L3[i] = L3[i-1]
+            L0_a[i] = L0_a[i-1]
+            L1_a[i] = L1_a[i-1]
+            L2_a[i] = L2_a[i-1]
+            L3_a[i] = L3_a[i-1]
             estimate[i] = estimate[i-1]
+            final_filter[i] = final_filter[i-1]
             continue
         
-        L0[i] = (1 - GAMMA) * p + GAMMA * L0[i-1]
-        L1[i] = -GAMMA * L0[i] + L0[i-1] + GAMMA * L1[i-1]
-        L2[i] = -GAMMA * L1[i] + L1[i-1] + GAMMA * L2[i-1]
-        L3[i] = -GAMMA * L2[i] + L2[i-1] + GAMMA * L3[i-1]
+        # Pine: L0 := (1 - gamma) * close + gamma * nz(L0[1])
+        L0[i] = (1 - gamma) * p + gamma * L0[i-1]
+        L1[i] = -gamma * L0[i] + L0[i-1] + gamma * L1[i-1]
+        L2[i] = -gamma * L1[i] + L1[i-1] + gamma * L2[i-1]
+        L3[i] = -gamma * L2[i] + L2[i-1] + gamma * L3[i-1]
         laguerre = (L0[i] + 2*L1[i] + 2*L2[i] + L3[i]) / 6
         
+        # Kalman filter
         if np.isnan(estimate[i-1]):
             estimate[i] = laguerre
             error_cov = 1.0
         else:
-            pred_err = error_cov + NOISE_LEVEL * NOISE_LEVEL
-            kg = pred_err / (pred_err + NOISE_LEVEL)
+            pred_err = error_cov + noise_level * noise_level
+            kg = pred_err / (pred_err + noise_level)
             estimate[i] = estimate[i-1] + kg * (laguerre - estimate[i-1])
             error_cov = (1 - kg) * pred_err
         
-        ag = min(0.99, max(0.1, GAMMA * (1 + volatility[i] * 10)))
+        # Adaptive gamma
+        ag = min(0.99, max(0.1, gamma * (1 + volatility[i] * 10)))
+        
+        # Adaptive Laguerre
         L0_a[i] = (1 - ag) * p + ag * L0_a[i-1]
         L1_a[i] = -ag * L0_a[i] + L0_a[i-1] + ag * L1_a[i-1]
         L2_a[i] = -ag * L1_a[i] + L1_a[i-1] + ag * L2_a[i-1]
         L3_a[i] = -ag * L2_a[i] + L2_a[i-1] + ag * L3_a[i-1]
         adaptive = (L0_a[i] + 2*L1_a[i] + 2*L2_a[i] + L3_a[i]) / 6
         
+        # Pine: finalFilter = (estimate + adaptiveFilter) / 2
         final_filter[i] = (estimate[i] + adaptive) / 2
     
-    ff = pd.Series(final_filter, index=close_series.index)
-    smoothed = ta.ema(ff, length=3)
+    # Pine: smoothed = ta.ema(finalFilter, 3)
+    alpha = 2.0 / (3 + 1)
+    smoothed[0] = final_filter[0]
+    for i in range(1, n):
+        smoothed[i] = alpha * final_filter[i] + (1 - alpha) * smoothed[i-1]
     
-    filter_trend = smoothed > (smoothed.shift(1) + THRESHOLD)
-    price_trend = (close_series > smoothed) & (close_series.shift(1) > smoothed.shift(1))
+    # Pine: filterTrend = smoothed > smoothed[1] + threshold
+    # Pine: priceTrend = close > smoothed and close[1] > smoothed[1]
+    # Pine: laguerrelong = (filterTrend and priceTrend) ? 1 : 0  (when confirmed)
+    for i in range(1, n):
+        filter_trend = smoothed[i] > smoothed[i-1] + threshold
+        price_trend = (prices[i] > smoothed[i]) and (prices[i-1] > smoothed[i-1])
+        laguerre_signal[i] = 1 if (filter_trend and price_trend) else 0
     
-    return (filter_trend & price_trend).astype(int)
+    return laguerre_signal
+
+
+def calc_laguerre_adaptive(close_series):
+    prices = close_series.values.astype(np.float64)
+    signal = calc_laguerre_core(prices, GAMMA, ADAPTIVE_PERIOD, NOISE_LEVEL, THRESHOLD)
+    return pd.Series(signal, index=close_series.index)
 
 
 # ==========================================
-# HURST OSCILLATOR (uses OPEN)
+# HURST OSCILLATOR - Line by line from Pine
 # ==========================================
+# Pine calcHurst:
+# for scale = 2 to math.min(length/2, 10)
+#     rangeSum = 0.0
+#     count = 0
+#     for i = 0 to length - scale
+#         maxVal = ta.highest(src[i], scale)
+#         minVal = ta.lowest(src[i], scale)
+#         rangeSum := rangeSum + (maxVal - minVal)
+#         count := count + 1
+#     avgRange = rangeSum / count
+#     stdevVal = ta.stdev(src, scale)
+#     if stdevVal > 0
+#         totalRange := totalRange + math.log(avgRange / stdevVal) / math.log(scale)
+# hurst = max(0, min(1, totalRange / 9))
+# momentum = ta.roc(src, momentumLength)
+# adjustedMomentum = momentum * (hurst * 2)
+# normalized = range != 0 ? ((adjustedMomentum - lowest) / range - 0.5) * 200 : 0
+# oscillator = ta.ema(normalized, smoothing)
+# asset_trend = oscillator > 0 ? 1 : 0
+
+@njit(parallel=True)
+def calc_hurst_core(src, hurst_length, momentum_length, lookback, smoothing):
+    n = len(src)
+    adj_momentum_all = np.zeros(n)
+    oscillator = np.zeros(n)
+    
+    max_scale = min(hurst_length // 2, 10)
+    
+    for bar in prange(n):
+        if bar < hurst_length:
+            continue
+        
+        total_log_rs = 0.0
+        
+        # Pine: for scale = 2 to math.min(length/2, 10)
+        for scale in range(2, max_scale + 1):
+            range_sum = 0.0
+            count = 0
+            
+            # Pine: for i = 0 to length - scale
+            # src[i] in Pine = src value at i bars ago
+            # ta.highest(src[i], scale) = highest of scale bars ending at i bars ago
+            for i in range(hurst_length - scale + 1):
+                end_idx = bar - i  # i bars ago from current bar
+                start_idx = end_idx - scale + 1
+                
+                if start_idx >= 0:
+                    max_val = src[start_idx]
+                    min_val = src[start_idx]
+                    valid = True
+                    for k in range(start_idx, end_idx + 1):
+                        if np.isnan(src[k]):
+                            valid = False
+                            break
+                        if src[k] > max_val:
+                            max_val = src[k]
+                        if src[k] < min_val:
+                            min_val = src[k]
+                    if valid:
+                        range_sum += (max_val - min_val)
+                        count += 1
+            
+            if count > 0:
+                avg_range = range_sum / count
+                
+                # Pine: stdevVal = ta.stdev(src, scale) - stdev of last scale bars
+                mean_val = 0.0
+                stdev_count = 0
+                for k in range(bar - scale + 1, bar + 1):
+                    if k >= 0 and not np.isnan(src[k]):
+                        mean_val += src[k]
+                        stdev_count += 1
+                
+                if stdev_count > 0:
+                    mean_val /= stdev_count
+                    var_sum = 0.0
+                    for k in range(bar - scale + 1, bar + 1):
+                        if k >= 0 and not np.isnan(src[k]):
+                            var_sum += (src[k] - mean_val) ** 2
+                    stdev_val = np.sqrt(var_sum / stdev_count)
+                    
+                    if stdev_val > 0:
+                        total_log_rs += np.log(avg_range / stdev_val) / np.log(scale)
+        
+        # Pine: hurst = max(0, min(1, totalRange / 9))
+        hurst = max(0.0, min(1.0, total_log_rs / 9.0))
+        
+        # Pine: momentum = ta.roc(src, momentumLength)
+        momentum = 0.0
+        if bar >= momentum_length and src[bar - momentum_length] > 0:
+            momentum = ((src[bar] - src[bar - momentum_length]) / src[bar - momentum_length]) * 100
+        
+        # Pine: adjustedMomentum = momentum * (hurst * 2)
+        adj_momentum_all[bar] = momentum * (hurst * 2)
+    
+    # Pine: normalize over lookback
+    for bar in range(n):
+        if bar < lookback:
+            continue
+        
+        highest = adj_momentum_all[bar - lookback + 1]
+        lowest = adj_momentum_all[bar - lookback + 1]
+        for k in range(bar - lookback + 1, bar + 1):
+            if adj_momentum_all[k] > highest:
+                highest = adj_momentum_all[k]
+            if adj_momentum_all[k] < lowest:
+                lowest = adj_momentum_all[k]
+        
+        range_val = highest - lowest
+        if range_val != 0:
+            oscillator[bar] = ((adj_momentum_all[bar] - lowest) / range_val - 0.5) * 200
+    
+    # Pine: oscillator = ta.ema(normalized, smoothing)
+    if smoothing > 1:
+        alpha = 2.0 / (smoothing + 1)
+        for i in range(1, n):
+            oscillator[i] = alpha * oscillator[i] + (1 - alpha) * oscillator[i-1]
+    
+    return oscillator
+
+
 def calc_hurst_oscillator(src_series):
-    src = src_series
-    total_log_rs = pd.Series(0.0, index=src.index)
-    
-    for scale in range(2, 11):
-        rolling_high = src.rolling(scale).max()
-        rolling_low = src.rolling(scale).min()
-        rolling_range = rolling_high - rolling_low
-        
-        window = HURST_LENGTH - scale + 1
-        avg_range = rolling_range.rolling(window).mean()
-        stdev = src.rolling(scale).std(ddof=0)
-        
-        with np.errstate(divide='ignore', invalid='ignore'):
-            log_rs = np.log(avg_range / stdev) / np.log(scale)
-        
-        total_log_rs += log_rs.fillna(0)
-    
-    hurst = (total_log_rs / 9.0).clip(0, 1)
-    momentum = ta.roc(src, length=MOMENTUM_LENGTH)
-    adj_momentum = momentum * (hurst * 2)
-    
-    highest = adj_momentum.rolling(LOOKBACK).max()
-    lowest = adj_momentum.rolling(LOOKBACK).min()
-    range_val = (highest - lowest).replace(0, 1)
-    
-    normalized = ((adj_momentum - lowest) / range_val - 0.5) * 200
-    normalized = normalized.fillna(0)
-    
-    return ta.ema(normalized, length=SMOOTHING)
+    src = src_series.values.astype(np.float64)
+    result = calc_hurst_core(src, HURST_LENGTH, MOMENTUM_LENGTH, LOOKBACK, SMOOTHING)
+    return pd.Series(result, index=src_series.index)
 
 
 # ==========================================
-# RANKING
+# RANKING - Exact Pine translation
 # ==========================================
+# Pine:
+# for i = 0 to array.size(asset_scores)-1
+#     int rankfinalscore = 1
+#     for j = 0 to array.size(asset_scores)-1
+#         if i != j
+#             if array.get(asset_scores, i) < array.get(asset_scores, j)
+#                 rankfinalscore := rankfinalscore + 1
+#     array.set(asset_ranks, i, rankfinalscore)
+
 def calculate_ranks(scores_dict):
     assets = list(scores_dict.keys())
     ranks = {}
@@ -220,111 +367,40 @@ def calculate_ranks(scores_dict):
 
 
 # ==========================================
-# GET LIVE SIGNAL (Bar Open Mode)
-# ==========================================
-def get_live_signal(df_open, df_close, crypto_cols):
-    """
-    Generate TODAY's signal at bar open.
-    Uses today's opens for Hurst, yesterday's closes for Laguerre.
-    """
-    print("\n" + "="*60)
-    print("LIVE SIGNAL (Bar Open Mode)")
-    print("="*60)
-    
-    # Laguerre uses yesterday's closes (exclude last row)
-    df_close_confirmed = df_close.iloc[:-1].copy()
-    df_open_all = df_open.copy()
-    
-    print("\nCalculating indicators...")
-    
-    print("  Market Laguerre (yesterday's close)...", end=" ", flush=True)
-    market_laguerre = calc_laguerre_adaptive(df_close_confirmed["TOTAL"].ffill())
-    market_signal = market_laguerre.iloc[-1] if len(market_laguerre) > 0 else 0
-    print(f"OK (signal={market_signal})")
-    
-    print("  Gold Laguerre (yesterday's close)...", end=" ", flush=True)
-    if "GOLD" in df_close_confirmed.columns:
-        gold_close = df_close_confirmed["GOLD"].ffill()
-        gold_laguerre = calc_laguerre_adaptive(gold_close)
-        gold_signal = gold_laguerre.iloc[-1] if len(gold_laguerre) > 0 else 0
-    else:
-        gold_signal = 0
-    print(f"OK (signal={gold_signal})")
-    
-    print("  Asset trends (today's opens)...", end=" ", flush=True)
-    asset_trends = {}
-    for col in crypto_cols:
-        if col in df_open_all.columns:
-            osc = calc_hurst_oscillator(df_open_all[col].ffill())
-            asset_trends[col] = 1 if osc.iloc[-1] > 0 else 0
-        else:
-            asset_trends[col] = 0
-    print("OK")
-    
-    print("  Pair scores (today's opens)...")
-    pair_scores = {}
-    for a in crypto_cols:
-        pair_scores[a] = 0.0
-        for b in crypto_cols:
-            if a != b and a in df_open_all.columns and b in df_open_all.columns:
-                ratio = df_open_all[a].ffill() / df_open_all[b].ffill()
-                osc = calc_hurst_oscillator(ratio)
-                pair_scores[a] += osc.iloc[-1] if not pd.isna(osc.iloc[-1]) else 0
-    
-    in_position = (market_signal > 0)
-    gold_risk_on = (gold_signal == 1)
-    risk_off_gold = (not in_position) and gold_risk_on
-    
-    print(f"\n  Market Risk: {'ON' if in_position else 'OFF'}")
-    print(f"  Gold Signal: {'UP' if gold_risk_on else 'DOWN'}")
-    print(f"  Risk-Off Gold: {risk_off_gold}")
-    
-    if risk_off_gold:
-        signal = "GOLD"
-    else:
-        valid = [a for a in crypto_cols if a in df_open_all.columns]
-        if len(valid) >= 2 and in_position:
-            curr_scores = {a: pair_scores[a] for a in valid}
-            ranks = calculate_ranks(curr_scores)
-            
-            print(f"\n  Rankings:")
-            sorted_by_rank = sorted(valid, key=lambda x: ranks[x])
-            for a in sorted_by_rank:
-                trend_str = "↑" if asset_trends[a] == 1 else "↓"
-                print(f"    {a}: Rank {ranks[a]}, Score {curr_scores[a]:.2f}, Trend {trend_str}")
-            
-            signal = "CASH"
-            for target_rank in range(2, 11):
-                for asset in valid:
-                    if ranks[asset] == target_rank and asset_trends[asset] == 1:
-                        signal = asset
-                        break
-                if signal != "CASH":
-                    break
-        else:
-            signal = "CASH"
-    
-    print(f"\n" + "="*60)
-    print(f"TODAY'S SIGNAL: {signal}")
-    print("="*60)
-    
-    return signal
-
-
-# ==========================================
-# BACKTEST (Lookahead Bias Fixed)
+# BACKTEST - EXACT LINE-BY-LINE PINE TRANSLATION
 # ==========================================
 def run_backtest(df_open, df_close, crypto_cols):
     """
-    Full backtest simulating BAR OPEN execution.
-    """
-    print("\nCalculating indicators...")
+    EXACT Pine translation:
     
-    print("  TOTAL Laguerre (close)...", end=" ", flush=True)
+    Pine DATA (request.security):
+        asset_price = open[0]  -> today's open
+        asset_close = barstate.isconfirmed ? close : close[1]  -> for backtest, today's close
+        
+    Pine SIGNAL:
+        inPosition = (totales_trend2 > 0)  where totales_trend2 = laguerrelong on TOTAL
+        - laguerrelong uses "close" which is TOTAL's close
+        - In backtest, this is CURRENT bar's close
+        
+    Pine EQUITY (runs when barstate.isconfirmed):
+        if ((inPosition[1] or riskOffGoldPrev[1]) and (array.size(final_winners_prev) > 0))
+            prev_first_winner_previous_price = array.get(asset_prices, idx)  -> CURRENT bar's open
+            prev_first_winner_current_price = array.get(asset_closes, idx)   -> CURRENT bar's close
+            return = (close - open) / open
+        
+        So: position from bar i-1, return calculated using bar i's (open -> close)
+    """
+    print("\nPrecomputing indicators...")
+    
+    # ═══════════════════════════════════════════════════════════════════════════
+    # Pine: Laguerre calculated on close prices
+    # In backtest, use ALL closes (each bar i uses closes 0..i)
+    # ═══════════════════════════════════════════════════════════════════════════
+    print("  TOTAL Laguerre...", end=" ", flush=True)
     market_laguerre = calc_laguerre_adaptive(df_close["TOTAL"].ffill())
     print("OK")
     
-    print("  GOLD Laguerre (close)...", end=" ", flush=True)
+    print("  GOLD Laguerre...", end=" ", flush=True)
     if "GOLD" in df_close.columns:
         gold_close = df_close["GOLD"].copy()
         first_valid = gold_close.first_valid_index()
@@ -339,46 +415,51 @@ def run_backtest(df_open, df_close, crypto_cols):
         gold_laguerre = pd.Series(0, index=df_close.index, dtype=int)
     print("OK")
     
-    print("  Asset trends (open)...", end=" ", flush=True)
-    asset_trends = {}
-    for col in crypto_cols:
+    # ═══════════════════════════════════════════════════════════════════════════
+    # Pine: Hurst calculated on open[0] prices
+    # asset_prices = array.from(asset1_price, ...) where asset_price = open[0]
+    # ═══════════════════════════════════════════════════════════════════════════
+    print("  Asset Hurst (on opens)...")
+    asset_oscillators = {}
+    for col in tqdm(crypto_cols, desc="  Assets"):
         if col in df_open.columns:
-            osc = calc_hurst_oscillator(df_open[col].ffill())
-            asset_trends[col] = (osc > 0).astype(int)
+            asset_oscillators[col] = calc_hurst_oscillator(df_open[col].ffill())
         else:
-            asset_trends[col] = pd.Series(0, index=df_open.index)
-    print("OK")
+            asset_oscillators[col] = pd.Series(0.0, index=df_open.index)
     
-    print("  Pair scores (open)...")
-    pair_scores = {a: pd.Series(0.0, index=df_open.index) for a in crypto_cols}
-    
+    # Pine: Pair scores also use opens
+    print("  Pair Hurst (on opens)...")
+    pair_oscillators = {a: {} for a in crypto_cols}
     total_pairs = len(crypto_cols) * (len(crypto_cols) - 1)
     with tqdm(total=total_pairs, desc="  Pairs") as pbar:
         for a in crypto_cols:
             for b in crypto_cols:
-                if a != b:
-                    if a in df_open.columns and b in df_open.columns:
-                        ratio = df_open[a].ffill() / df_open[b].ffill()
-                        pair_scores[a] += calc_hurst_oscillator(ratio).fillna(0)
-                    pbar.update(1)
+                if a != b and a in df_open.columns and b in df_open.columns:
+                    ratio = df_open[a].ffill() / df_open[b].ffill()
+                    pair_oscillators[a][b] = calc_hurst_oscillator(ratio)
+                pbar.update(1)
     
-    scores_df = pd.DataFrame(pair_scores)
+    # Convert to numpy arrays for speed
     dates = df_close.index
+    n = len(dates)
     
-    open_price = {c: df_open[c].values if c in df_open.columns else np.full(len(dates), np.nan) 
+    open_price = {c: df_open[c].values if c in df_open.columns else np.full(n, np.nan) 
                   for c in crypto_cols + ["GOLD"]}
-    close_price = {c: df_close[c].values if c in df_close.columns else np.full(len(dates), np.nan) 
+    close_price = {c: df_close[c].values if c in df_close.columns else np.full(n, np.nan) 
                    for c in crypto_cols + ["GOLD", "TOTAL"]}
     
-    trend = {c: asset_trends[c].values for c in crypto_cols}
-    score = {c: scores_df[c].values for c in crypto_cols}
     market_lag = market_laguerre.values
     gold_lag = gold_laguerre.values
     
+    asset_osc = {c: asset_oscillators[c].values for c in crypto_cols}
+    pair_osc = {a: {b: pair_oscillators[a][b].values for b in pair_oscillators[a]} for a in pair_oscillators}
+    
     BUFFER = 60
     equity = 1.0
+    btc_entry = None
     btc_eq = 1.0
     
+    # Pine: var to store previous bar state
     prev_in_position = False
     prev_risk_off_gold = False
     prev_winners = []
@@ -386,41 +467,95 @@ def run_backtest(df_open, df_close, crypto_cols):
     rows = []
     
     print("\nRunning simulation...")
-    for i in tqdm(range(len(dates)), desc="Sim"):
+    for i in tqdm(range(n), desc="Sim"):
         date = dates[i]
         
-        # BTC Benchmark - yesterday's return
-        if i > 0 and "BTC" in open_price and "BTC" in close_price:
-            btc_o = open_price["BTC"][i-1]
-            btc_c = close_price["BTC"][i-1]
-            if btc_o > 0 and not np.isnan(btc_o) and not np.isnan(btc_c):
-                btc_eq *= (1 + (btc_c - btc_o) / btc_o)
+        # BTC benchmark
+        if btc_entry is None and "BTC" in close_price:
+            btc_o = open_price["BTC"][i]
+            if not np.isnan(btc_o) and btc_o > 0:
+                btc_entry = btc_o
+        if btc_entry is not None and "BTC" in close_price:
+            btc_c = close_price["BTC"][i]
+            if not np.isnan(btc_c):
+                btc_eq = btc_c / btc_entry
         
         if i < BUFFER:
             rows.append({'Date': date, 'System_Equity': 1.0, 'BTC_Equity': btc_eq, 'State': 'WARMUP'})
             continue
         
-        # Equity - yesterday's position return
+        # ═══════════════════════════════════════════════════════════════════════
+        # PINE EQUITY CALCULATION (lines ~300-330)
+        # 
+        # if time >= startTimestamp and barstate.isconfirmed
+        #     if ((inPosition[1] or riskOffGoldPrev[1]) and (array.size(final_winners_prev) > 0))
+        #         prev_first_winner_previous_price = array.get(asset_prices, idx)  <- CURRENT bar's open
+        #         prev_first_winner_current_price = array.get(asset_closes, idx)   <- CURRENT bar's close
+        #         first_winner_change = ((close - open) / open) * 100
+        #         equity := equity * (1 + (change / 100))
+        #
+        # Translation:
+        # - prev_in_position = inPosition[1] = inPosition from bar i-1
+        # - prev_winners = final_winners_prev = winners from bar i-1
+        # - Use bar i's open and close for the return calculation
+        # ═══════════════════════════════════════════════════════════════════════
         if (prev_in_position or prev_risk_off_gold) and len(prev_winners) > 0:
             total_ret = 0.0
             for winner in prev_winners:
-                o = open_price[winner][i-1] if winner in open_price else np.nan
-                c = close_price[winner][i-1] if winner in close_price else np.nan
+                # Pine: asset_prices[idx] = open[0] = CURRENT bar's open
+                # Pine: asset_closes[idx] = close = CURRENT bar's close
+                o = open_price[winner][i] if winner in open_price else np.nan
+                c = close_price[winner][i] if winner in close_price else np.nan
                 if o > 0 and not np.isnan(o) and not np.isnan(c):
                     total_ret += (c - o) / o
             if len(prev_winners) > 0:
                 equity *= (1 + total_ret / len(prev_winners))
         
-        # Signal - Laguerre uses [i-1], Hurst uses [i]
+        # ═══════════════════════════════════════════════════════════════════════
+        # PINE SIGNAL CALCULATION (lines ~270-290)
+        #
+        # [totales_trend2] = request.security("TOTAL", "", [barstate.isconfirmed ? laguerrelong : laguerrelong[1]])
+        # inPosition := (totales_trend2 > 0) ? true : false
+        #
+        # In backtest, barstate.isconfirmed = true, so use laguerrelong (not laguerrelong[1])
+        # laguerrelong is calculated using closes up to current bar
+        #
+        # BUT WAIT: The Laguerre at bar i is calculated using close[i].
+        # When we say "on day X", Pine has already processed close[X] to get laguerrelong.
+        # 
+        # For a signal on day X that determines what to HOLD on day X:
+        # User clarification: When bar X opens, signal is generated using bar X-1's confirmed values
+        # This simulates LIVE behavior where the current bar is unconfirmed
+        # Pine: barstate.isconfirmed ? laguerrelong : laguerrelong[1]
+        # At bar open: barstate.isconfirmed = false, so use laguerrelong[1]
+        # ═══════════════════════════════════════════════════════════════════════
+        # Use PREVIOUS bar's Laguerre (simulating live signal generation at bar open)
         if i > 0:
             in_position = (market_lag[i-1] > 0)
             gold_risk_on = (gold_lag[i-1] == 1)
         else:
             in_position = False
             gold_risk_on = False
-        
         risk_off_gold = (not in_position) and gold_risk_on
+
+
+
+
+
         
+        # ═══════════════════════════════════════════════════════════════════════
+        # PINE WINNER SELECTION (lines ~280-300)
+        #
+        # if riskOffGold
+        #     array.push(final_winners, 11)  // Gold
+        # else
+        #     for rank = 2 to 10
+        #         for i = 0 to 9
+        #             if ranks[i] == rank and trends[i] == 1
+        #                 array.push(final_winners, i + 1)
+        #                 break
+        #         if len(final_winners) >= 1: break
+        # ═══════════════════════════════════════════════════════════════════════
         current_winners = []
         
         if risk_off_gold:
@@ -433,17 +568,29 @@ def run_backtest(df_open, df_close, crypto_cols):
                     valid.append(a)
             
             if len(valid) >= 2 and in_position:
-                curr_scores = {a: score[a][i] for a in valid}
-                ranks = calculate_ranks(curr_scores)
+                # Calculate pair scores at current bar
+                curr_scores = {}
+                for a in valid:
+                    score = 0.0
+                    for b in valid:
+                        if a != b and b in pair_osc.get(a, {}):
+                            val = pair_osc[a][b][i]
+                            score += val if not np.isnan(val) else 0
+                    curr_scores[a] = score
                 
+                ranks = calculate_ranks(curr_scores)
+                trends = {a: (1 if asset_osc[a][i] > 0 else 0) for a in valid}
+                
+                # Pine: for rank = 2 to 10 (skip rank 1, the top scorer)
                 for target_rank in range(2, 11):
                     for asset in valid:
-                        if ranks[asset] == target_rank and trend[asset][i] == 1:
+                        if ranks[asset] == target_rank and trends[asset] == 1:
                             current_winners.append(asset)
                             break
                     if len(current_winners) >= 1:
                         break
         
+        # Pine: inPosition := array.size(final_winners) > 0 ? inPosition : false
         if len(current_winners) == 0:
             in_position = False
             risk_off_gold = False
@@ -451,6 +598,7 @@ def run_backtest(df_open, df_close, crypto_cols):
         state = current_winners[0] if current_winners else "CASH"
         rows.append({'Date': date, 'System_Equity': equity, 'BTC_Equity': btc_eq, 'State': state})
         
+        # Store for next bar (Pine's [1] reference)
         prev_in_position = in_position
         prev_risk_off_gold = risk_off_gold
         prev_winners = current_winners.copy()
@@ -458,22 +606,19 @@ def run_backtest(df_open, df_close, crypto_cols):
     return pd.DataFrame(rows)
 
 
-# ==========================================
-# MAIN
-# ==========================================
 def run_update():
     print("="*60)
-    print("EMRS SYSTEM (v6 - With Pending Row Support)")
+    print("EMRS SYSTEM (Line-by-Line Pine Translation)")
     print("="*60)
     
     try:
         df_open, df_close, execution_mode, today_date = fetch_data()
     except Exception as e:
-        print(f"Error fetching data: {e}")
+        print(f"Error: {e}")
         return
     
     if df_open.empty or df_close.empty:
-        print("ERROR: No data loaded. Check CSV column names.")
+        print("ERROR: No data.")
         return
     
     full_range = pd.date_range(start=df_open.index[0], end=datetime.now(timezone.utc).date(), freq='D')
@@ -486,89 +631,31 @@ def run_update():
     crypto_cols = [c for c in CRYPTO_ASSETS if c in df_open.columns]
     print(f"\nAssets: {crypto_cols}")
     
-    if not crypto_cols:
-        print("ERROR: No crypto assets found!")
-        return
+    result = run_backtest(df_open, df_close, crypto_cols)
+    result.set_index('Date', inplace=True)
     
-    if execution_mode == "bar_open":
-        # ═══════════════════════════════════════════════════════════════
-        # BAR OPEN MODE
-        # 1. Generate today's signal
-        # 2. Run backtest on confirmed data (excluding today)
-        # 3. Append today's row with signal + pending equity (flat line)
-        # ═══════════════════════════════════════════════════════════════
-        
-        signal = get_live_signal(df_open, df_close, crypto_cols)
-        
-        print("\nRunning backtest on confirmed data...")
-        df_open_confirmed = df_open.iloc[:-1].copy()
-        df_close_confirmed = df_close.iloc[:-1].copy()
-        
-        result = run_backtest(df_open_confirmed, df_close_confirmed, crypto_cols)
-        result.set_index('Date', inplace=True)
-        
-        result = result[result.index >= SIMULATION_START_DATE].copy()
-        if not result.empty:
-            result['System_Equity'] /= result['System_Equity'].iloc[0]
-            result['BTC_Equity'] /= result['BTC_Equity'].iloc[0]
-        
-        # Append today's row with PENDING status
-        # Equity = yesterday's (flat line until bar closes)
-        last_sys_eq = result['System_Equity'].iloc[-1] if not result.empty else 1.0
-        last_btc_eq = result['BTC_Equity'].iloc[-1] if not result.empty else 1.0
-        
-        today_row = pd.DataFrame({
-            'System_Equity': [last_sys_eq],
-            'BTC_Equity': [last_btc_eq],
-            'State': [signal]  # Today's allocation
-        }, index=[today_date])
-        
-        result = pd.concat([result, today_row])
-        
-        print(f"\nSaving to {CSV_FILENAME}...")
-        result.index.name = 'Date'  # Ensure index has a name
-        result.to_csv(CSV_FILENAME)
-        print(f"  Saved {len(result)} rows (including today's pending row)")
-        print(f"  Today's signal: {signal}")
-        print(f"  Today's equity: {last_sys_eq:.4f} (PENDING - flat until bar closes)")
-        
-        print(f"\nFinal: System={last_sys_eq:.4f}x, BTC={last_btc_eq:.4f}x")
-        
-        return signal
-        
-    else:
-        # ═══════════════════════════════════════════════════════════════
-        # BAR CLOSE MODE
-        # Full backtest with all confirmed data
-        # ═══════════════════════════════════════════════════════════════
-        
-        result = run_backtest(df_open, df_close, crypto_cols)
-        result.set_index('Date', inplace=True)
-        
-        result = result[result.index >= SIMULATION_START_DATE].copy()
-        if not result.empty:
-            result['System_Equity'] /= result['System_Equity'].iloc[0]
-            result['BTC_Equity'] /= result['BTC_Equity'].iloc[0]
-        
-        print(f"\nSaving to {CSV_FILENAME}...")
-        result.index.name = 'Date'  # Ensure index has a name
-        result.to_csv(CSV_FILENAME)
-        print(f"  Saved {len(result)} rows")
-        
-        print("\n" + "="*60)
-        print("BACKTEST RESULTS")
-        print("="*60)
-        
-        print(f"\nAllocations:")
-        for state, count in result['State'].value_counts().items():
-            print(f"  {state}: {count}")
-        
-        print(f"\nLast 10 days:")
-        print(result.tail(10))
-        
-        print(f"\nFinal: System={result['System_Equity'].iloc[-1]:.4f}x, BTC={result['BTC_Equity'].iloc[-1]:.4f}x")
-        
-        return result
+    result = result[result.index >= SIMULATION_START_DATE].copy()
+    if not result.empty:
+        result['System_Equity'] /= result['System_Equity'].iloc[0]
+        result['BTC_Equity'] /= result['BTC_Equity'].iloc[0]
+    
+    result.index.name = 'Date'
+    result.to_csv(CSV_FILENAME)
+    
+    print("\n" + "="*60)
+    print("BACKTEST RESULTS")
+    print("="*60)
+    
+    print(f"\nAllocations:")
+    for state, count in result['State'].value_counts().items():
+        print(f"  {state}: {count}")
+    
+    print(f"\nLast 10 days:")
+    print(result.tail(10))
+    
+    print(f"\nFinal: System={result['System_Equity'].iloc[-1]:.4f}x, BTC={result['BTC_Equity'].iloc[-1]:.4f}x")
+    
+    return result
 
 
 if __name__ == "__main__":
