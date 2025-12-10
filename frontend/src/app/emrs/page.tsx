@@ -382,49 +382,54 @@ export default function EMRSPage() {
                             </div>
 
                             {/* Right: Allocation Signal */}
-                            <div
-                                className="col-span-4 glass-card p-3"
-                                style={getSignalStyle(data.current_signal.allocation)}
-                            >
-                                <div className="flex items-center justify-between mb-2">
-                                    <span className="text-[9px] uppercase tracking-wider text-slate-500">
-                                        Today&apos;s Allocation
-                                    </span>
-                                    <span
-                                        className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded"
-                                        style={{
-                                            backgroundColor: `${getAllocationColor(data.current_signal.allocation)}20`,
-                                            color: getAllocationColor(data.current_signal.allocation)
-                                        }}
-                                    >
-                                        {data.current_signal.allocation === "crypto" ? "Risk On" :
-                                            data.current_signal.allocation === "gold" ? "Risk Off - Gold" : "Risk Off"}
-                                    </span>
-                                </div>
-
-                                {/* Allocation Bar */}
-                                <div className="h-2.5 w-full bg-slate-800/50 rounded-full overflow-hidden border border-white/5">
+                            {(() => {
+                                const currentAllocation = getPointAllocation(data.current_signal.signal);
+                                return (
                                     <div
-                                        className="h-full rounded-full transition-all duration-500"
-                                        style={{
-                                            width: "100%",
-                                            backgroundColor: getAllocationColor(data.current_signal.allocation),
-                                            boxShadow: `0 0 15px ${getAllocationColor(data.current_signal.allocation)}50`
-                                        }}
-                                    />
-                                </div>
+                                        className="col-span-4 glass-card p-3"
+                                        style={getSignalStyle(currentAllocation)}
+                                    >
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="text-[9px] uppercase tracking-wider text-slate-500">
+                                                Today&apos;s Allocation
+                                            </span>
+                                            <span
+                                                className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded"
+                                                style={{
+                                                    backgroundColor: `${getAllocationColor(currentAllocation)}20`,
+                                                    color: getAllocationColor(currentAllocation)
+                                                }}
+                                            >
+                                                {currentAllocation === "crypto" ? "RISK ON" :
+                                                    currentAllocation === "gold" ? "RISK OFF GOLD" : "RISK OFF"}
+                                            </span>
+                                        </div>
 
-                                <div className="flex items-center justify-between mt-1.5">
-                                    <span style={{ color: getAllocationColor(data.current_signal.allocation) }} className="text-sm font-bold">
-                                        {data.current_signal.allocation.toUpperCase()} 100%
-                                    </span>
-                                    <span className="text-[10px] text-slate-500">
-                                        {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "")}
-                                    </span>
-                                </div>
+                                        {/* Allocation Bar */}
+                                        <div className="h-2.5 w-full bg-slate-800/50 rounded-full overflow-hidden border border-white/5">
+                                            <div
+                                                className="h-full rounded-full transition-all duration-500"
+                                                style={{
+                                                    width: "100%",
+                                                    backgroundColor: getAllocationColor(currentAllocation),
+                                                    boxShadow: `0 0 15px ${getAllocationColor(currentAllocation)}50`
+                                                }}
+                                            />
+                                        </div>
+
+                                        <div className="flex items-center justify-between mt-1.5">
+                                            <span style={{ color: getAllocationColor(currentAllocation) }} className="text-sm font-bold">
+                                                {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "").toUpperCase()} 100%
+                                            </span>
+                                            <span className="text-[10px] text-slate-500">
+                                                {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "")}
+                                            </span>
+                                        </div>
 
 
-                            </div>
+                                    </div>
+                                );
+                            })()}
                         </div>
                     </motion.div>
                 )}
