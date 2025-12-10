@@ -20,7 +20,7 @@ COPY backtest_results.csv .
 
 # Set environment variable for GitHub token (set in Railway)
 ENV GITHUB_TOKEN=""
-ENV GITHUB_REPO="nasser-wahbeh/alphanatt-terminal"
+ENV GITHUB_REPO="nasserwahbeh/alphanatt-terminal"
 
 # Run the update script
 CMD ["python", "daily_update_emrs.py"]

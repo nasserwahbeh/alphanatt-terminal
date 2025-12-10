@@ -45,7 +45,7 @@ class EMRSResponse(BaseModel):
 
 
 # GitHub URL for backtest results
-GITHUB_CSV_URL = "https://raw.githubusercontent.com/nasser-wahbeh/alphanatt-terminal/main/backtest_results.csv"
+GITHUB_CSV_URL = "https://raw.githubusercontent.com/nasserwahbeh/alphanatt-terminal/main/backtest_results.csv"
 LOCAL_CSV_PATH = "../backtest_results.csv"
 
 
