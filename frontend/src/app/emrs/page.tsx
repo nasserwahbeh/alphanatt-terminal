@@ -100,11 +100,26 @@ export default function EMRSPage() {
     };
 
     const getSignalStyle = (allocation: string) => {
-        const color = getAllocationColor(allocation);
-        return {
-            borderColor: color,
-            boxShadow: `0 0 30px ${color}40`,
-        };
+        if (allocation === "gold") {
+            return {
+                borderColor: "#fbbf24",
+                boxShadow: "0 0 40px rgba(251, 191, 36, 0.4), 0 0 80px rgba(251, 191, 36, 0.2), inset 0 0 30px rgba(251, 191, 36, 0.05)",
+                background: "linear-gradient(135deg, rgba(251, 191, 36, 0.08) 0%, rgba(245, 158, 11, 0.05) 100%)",
+            };
+        } else if (allocation === "crypto") {
+            return {
+                borderColor: "#22d3ee",
+                boxShadow: "0 0 40px rgba(34, 211, 238, 0.4), 0 0 80px rgba(34, 211, 238, 0.2), inset 0 0 30px rgba(34, 211, 238, 0.05)",
+                background: "linear-gradient(135deg, rgba(34, 211, 238, 0.08) 0%, rgba(6, 182, 212, 0.05) 100%)",
+            };
+        } else {
+            // Cash - grey theme
+            return {
+                borderColor: "#64748b",
+                boxShadow: "0 0 20px rgba(100, 116, 139, 0.2)",
+                background: "linear-gradient(135deg, rgba(100, 116, 139, 0.08) 0%, rgba(71, 85, 105, 0.05) 100%)",
+            };
+        }
     };
 
     // Create separate series for each allocation type for colored segments
@@ -408,13 +423,7 @@ export default function EMRSPage() {
                                     </span>
                                 </div>
 
-                                {data.current_signal.is_pending && (
-                                    <div className="mt-1.5 text-center">
-                                        <span className="text-[9px] bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded">
-                                            LIVE - Pending Confirmation
-                                        </span>
-                                    </div>
-                                )}
+
                             </div>
                         </div>
                     </motion.div>
