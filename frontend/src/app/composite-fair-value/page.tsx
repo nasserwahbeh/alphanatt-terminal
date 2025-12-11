@@ -194,7 +194,7 @@ export default function CompositeFairValuePage() {
                     This model combines <span className="text-purple-400">M2 Money Supply</span>,{" "}
                     <span className="text-blue-400">S&P 500 (80-day lead)</span>, and{" "}
                     <span className="text-yellow-400">Gold</span> fair value models using <span className="text-purple-400">weighted averaging</span>.
-                    Weights are based on each model&apos;s historical R² performance.
+                    Weights are based on each model&apos;s recent performance, updated daily.
                 </motion.div>
 
                 {/* Loading/Error States */}
@@ -285,29 +285,57 @@ export default function CompositeFairValuePage() {
                             </div>
                         </div>
 
-                        {/* Model Weights - Ultramodern */}
+                        {/* Model Weights - Ultramodern with Particles */}
                         <motion.div
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.5, delay: 0.15 }}
                             className="relative"
                         >
-                            {/* Section Container with subtle glow */}
+                            {/* Section Container - Pure Black */}
                             <div
-                                className="glass-card p-6 relative overflow-hidden"
+                                className="rounded-2xl p-6 relative overflow-hidden"
                                 style={{
-                                    background: 'linear-gradient(135deg, rgba(15, 15, 25, 0.8) 0%, rgba(10, 10, 18, 0.9) 100%)',
-                                    border: '1px solid rgba(168, 85, 247, 0.15)',
-                                    boxShadow: '0 0 60px rgba(168, 85, 247, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.03)'
+                                    background: '#000000',
+                                    border: '1px solid rgba(255, 255, 255, 0.06)',
                                 }}
                             >
-                                {/* Ambient glow background */}
-                                <div
-                                    className="absolute inset-0 pointer-events-none"
-                                    style={{
-                                        background: 'radial-gradient(ellipse at center, rgba(168, 85, 247, 0.04) 0%, transparent 70%)'
-                                    }}
-                                />
+                                {/* Floating Particles Animation */}
+                                <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                                    {[...Array(20)].map((_, i) => {
+                                        const size = Math.random() * 2 + 1;
+                                        const startX = Math.random() * 100;
+                                        const duration = Math.random() * 8 + 6;
+                                        const delay = Math.random() * 5;
+                                        const opacity = Math.random() * 0.3 + 0.1;
+
+                                        return (
+                                            <motion.div
+                                                key={i}
+                                                className="absolute rounded-full"
+                                                style={{
+                                                    width: size,
+                                                    height: size,
+                                                    left: `${startX}%`,
+                                                    bottom: -10,
+                                                    background: `rgba(255, 255, 255, ${opacity})`,
+                                                    boxShadow: `0 0 ${size * 2}px rgba(255, 255, 255, ${opacity * 0.5})`,
+                                                }}
+                                                animate={{
+                                                    y: [0, -300],
+                                                    opacity: [0, opacity, opacity, 0],
+                                                    x: [0, Math.random() * 20 - 10],
+                                                }}
+                                                transition={{
+                                                    duration: duration,
+                                                    delay: delay,
+                                                    repeat: Infinity,
+                                                    ease: "linear",
+                                                }}
+                                            />
+                                        );
+                                    })}
+                                </div>
 
                                 {/* Header */}
                                 <motion.div
@@ -318,25 +346,19 @@ export default function CompositeFairValuePage() {
                                 >
                                     <div
                                         className="h-[1px] w-16"
-                                        style={{ background: 'linear-gradient(90deg, transparent, rgba(168, 85, 247, 0.5))' }}
+                                        style={{ background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2))' }}
                                     />
                                     <div className="flex items-center gap-2">
-                                        <Scale className="w-4 h-4 text-purple-400/70" />
+                                        <Scale className="w-4 h-4 text-white/40" />
                                         <h3
-                                            className="text-sm font-medium uppercase tracking-[0.2em]"
-                                            style={{
-                                                background: 'linear-gradient(90deg, #a855f7, #c084fc, #a855f7)',
-                                                WebkitBackgroundClip: 'text',
-                                                WebkitTextFillColor: 'transparent',
-                                                backgroundSize: '200% auto',
-                                            }}
+                                            className="text-sm font-medium uppercase tracking-[0.2em] text-white/70"
                                         >
                                             Model Weights
                                         </h3>
                                     </div>
                                     <div
                                         className="h-[1px] w-16"
-                                        style={{ background: 'linear-gradient(90deg, rgba(168, 85, 247, 0.5), transparent)' }}
+                                        style={{ background: 'linear-gradient(90deg, rgba(255, 255, 255, 0.2), transparent)' }}
                                     />
                                 </motion.div>
 
@@ -344,7 +366,7 @@ export default function CompositeFairValuePage() {
                                 <div className="grid grid-cols-3 gap-4 relative z-10">
                                     {data.model_weights.map((model, idx) => {
                                         const colors = ["#a855f7", "#60a5fa", "#fbbf24"];
-                                        const glowColors = ["rgba(168, 85, 247, 0.3)", "rgba(96, 165, 250, 0.3)", "rgba(251, 191, 36, 0.3)"];
+                                        const glowColors = ["rgba(168, 85, 247, 0.4)", "rgba(96, 165, 250, 0.4)", "rgba(251, 191, 36, 0.4)"];
                                         const names = ["M2", "SPX", "GOLD"];
                                         const fullNames = ["M2 Money Supply", "S&P 500 Index", "Gold (GLD)"];
                                         const percentage = model.weight;
@@ -357,13 +379,12 @@ export default function CompositeFairValuePage() {
                                                 transition={{ duration: 0.5, delay: 0.25 + idx * 0.1 }}
                                                 className="group relative"
                                             >
-                                                {/* Card */}
+                                                {/* Card - Pure Black */}
                                                 <div
                                                     className="relative p-5 rounded-2xl transition-all duration-500 cursor-default overflow-hidden"
                                                     style={{
-                                                        background: `linear-gradient(145deg, rgba(20, 20, 35, 0.8), rgba(15, 15, 25, 0.95))`,
-                                                        border: `1px solid ${colors[idx]}20`,
-                                                        boxShadow: `0 0 30px ${glowColors[idx]}15`
+                                                        background: '#000000',
+                                                        border: `1px solid ${colors[idx]}15`,
                                                     }}
                                                 >
                                                     {/* Hover glow effect */}
@@ -374,11 +395,11 @@ export default function CompositeFairValuePage() {
                                                         }}
                                                     />
 
-                                                    {/* Animated border glow */}
+                                                    {/* Animated border glow on hover */}
                                                     <div
                                                         className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-all duration-500"
                                                         style={{
-                                                            boxShadow: `inset 0 0 20px ${glowColors[idx]}, 0 0 40px ${glowColors[idx]}50`
+                                                            boxShadow: `inset 0 0 15px ${glowColors[idx]}, 0 0 30px ${glowColors[idx]}40`
                                                         }}
                                                     />
 
@@ -392,7 +413,7 @@ export default function CompositeFairValuePage() {
                                                                     cx="48"
                                                                     cy="48"
                                                                     r="40"
-                                                                    stroke="rgba(255,255,255,0.05)"
+                                                                    stroke="rgba(255,255,255,0.03)"
                                                                     strokeWidth="4"
                                                                     fill="none"
                                                                 />
@@ -411,12 +432,12 @@ export default function CompositeFairValuePage() {
                                                                     animate={{ strokeDasharray: `${percentage * 2.512} 251.2` }}
                                                                     transition={{ duration: 1.2, delay: 0.3 + idx * 0.15, ease: "easeOut" }}
                                                                     style={{
-                                                                        filter: `drop-shadow(0 0 6px ${colors[idx]})`
+                                                                        filter: `drop-shadow(0 0 8px ${colors[idx]})`
                                                                     }}
                                                                 />
                                                                 <defs>
                                                                     <linearGradient id={`gradient-${idx}`} x1="0%" y1="0%" x2="100%" y2="0%">
-                                                                        <stop offset="0%" stopColor={colors[idx]} stopOpacity="0.5" />
+                                                                        <stop offset="0%" stopColor={colors[idx]} stopOpacity="0.6" />
                                                                         <stop offset="100%" stopColor={colors[idx]} stopOpacity="1" />
                                                                     </linearGradient>
                                                                 </defs>
@@ -432,7 +453,7 @@ export default function CompositeFairValuePage() {
                                                                         className="text-3xl font-light tracking-tight"
                                                                         style={{
                                                                             color: colors[idx],
-                                                                            textShadow: `0 0 20px ${glowColors[idx]}`
+                                                                            textShadow: `0 0 25px ${glowColors[idx]}`
                                                                         }}
                                                                     >
                                                                         {percentage.toFixed(0)}
@@ -454,7 +475,7 @@ export default function CompositeFairValuePage() {
                                                         >
                                                             {names[idx]}
                                                         </div>
-                                                        <div className="text-[10px] text-slate-500 group-hover:text-slate-400 transition-colors">
+                                                        <div className="text-[10px] text-white/30 group-hover:text-white/50 transition-colors">
                                                             {fullNames[idx]}
                                                         </div>
                                                     </div>
