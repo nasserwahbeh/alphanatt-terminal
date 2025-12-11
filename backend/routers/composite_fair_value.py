@@ -107,7 +107,7 @@ def run_single_model(df: pd.DataFrame, feature_col: str, lead_days: int = 0):
     result_df = result_df.dropna(subset=[f'log_{feature_col}_lagged'])
     
     min_training_samples = 365
-    update_frequency = 7
+    update_frequency = 30  # Retrain less frequently for speed
     
     result_df['fair_value'] = np.nan
     result_df['residual_std'] = np.nan
@@ -127,14 +127,15 @@ def run_single_model(df: pd.DataFrame, feature_col: str, lead_days: int = 0):
         X_train = train_valid[[feature_col_lagged]].values
         y_train = train_valid['log_BTC'].values
         
+        # Use simpler models for faster training
         if HAS_XGBOOST:
             model = xgb.XGBRegressor(
-                n_estimators=100, max_depth=3, learning_rate=0.1,
+                n_estimators=30, max_depth=3, learning_rate=0.1,
                 random_state=42, verbosity=0
             )
         else:
             model = RandomForestRegressor(
-                n_estimators=100, max_depth=5, min_samples_split=10,
+                n_estimators=30, max_depth=5, min_samples_split=10,
                 random_state=42, n_jobs=-1
             )
         
@@ -347,9 +348,9 @@ async def get_composite_fair_value_data():
             ),
         ]
     
-    # Chart data (last 5 years, max 400 points)
+    # Chart data (last 5 years, max 200 points for speed)
     df_chart = hist.last("5Y")
-    step = max(1, len(df_chart) // 400)
+    step = max(1, len(df_chart) // 200)
     
     chart_data = []
     m2_chart_data = []
