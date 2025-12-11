@@ -285,90 +285,48 @@ export default function CompositeFairValuePage() {
                             </div>
                         </div>
 
-                        {/* Model Weights Section - Ultramodern */}
+                        {/* Model Weights - Ultra Minimal */}
                         <motion.div
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.4, delay: 0.15 }}
-                            className="mb-3"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: 0.6, delay: 0.15 }}
+                            className="py-6"
                         >
-                            <h3 className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-                                <Scale className="w-3 h-3 text-purple-400" />
-                                Model Weights
-                            </h3>
-                            <div className="grid grid-cols-3 gap-4">
+                            <div className="flex items-center justify-center gap-16">
                                 {data.model_weights.map((model, idx) => {
                                     const colors = ["#a855f7", "#60a5fa", "#fbbf24"];
                                     const names = ["M2", "SPX", "GOLD"];
                                     return (
-                                        <div
+                                        <motion.div
                                             key={model.name}
-                                            className="relative group"
+                                            initial={{ opacity: 0, y: 20 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            transition={{ duration: 0.5, delay: 0.2 + idx * 0.1 }}
+                                            className="text-center group cursor-default"
                                         >
-                                            {/* Outer glow on hover */}
-                                            <div
-                                                className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-xl"
-                                                style={{ backgroundColor: colors[idx], opacity: 0.15 }}
-                                            />
-
-                                            {/* Main card */}
-                                            <div
-                                                className="relative rounded-2xl p-5 backdrop-blur-xl transition-all duration-300 group-hover:scale-[1.02]"
+                                            {/* Percentage - hero number */}
+                                            <motion.div
+                                                className="text-5xl font-extralight tracking-tighter transition-all duration-500"
                                                 style={{
-                                                    background: `radial-gradient(ellipse at top, ${colors[idx]}08 0%, transparent 60%)`,
-                                                    border: `1px solid ${colors[idx]}20`,
+                                                    color: colors[idx],
+                                                }}
+                                                whileHover={{
+                                                    textShadow: `0 0 40px ${colors[idx]}`,
+                                                    scale: 1.05
                                                 }}
                                             >
-                                                {/* Glowing orb */}
-                                                <div
-                                                    className="absolute top-3 right-3 w-2 h-2 rounded-full animate-pulse"
-                                                    style={{
-                                                        backgroundColor: colors[idx],
-                                                        boxShadow: `0 0 10px ${colors[idx]}, 0 0 20px ${colors[idx]}60`
-                                                    }}
-                                                />
+                                                {model.weight.toFixed(0)}
+                                                <span className="text-2xl opacity-50">%</span>
+                                            </motion.div>
 
-                                                {/* Weight percentage - hero element */}
-                                                <div className="text-center mb-4">
-                                                    <div
-                                                        className="text-4xl font-black tracking-tight"
-                                                        style={{
-                                                            color: colors[idx],
-                                                            textShadow: `0 0 30px ${colors[idx]}50`,
-                                                        }}
-                                                    >
-                                                        {model.weight.toFixed(0)}%
-                                                    </div>
-                                                    <div className="text-[10px] text-slate-600 uppercase tracking-widest mt-1">
-                                                        {names[idx]}
-                                                    </div>
-                                                </div>
-
-                                                {/* Minimal progress arc */}
-                                                <div className="relative h-1 rounded-full overflow-hidden mb-4" style={{ backgroundColor: `${colors[idx]}15` }}>
-                                                    <motion.div
-                                                        initial={{ width: 0 }}
-                                                        animate={{ width: `${model.weight}%` }}
-                                                        transition={{ duration: 1, ease: "easeOut", delay: 0.3 + idx * 0.1 }}
-                                                        className="absolute inset-y-0 left-0 rounded-full"
-                                                        style={{
-                                                            background: `linear-gradient(90deg, ${colors[idx]}60, ${colors[idx]})`,
-                                                            boxShadow: `0 0 8px ${colors[idx]}`
-                                                        }}
-                                                    />
-                                                </div>
-
-                                                {/* Stats row */}
-                                                <div className="flex justify-between items-center text-[10px]">
-                                                    <span className="text-slate-600">
-                                                        R² <span className="text-slate-400 font-mono">{model.r2.toFixed(2)}</span>
-                                                    </span>
-                                                    <span style={{ color: colors[idx] }} className="font-semibold">
-                                                        ${(model.fair_value / 1000).toFixed(0)}k
-                                                    </span>
-                                                </div>
+                                            {/* Label */}
+                                            <div
+                                                className="text-[10px] uppercase tracking-[0.3em] mt-2 opacity-40 group-hover:opacity-70 transition-opacity duration-300"
+                                                style={{ color: colors[idx] }}
+                                            >
+                                                {names[idx]}
                                             </div>
-                                        </div>
+                                        </motion.div>
                                     );
                                 })}
                             </div>
