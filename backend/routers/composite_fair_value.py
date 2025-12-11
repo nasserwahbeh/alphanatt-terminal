@@ -1,27 +1,21 @@
 """
 Composite Fair Value Model API Router
 =====================================
-Weighted average of M2, SPX (Lead 80), and GOLD fair value models.
+Reads pre-computed data from CSV file for fast response.
+Data is updated daily via daily_update_composite_fv.py
 """
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import List, Optional
-from datetime import datetime, timedelta
+from typing import List
+from datetime import datetime
 import pandas as pd
 import numpy as np
-import yfinance as yf
-from sklearn.ensemble import RandomForestRegressor
+import os
 
 router = APIRouter()
 
-
-# Try XGBoost
-try:
-    import xgboost as xgb
-    HAS_XGBOOST = True
-except ImportError:
-    HAS_XGBOOST = False
+CSV_FILENAME = "composite_fv_results.csv"
 
 
 class ModelWeight(BaseModel):
@@ -49,272 +43,43 @@ class CompositeFairValueResponse(BaseModel):
     last_updated: str
 
 
-def fetch_all_data() -> pd.DataFrame:
-    """Fetch BTC, SPX, GOLD, and M2 data."""
-    # BTC
-    btc_df = yf.download("BTC-USD", period="10y", interval="1d", progress=False)
-    if isinstance(btc_df.columns, pd.MultiIndex):
-        btc_df.columns = btc_df.columns.get_level_values(0)
-    if btc_df.index.tz is not None:
-        btc_df.index = btc_df.index.tz_localize(None)
-    btc_series = btc_df['Close'].rename('BTC')
+def load_composite_data() -> pd.DataFrame:
+    """Load pre-computed composite data from CSV."""
+    # Try multiple paths
+    paths_to_try = [
+        CSV_FILENAME,
+        os.path.join("backend", CSV_FILENAME),
+        os.path.join(os.path.dirname(__file__), "..", CSV_FILENAME),
+        os.path.join(os.path.dirname(__file__), CSV_FILENAME),
+    ]
     
-    # SPX
-    spx_df = yf.download("^GSPC", period="10y", interval="1d", progress=False)
-    if isinstance(spx_df.columns, pd.MultiIndex):
-        spx_df.columns = spx_df.columns.get_level_values(0)
-    if spx_df.index.tz is not None:
-        spx_df.index = spx_df.index.tz_localize(None)
-    spx_series = spx_df['Close'].rename('SPX')
+    for path in paths_to_try:
+        if os.path.exists(path):
+            df = pd.read_csv(path, index_col=0, parse_dates=True)
+            print(f"Loaded composite data from: {path}")
+            return df
     
-    # GOLD
-    gold_df = yf.download("GLD", period="10y", interval="1d", progress=False)
-    if isinstance(gold_df.columns, pd.MultiIndex):
-        gold_df.columns = gold_df.columns.get_level_values(0)
-    if gold_df.index.tz is not None:
-        gold_df.index = gold_df.index.tz_localize(None)
-    gold_series = gold_df['Close'].rename('GOLD')
-    
-    # M2 from Google Sheet
-    try:
-        sheet_url = "https://docs.google.com/spreadsheets/d/1QkEUXSVxPqBgEhNxtoKY7sra5yc1515WqydeFSg7ibQ/export?format=csv"
-        m2_df = pd.read_csv(sheet_url)
-        m2_df.columns = m2_df.columns.str.strip().str.lower()
-        m2_df["time"] = pd.to_datetime(m2_df["time"], unit="s")
-        m2_df = m2_df.set_index("time").sort_index()
-        m2_series = m2_df["lag 0"].rename("M2")
-    except Exception:
-        m2_series = None
-    
-    # Merge
-    df = pd.DataFrame(index=btc_series.index)
-    df['BTC'] = btc_series
-    df['SPX'] = spx_series.reindex(df.index, method='ffill')
-    df['GOLD'] = gold_series.reindex(df.index, method='ffill')
-    if m2_series is not None:
-        df['M2'] = m2_series.reindex(df.index, method='ffill')
-        df['M2'] = df['M2'].ffill()
-    
-    return df.ffill().dropna()
-
-
-def run_single_model(df: pd.DataFrame, feature_col: str, lead_days: int = 0):
-    """Run walk-forward model for a single feature."""
-    result_df = df[['BTC']].copy()
-    result_df['log_BTC'] = np.log(result_df['BTC'])
-    result_df[f'{feature_col}_lagged'] = df[feature_col].shift(lead_days)
-    result_df[f'log_{feature_col}_lagged'] = np.log(result_df[f'{feature_col}_lagged'])
-    result_df = result_df.dropna(subset=[f'log_{feature_col}_lagged'])
-    
-    min_training_samples = 365
-    update_frequency = 30  # Retrain less frequently for speed
-    
-    result_df['fair_value'] = np.nan
-    result_df['residual_std'] = np.nan
-    
-    n = len(result_df)
-    feature_col_lagged = f'log_{feature_col}_lagged'
-    
-    last_model = None
-    last_residual_std = None
-    
-    for i in range(min_training_samples, n, update_frequency):
-        train = result_df.iloc[:i]
-        train_valid = train[train['log_BTC'].notna()]
-        if len(train_valid) < 100:
-            continue
-            
-        X_train = train_valid[[feature_col_lagged]].values
-        y_train = train_valid['log_BTC'].values
-        
-        # Use simpler models for faster training
-        if HAS_XGBOOST:
-            model = xgb.XGBRegressor(
-                n_estimators=30, max_depth=3, learning_rate=0.1,
-                random_state=42, verbosity=0
-            )
-        else:
-            model = RandomForestRegressor(
-                n_estimators=30, max_depth=5, min_samples_split=10,
-                random_state=42, n_jobs=-1
-            )
-        
-        model.fit(X_train, y_train)
-        train_preds = model.predict(X_train)
-        residual_std = (y_train - train_preds).std()
-        
-        end = min(i + update_frequency, n)
-        window_X = result_df.iloc[i:end][[feature_col_lagged]].values
-        pred_log = model.predict(window_X)
-        
-        result_df.iloc[i:end, result_df.columns.get_loc('fair_value')] = np.exp(pred_log)
-        result_df.iloc[i:end, result_df.columns.get_loc('residual_std')] = residual_std
-        
-        last_model = model
-        last_residual_std = residual_std
-    
-    result_df['fair_value'] = result_df['fair_value'].ffill()
-    result_df['residual_std'] = result_df['residual_std'].ffill()
-    
-    # Future projections for leading models
-    if lead_days > 0 and last_model is not None:
-        last_date = df.index[-1]
-        future_dates = pd.date_range(start=last_date + timedelta(days=1), periods=lead_days, freq='D')
-        
-        future_rows = []
-        for i, future_date in enumerate(future_dates):
-            days_back = lead_days - (i + 1)
-            if days_back >= 0 and days_back < len(df):
-                feature_idx = len(df) - 1 - days_back
-                feature_val = df.iloc[feature_idx][feature_col]
-                log_feature = np.log(feature_val)
-                pred_log = last_model.predict([[log_feature]])[0]
-                fair_val = np.exp(pred_log)
-                
-                future_rows.append({
-                    'date': future_date,
-                    'BTC': np.nan,
-                    'log_BTC': np.nan,
-                    f'{feature_col}_lagged': feature_val,
-                    f'log_{feature_col}_lagged': log_feature,
-                    'fair_value': fair_val,
-                    'residual_std': last_residual_std
-                })
-        
-        if future_rows:
-            future_df = pd.DataFrame(future_rows).set_index('date')
-            result_df = pd.concat([result_df, future_df])
-    
-    return result_df[['fair_value', 'residual_std']].rename(
-        columns={'fair_value': f'{feature_col}_fair_value', 'residual_std': f'{feature_col}_residual_std'}
-    )
-
-
-def calculate_rolling_r2(btc_log, fv_log, window=30):
-    """Calculate rolling R² for weighting."""
-    r2_series = pd.Series(index=btc_log.index, dtype=float)
-    
-    for i in range(window, len(btc_log)):
-        y_true = btc_log.iloc[i-window:i].values
-        y_pred = fv_log.iloc[i-window:i].values
-        
-        valid = ~np.isnan(y_true) & ~np.isnan(y_pred)
-        if valid.sum() < 10:
-            continue
-        
-        y_true_valid = y_true[valid]
-        y_pred_valid = y_pred[valid]
-        
-        ss_res = np.sum((y_true_valid - y_pred_valid) ** 2)
-        ss_tot = np.sum((y_true_valid - np.mean(y_true_valid)) ** 2)
-        
-        if ss_tot > 0:
-            r2 = 1 - (ss_res / ss_tot)
-            r2_series.iloc[i] = max(0, r2)
-    
-    return r2_series
-
-
-def run_composite_model():
-    """Run all models and combine with weighted averaging."""
-    df = fetch_all_data()
-    
-    # Run individual models
-    m2_results = run_single_model(df.copy(), 'M2', lead_days=0)
-    spx_results = run_single_model(df.copy(), 'SPX', lead_days=80)
-    gold_results = run_single_model(df.copy(), 'GOLD', lead_days=0)
-    
-    # Combine
-    all_dates = m2_results.index.union(spx_results.index).union(gold_results.index)
-    composite = pd.DataFrame(index=all_dates)
-    
-    composite['BTC'] = df['BTC'].reindex(composite.index)
-    composite['log_BTC'] = np.log(composite['BTC'])
-    
-    composite['M2_FV'] = m2_results['M2_fair_value'].reindex(composite.index)
-    composite['SPX_FV'] = spx_results['SPX_fair_value'].reindex(composite.index)
-    composite['GOLD_FV'] = gold_results['GOLD_fair_value'].reindex(composite.index)
-    
-    composite['log_M2_FV'] = np.log(composite['M2_FV'])
-    composite['log_SPX_FV'] = np.log(composite['SPX_FV'])
-    composite['log_GOLD_FV'] = np.log(composite['GOLD_FV'])
-    
-    composite['M2_std'] = m2_results['M2_residual_std'].reindex(composite.index)
-    composite['SPX_std'] = spx_results['SPX_residual_std'].reindex(composite.index)
-    composite['GOLD_std'] = gold_results['GOLD_residual_std'].reindex(composite.index)
-    
-    # Calculate rolling R²
-    composite['M2_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_M2_FV'], window=30)
-    composite['SPX_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_SPX_FV'], window=30)
-    composite['GOLD_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_GOLD_FV'], window=30)
-    
-    composite['M2_r2'] = composite['M2_r2'].ffill()
-    composite['SPX_r2'] = composite['SPX_r2'].ffill()
-    composite['GOLD_r2'] = composite['GOLD_r2'].ffill()
-    
-    # Weighted average
-    def weighted_avg(row):
-        fv_vals, weights, std_vals = [], [], []
-        
-        if pd.notna(row['M2_FV']) and pd.notna(row['M2_r2']):
-            fv_vals.append(row['M2_FV'])
-            weights.append(row['M2_r2'])
-            std_vals.append(row['M2_std'])
-        
-        if pd.notna(row['SPX_FV']) and pd.notna(row['SPX_r2']):
-            fv_vals.append(row['SPX_FV'])
-            weights.append(row['SPX_r2'])
-            std_vals.append(row['SPX_std'])
-        
-        if pd.notna(row['GOLD_FV']) and pd.notna(row['GOLD_r2']):
-            fv_vals.append(row['GOLD_FV'])
-            weights.append(row['GOLD_r2'])
-            std_vals.append(row['GOLD_std'])
-        
-        if len(fv_vals) == 0:
-            return pd.Series({'Composite_FV': np.nan, 'Composite_std': np.nan})
-        
-        weights = np.array(weights)
-        fv_vals = np.array(fv_vals)
-        std_vals = np.array(std_vals)
-        
-        if weights.sum() > 0:
-            weights_norm = weights / weights.sum()
-        else:
-            weights_norm = np.ones(len(weights)) / len(weights)
-        
-        return pd.Series({
-            'Composite_FV': np.sum(fv_vals * weights_norm),
-            'Composite_std': np.sum(std_vals * weights_norm)
-        })
-    
-    weighted_results = composite.apply(weighted_avg, axis=1)
-    composite['Composite_FV'] = weighted_results['Composite_FV']
-    composite['Composite_std'] = weighted_results['Composite_std']
-    
-    # Bands and z-score
-    composite['log_composite'] = np.log(composite['Composite_FV'])
-    composite['upper_1'] = np.exp(composite['log_composite'] + composite['Composite_std'])
-    composite['lower_1'] = np.exp(composite['log_composite'] - composite['Composite_std'])
-    composite['upper_2'] = np.exp(composite['log_composite'] + 2 * composite['Composite_std'])
-    composite['lower_2'] = np.exp(composite['log_composite'] - 2 * composite['Composite_std'])
-    composite['z_score'] = (composite['log_BTC'] - composite['log_composite']) / composite['Composite_std']
-    
-    return composite[composite['Composite_FV'].notna()]
+    raise FileNotFoundError(f"Could not find {CSV_FILENAME}. Run daily_update_composite_fv.py first.")
 
 
 @router.get("/data", response_model=CompositeFairValueResponse)
 async def get_composite_fair_value_data():
-    """Get composite fair value model data."""
+    """Get composite fair value model data from pre-computed CSV."""
     
-    composite = run_composite_model()
+    try:
+        composite = load_composite_data()
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=str(e))
     
     # Historical data (where we have BTC price)
     hist = composite[composite['BTC'].notna()]
     future = composite[composite['BTC'].isna()]
     
+    if len(hist) == 0:
+        raise HTTPException(status_code=503, detail="No historical data available")
+    
     latest = hist.iloc[-1]
-    z = latest['z_score']
+    z = latest['z_score'] if not pd.isna(latest['z_score']) else 0
     
     if z > 1.5:
         valuation = "OVERVALUED"
@@ -348,9 +113,9 @@ async def get_composite_fair_value_data():
             ),
         ]
     
-    # Chart data (last 5 years, max 200 points for speed)
+    # Chart data (last 5 years, max 400 points)
     df_chart = hist.last("5Y")
-    step = max(1, len(df_chart) // 200)
+    step = max(1, len(df_chart) // 400)
     
     chart_data = []
     m2_chart_data = []
@@ -369,7 +134,7 @@ async def get_composite_fair_value_data():
             "lower": round(float(row['lower_1']), 2),
             "upper_2": round(float(row['upper_2']), 2),
             "lower_2": round(float(row['lower_2']), 2),
-            "z_score": round(float(row['z_score']), 3),
+            "z_score": round(float(row['z_score']), 3) if not pd.isna(row['z_score']) else 0,
         })
         
         if pd.notna(row['M2_FV']):
