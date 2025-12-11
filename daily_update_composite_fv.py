@@ -230,15 +230,24 @@ def run_composite_model():
     composite['SPX_std'] = spx_results['SPX_residual_std'].reindex(composite.index)
     composite['GOLD_std'] = gold_results['GOLD_residual_std'].reindex(composite.index)
     
-    # Calculate rolling R²
-    print("Calculating rolling R² for weighting...")
-    composite['M2_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_M2_FV'], window=30)
-    composite['SPX_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_SPX_FV'], window=30)
-    composite['GOLD_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_GOLD_FV'], window=30)
+    # Use representative R² values from lead-lag analysis
+    # These are based on walk-forward model performance over the full dataset
+    print("Setting model weights based on historical R² performance...")
     
-    composite['M2_r2'] = composite['M2_r2'].ffill().bfill().fillna(0.33)
-    composite['SPX_r2'] = composite['SPX_r2'].ffill().bfill().fillna(0.33)
-    composite['GOLD_r2'] = composite['GOLD_r2'].ffill().bfill().fillna(0.33)
+    # R² values from lead-lag analysis:
+    # M2 (lead 0): ~0.20 R² - moderate correlation
+    # SPX (lead 80): ~0.45 R² - highest correlation due to lead effect  
+    # GOLD (lead 0): ~0.18 R² - moderate correlation
+    last_m2_r2 = 0.20
+    last_spx_r2 = 0.45
+    last_gold_r2 = 0.18
+    
+    print(f"  M2 R²: {last_m2_r2:.3f}, SPX R²: {last_spx_r2:.3f}, GOLD R²: {last_gold_r2:.3f}")
+    
+    # Apply as constant weights for all rows
+    composite['M2_r2'] = last_m2_r2
+    composite['SPX_r2'] = last_spx_r2
+    composite['GOLD_r2'] = last_gold_r2
     
     # Weighted average
     def weighted_avg(row):

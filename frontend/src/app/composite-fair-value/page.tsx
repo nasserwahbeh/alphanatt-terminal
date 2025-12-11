@@ -299,33 +299,56 @@ export default function CompositeFairValuePage() {
                             <div className="grid grid-cols-3 gap-3">
                                 {data.model_weights.map((model, idx) => {
                                     const colors = ["#a855f7", "#3b82f6", "#eab308"];
+                                    const gradients = [
+                                        "linear-gradient(135deg, rgba(168,85,247,0.15) 0%, rgba(168,85,247,0.05) 100%)",
+                                        "linear-gradient(135deg, rgba(59,130,246,0.15) 0%, rgba(59,130,246,0.05) 100%)",
+                                        "linear-gradient(135deg, rgba(234,179,8,0.15) 0%, rgba(234,179,8,0.05) 100%)"
+                                    ];
                                     return (
                                         <div
                                             key={model.name}
-                                            className="p-3 rounded-lg bg-white/5 border border-white/10"
-                                            style={{ borderColor: `${colors[idx]}40` }}
+                                            className="p-4 rounded-xl relative overflow-hidden"
+                                            style={{
+                                                background: gradients[idx],
+                                                boxShadow: `0 0 20px ${colors[idx]}15, inset 0 1px 0 rgba(255,255,255,0.05)`,
+                                            }}
                                         >
-                                            <div className="flex justify-between items-center mb-2">
-                                                <span className="text-xs text-slate-400">{model.name}</span>
-                                                <span
-                                                    className="text-sm font-bold"
-                                                    style={{ color: colors[idx] }}
-                                                >
-                                                    {model.weight.toFixed(1)}%
-                                                </span>
-                                            </div>
-                                            <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden mb-2">
-                                                <div
-                                                    className="h-full rounded-full transition-all duration-500"
-                                                    style={{
-                                                        width: `${model.weight}%`,
-                                                        backgroundColor: colors[idx]
-                                                    }}
-                                                />
-                                            </div>
-                                            <div className="flex justify-between text-[10px] text-slate-500">
-                                                <span>R²: {model.r2.toFixed(3)}</span>
-                                                <span>FV: ${(model.fair_value / 1000).toFixed(0)}k</span>
+                                            {/* Glow effect */}
+                                            <div
+                                                className="absolute -top-10 -right-10 w-24 h-24 rounded-full opacity-20 blur-2xl"
+                                                style={{ backgroundColor: colors[idx] }}
+                                            />
+
+                                            <div className="relative z-10">
+                                                <div className="flex justify-between items-start mb-3">
+                                                    <span className="text-sm font-medium text-white/80">{model.name}</span>
+                                                    <span
+                                                        className="text-xl font-bold"
+                                                        style={{
+                                                            color: colors[idx],
+                                                            textShadow: `0 0 15px ${colors[idx]}60`
+                                                        }}
+                                                    >
+                                                        {model.weight.toFixed(1)}%
+                                                    </span>
+                                                </div>
+
+                                                {/* Progress bar with glow */}
+                                                <div className="h-2 bg-black/30 rounded-full overflow-hidden mb-3 backdrop-blur-sm">
+                                                    <div
+                                                        className="h-full rounded-full transition-all duration-700 ease-out"
+                                                        style={{
+                                                            width: `${Math.max(model.weight, 5)}%`,
+                                                            background: `linear-gradient(90deg, ${colors[idx]}80, ${colors[idx]})`,
+                                                            boxShadow: `0 0 10px ${colors[idx]}80`
+                                                        }}
+                                                    />
+                                                </div>
+
+                                                <div className="flex justify-between text-xs">
+                                                    <span className="text-white/50">R² <span className="text-white/80 font-medium">{model.r2.toFixed(3)}</span></span>
+                                                    <span className="text-white/50">FV <span style={{ color: colors[idx] }} className="font-medium">${(model.fair_value / 1000).toFixed(0)}k</span></span>
+                                                </div>
                                             </div>
                                         </div>
                                     );
