@@ -80,7 +80,7 @@ export default function CompositeFairValuePage() {
         switch (valuation) {
             case "UNDERVALUED": return "#22d3ee";
             case "OVERVALUED": return "#ec4899";
-            default: return "#22c55e";
+            default: return "#a855f7";
         }
     };
 
@@ -155,16 +155,16 @@ export default function CompositeFairValuePage() {
 
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-green-500/20 to-cyan-500/20 border border-green-500/30 flex items-center justify-center">
-                                <Layers className="w-5 h-5 text-green-400" />
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500/20 to-violet-500/20 border border-purple-500/30 flex items-center justify-center">
+                                <Layers className="w-5 h-5 text-purple-400" />
                             </div>
                             <div>
                                 <h1 className="text-2xl font-bold">
-                                    <span className="text-green-400">Composite</span>{" "}
+                                    <span className="text-purple-400">Bitcoin</span>{" "}
                                     <span className="text-white">Fair Value Model</span>
                                 </h1>
                                 <p className="text-xs text-slate-500">
-                                    Weighted average of M2, S&P 500, and Gold fair value models
+                                    Composite model combining M2, S&P 500, and Gold indicators
                                 </p>
                             </div>
                         </div>
@@ -191,10 +191,10 @@ export default function CompositeFairValuePage() {
                     transition={{ duration: 0.4, delay: 0.05 }}
                     className="glass-card p-3 mb-4 text-xs text-slate-400 leading-relaxed"
                 >
-                    This composite model combines <span className="text-purple-400">M2 Money Supply</span>,{" "}
+                    This model combines <span className="text-purple-400">M2 Money Supply</span>,{" "}
                     <span className="text-blue-400">S&P 500 (80-day lead)</span>, and{" "}
-                    <span className="text-yellow-400">Gold</span> fair value models using <span className="text-green-400">weighted averaging</span>.
-                    Weights are dynamically calculated based on each model&apos;s 30-day rolling R² performance.
+                    <span className="text-yellow-400">Gold</span> fair value models using <span className="text-purple-400">weighted averaging</span>.
+                    Weights are based on each model&apos;s historical R² performance.
                 </motion.div>
 
                 {/* Loading/Error States */}
@@ -259,9 +259,9 @@ export default function CompositeFairValuePage() {
                             </div>
 
                             {/* Composite Fair Value */}
-                            <div className="col-span-2 glass-card p-4 text-center border-green-500/20">
-                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Composite FV</div>
-                                <div className="text-lg font-bold text-green-400">
+                            <div className="col-span-2 glass-card p-4 text-center border-purple-500/20">
+                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Fair Value</div>
+                                <div className="text-lg font-bold text-purple-400">
                                     ${data.composite_fair_value.toLocaleString()}
                                 </div>
                             </div>
@@ -285,69 +285,87 @@ export default function CompositeFairValuePage() {
                             </div>
                         </div>
 
-                        {/* Model Weights Section */}
+                        {/* Model Weights Section - Ultramodern */}
                         <motion.div
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.4, delay: 0.15 }}
-                            className="glass-card p-4"
+                            className="mb-3"
                         >
-                            <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
-                                <Scale className="w-4 h-4 text-green-400" />
-                                Model Weights (30-day Rolling R²)
+                            <h3 className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+                                <Scale className="w-3 h-3 text-purple-400" />
+                                Model Weights
                             </h3>
-                            <div className="grid grid-cols-3 gap-3">
+                            <div className="grid grid-cols-3 gap-4">
                                 {data.model_weights.map((model, idx) => {
-                                    const colors = ["#a855f7", "#3b82f6", "#eab308"];
-                                    const gradients = [
-                                        "linear-gradient(135deg, rgba(168,85,247,0.15) 0%, rgba(168,85,247,0.05) 100%)",
-                                        "linear-gradient(135deg, rgba(59,130,246,0.15) 0%, rgba(59,130,246,0.05) 100%)",
-                                        "linear-gradient(135deg, rgba(234,179,8,0.15) 0%, rgba(234,179,8,0.05) 100%)"
-                                    ];
+                                    const colors = ["#a855f7", "#60a5fa", "#fbbf24"];
+                                    const names = ["M2", "SPX", "GOLD"];
                                     return (
                                         <div
                                             key={model.name}
-                                            className="p-4 rounded-xl relative overflow-hidden"
-                                            style={{
-                                                background: gradients[idx],
-                                                boxShadow: `0 0 20px ${colors[idx]}15, inset 0 1px 0 rgba(255,255,255,0.05)`,
-                                            }}
+                                            className="relative group"
                                         >
-                                            {/* Glow effect */}
+                                            {/* Outer glow on hover */}
                                             <div
-                                                className="absolute -top-10 -right-10 w-24 h-24 rounded-full opacity-20 blur-2xl"
-                                                style={{ backgroundColor: colors[idx] }}
+                                                className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-xl"
+                                                style={{ backgroundColor: colors[idx], opacity: 0.15 }}
                                             />
 
-                                            <div className="relative z-10">
-                                                <div className="flex justify-between items-start mb-3">
-                                                    <span className="text-sm font-medium text-white/80">{model.name}</span>
-                                                    <span
-                                                        className="text-xl font-bold"
+                                            {/* Main card */}
+                                            <div
+                                                className="relative rounded-2xl p-5 backdrop-blur-xl transition-all duration-300 group-hover:scale-[1.02]"
+                                                style={{
+                                                    background: `radial-gradient(ellipse at top, ${colors[idx]}08 0%, transparent 60%)`,
+                                                    border: `1px solid ${colors[idx]}20`,
+                                                }}
+                                            >
+                                                {/* Glowing orb */}
+                                                <div
+                                                    className="absolute top-3 right-3 w-2 h-2 rounded-full animate-pulse"
+                                                    style={{
+                                                        backgroundColor: colors[idx],
+                                                        boxShadow: `0 0 10px ${colors[idx]}, 0 0 20px ${colors[idx]}60`
+                                                    }}
+                                                />
+
+                                                {/* Weight percentage - hero element */}
+                                                <div className="text-center mb-4">
+                                                    <div
+                                                        className="text-4xl font-black tracking-tight"
                                                         style={{
                                                             color: colors[idx],
-                                                            textShadow: `0 0 15px ${colors[idx]}60`
+                                                            textShadow: `0 0 30px ${colors[idx]}50`,
                                                         }}
                                                     >
-                                                        {model.weight.toFixed(1)}%
-                                                    </span>
+                                                        {model.weight.toFixed(0)}%
+                                                    </div>
+                                                    <div className="text-[10px] text-slate-600 uppercase tracking-widest mt-1">
+                                                        {names[idx]}
+                                                    </div>
                                                 </div>
 
-                                                {/* Progress bar with glow */}
-                                                <div className="h-2 bg-black/30 rounded-full overflow-hidden mb-3 backdrop-blur-sm">
-                                                    <div
-                                                        className="h-full rounded-full transition-all duration-700 ease-out"
+                                                {/* Minimal progress arc */}
+                                                <div className="relative h-1 rounded-full overflow-hidden mb-4" style={{ backgroundColor: `${colors[idx]}15` }}>
+                                                    <motion.div
+                                                        initial={{ width: 0 }}
+                                                        animate={{ width: `${model.weight}%` }}
+                                                        transition={{ duration: 1, ease: "easeOut", delay: 0.3 + idx * 0.1 }}
+                                                        className="absolute inset-y-0 left-0 rounded-full"
                                                         style={{
-                                                            width: `${Math.max(model.weight, 5)}%`,
-                                                            background: `linear-gradient(90deg, ${colors[idx]}80, ${colors[idx]})`,
-                                                            boxShadow: `0 0 10px ${colors[idx]}80`
+                                                            background: `linear-gradient(90deg, ${colors[idx]}60, ${colors[idx]})`,
+                                                            boxShadow: `0 0 8px ${colors[idx]}`
                                                         }}
                                                     />
                                                 </div>
 
-                                                <div className="flex justify-between text-xs">
-                                                    <span className="text-white/50">R² <span className="text-white/80 font-medium">{model.r2.toFixed(3)}</span></span>
-                                                    <span className="text-white/50">FV <span style={{ color: colors[idx] }} className="font-medium">${(model.fair_value / 1000).toFixed(0)}k</span></span>
+                                                {/* Stats row */}
+                                                <div className="flex justify-between items-center text-[10px]">
+                                                    <span className="text-slate-600">
+                                                        R² <span className="text-slate-400 font-mono">{model.r2.toFixed(2)}</span>
+                                                    </span>
+                                                    <span style={{ color: colors[idx] }} className="font-semibold">
+                                                        ${(model.fair_value / 1000).toFixed(0)}k
+                                                    </span>
                                                 </div>
                                             </div>
                                         </div>
@@ -365,15 +383,15 @@ export default function CompositeFairValuePage() {
                             </div>
 
                             <div className="flex items-center justify-between mb-2">
-                                <h3 className="text-sm font-semibold text-white">Composite Fair Value</h3>
+                                <h3 className="text-sm font-semibold text-white">Fair Value Chart</h3>
                                 <div className="flex items-center gap-4 text-[10px]">
                                     <div className="flex items-center gap-1">
                                         <div className="w-3 h-0.5 bg-white" />
                                         <span className="text-slate-400">BTC Price</span>
                                     </div>
                                     <div className="flex items-center gap-1">
-                                        <div className="w-3 h-0.5 bg-green-500" />
-                                        <span className="text-slate-400">Composite FV</span>
+                                        <div className="w-3 h-0.5 bg-purple-500" />
+                                        <span className="text-slate-400">Fair Value</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                         <div className="w-3 h-0.5 bg-pink-500/30" />
@@ -414,7 +432,7 @@ export default function CompositeFairValuePage() {
                                         {/* Lower 1σ band */}
                                         <Line type="monotone" dataKey="lower" stroke="#22d3ee" strokeWidth={1} strokeOpacity={0.3} strokeDasharray="2 2" dot={false} />
                                         {/* Fair Value */}
-                                        <Line type="monotone" dataKey="fair_value" stroke="#22c55e" strokeWidth={2} dot={false} />
+                                        <Line type="monotone" dataKey="fair_value" stroke="#a855f7" strokeWidth={2} dot={false} />
                                         {/* Actual Price */}
                                         <Line type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={2} dot={false} />
                                     </ComposedChart>
@@ -584,13 +602,13 @@ export default function CompositeFairValuePage() {
                                     Price below lower band • Historically rare • Accumulation opportunity
                                 </div>
                             </div>
-                            <div className="glass-card p-3 border-green-500/20">
+                            <div className="glass-card p-3 border-purple-500/20">
                                 <div className="flex items-center gap-2 mb-1">
-                                    <Minus className="w-4 h-4 text-green-400" />
-                                    <span className="text-sm font-medium text-green-400">Fair Value</span>
+                                    <Minus className="w-4 h-4 text-purple-400" />
+                                    <span className="text-sm font-medium text-purple-400">Fair Value</span>
                                 </div>
                                 <div className="text-[10px] text-slate-500">
-                                    Within bands • Matches composite model • Normal conditions
+                                    Within bands • Matches model prediction • Normal conditions
                                 </div>
                             </div>
                             <div className="glass-card p-3 border-pink-500/20">

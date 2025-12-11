@@ -19,8 +19,7 @@ import {
 const navItems = [
     { name: "EMRS", href: "/emrs", icon: TrendingUp },
     { name: "DCA", href: "/dca", icon: Target },
-    { name: "Fair Value", href: "/fair-value", icon: LineChart },
-    { name: "Composite Fair Value", href: "/composite-fair-value", icon: Layers },
+    { name: "Fair Value", href: "/composite-fair-value", icon: Layers },
     { name: "Liquidation", href: "/liquidation", icon: Flame },
     { name: "Seasonality", href: "/seasonality", icon: Calendar },
     { name: "Metrics", href: "/metrics", icon: BarChart3 },
