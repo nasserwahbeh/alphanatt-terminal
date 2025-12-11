@@ -13,7 +13,7 @@ import os
 # Add parent directory to path to import existing modules
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from routers import emrs, dca, fair_value, liquidation, seasonality, metrics
+from routers import emrs, dca, fair_value, composite_fair_value, liquidation, seasonality, metrics
 
 
 @asynccontextmanager
@@ -44,6 +44,7 @@ app.add_middleware(
 app.include_router(emrs.router, prefix="/api/emrs", tags=["EMRS"])
 app.include_router(dca.router, prefix="/api/dca", tags=["DCA Engine"])
 app.include_router(fair_value.router, prefix="/api/fair-value", tags=["Fair Value"])
+app.include_router(composite_fair_value.router, prefix="/api/composite-fair-value", tags=["Composite Fair Value"])
 app.include_router(liquidation.router, prefix="/api/liquidation", tags=["Liquidation"])
 app.include_router(seasonality.router, prefix="/api/seasonality", tags=["Seasonality"])
 app.include_router(metrics.router, prefix="/api/metrics", tags=["BTC Metrics"])
