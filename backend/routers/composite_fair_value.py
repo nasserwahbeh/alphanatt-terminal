@@ -24,6 +24,11 @@ class ModelWeight(BaseModel):
     weight: float
     r2: float
     fair_value: float
+    z_score: float
+    upper_1: float
+    lower_1: float
+    upper_2: float
+    lower_2: float
 
 
 class CompositeFairValueResponse(BaseModel):
@@ -88,30 +93,51 @@ async def get_composite_fair_value_data():
     else:
         valuation = "FAIR"
     
-    # Model weights
-    total_r2 = latest['M2_r2'] + latest['SPX_r2'] + latest['GOLD_r2']
-    model_weights = []
-    if total_r2 > 0:
-        model_weights = [
-            ModelWeight(
-                name="M2 Money Supply",
-                weight=round(latest['M2_r2'] / total_r2 * 100, 1),
-                r2=round(latest['M2_r2'], 3),
-                fair_value=round(float(latest['M2_FV']), 2)
-            ),
-            ModelWeight(
-                name="S&P 500 (80-day lead)",
-                weight=round(latest['SPX_r2'] / total_r2 * 100, 1),
-                r2=round(latest['SPX_r2'], 3),
-                fair_value=round(float(latest['SPX_FV']), 2)
-            ),
-            ModelWeight(
-                name="Gold (GLD)",
-                weight=round(latest['GOLD_r2'] / total_r2 * 100, 1),
-                r2=round(latest['GOLD_r2'], 3),
-                fair_value=round(float(latest['GOLD_FV']), 2)
-            ),
-        ]
+    # Model weights with individual stats
+    total_r2 = latest.get('M2_r2', 0) + latest.get('SPX_r2', 0) + latest.get('GOLD_r2', 0)
+    if total_r2 == 0:
+        total_r2 = 1  # Avoid division by zero, use equal weights
+    
+    def safe_float(val, default=0.0):
+        if pd.isna(val):
+            return default
+        return round(float(val), 2)
+    
+    model_weights = [
+        ModelWeight(
+            name="M2 Money Supply",
+            weight=round(latest.get('M2_r2', 0.33) / total_r2 * 100, 1),
+            r2=round(latest.get('M2_r2', 0.33), 3),
+            fair_value=safe_float(latest['M2_FV']),
+            z_score=safe_float(latest.get('M2_z', 0)),
+            upper_1=safe_float(latest.get('M2_upper_1', latest['M2_FV'] * 1.3)),
+            lower_1=safe_float(latest.get('M2_lower_1', latest['M2_FV'] * 0.7)),
+            upper_2=safe_float(latest.get('M2_upper_2', latest['M2_FV'] * 1.6)),
+            lower_2=safe_float(latest.get('M2_lower_2', latest['M2_FV'] * 0.5)),
+        ),
+        ModelWeight(
+            name="S&P 500 (80-day lead)",
+            weight=round(latest.get('SPX_r2', 0.33) / total_r2 * 100, 1),
+            r2=round(latest.get('SPX_r2', 0.33), 3),
+            fair_value=safe_float(latest['SPX_FV']),
+            z_score=safe_float(latest.get('SPX_z', 0)),
+            upper_1=safe_float(latest.get('SPX_upper_1', latest['SPX_FV'] * 1.3)),
+            lower_1=safe_float(latest.get('SPX_lower_1', latest['SPX_FV'] * 0.7)),
+            upper_2=safe_float(latest.get('SPX_upper_2', latest['SPX_FV'] * 1.6)),
+            lower_2=safe_float(latest.get('SPX_lower_2', latest['SPX_FV'] * 0.5)),
+        ),
+        ModelWeight(
+            name="Gold (GLD)",
+            weight=round(latest.get('GOLD_r2', 0.33) / total_r2 * 100, 1),
+            r2=round(latest.get('GOLD_r2', 0.33), 3),
+            fair_value=safe_float(latest['GOLD_FV']),
+            z_score=safe_float(latest.get('GOLD_z', 0)),
+            upper_1=safe_float(latest.get('GOLD_upper_1', latest['GOLD_FV'] * 1.3)),
+            lower_1=safe_float(latest.get('GOLD_lower_1', latest['GOLD_FV'] * 0.7)),
+            upper_2=safe_float(latest.get('GOLD_upper_2', latest['GOLD_FV'] * 1.6)),
+            lower_2=safe_float(latest.get('GOLD_lower_2', latest['GOLD_FV'] * 0.5)),
+        ),
+    ]
     
     # Chart data (last 5 years, max 400 points)
     df_chart = hist.last("5Y")
@@ -142,6 +168,10 @@ async def get_composite_fair_value_data():
                 "date": date_str,
                 "price": round(float(row['BTC']), 2),
                 "fair_value": round(float(row['M2_FV']), 2),
+                "upper": safe_float(row.get('M2_upper_1', row['M2_FV'] * 1.3)),
+                "lower": safe_float(row.get('M2_lower_1', row['M2_FV'] * 0.7)),
+                "upper_2": safe_float(row.get('M2_upper_2', row['M2_FV'] * 1.6)),
+                "lower_2": safe_float(row.get('M2_lower_2', row['M2_FV'] * 0.5)),
             })
         
         if pd.notna(row['SPX_FV']):
@@ -149,6 +179,10 @@ async def get_composite_fair_value_data():
                 "date": date_str,
                 "price": round(float(row['BTC']), 2),
                 "fair_value": round(float(row['SPX_FV']), 2),
+                "upper": safe_float(row.get('SPX_upper_1', row['SPX_FV'] * 1.3)),
+                "lower": safe_float(row.get('SPX_lower_1', row['SPX_FV'] * 0.7)),
+                "upper_2": safe_float(row.get('SPX_upper_2', row['SPX_FV'] * 1.6)),
+                "lower_2": safe_float(row.get('SPX_lower_2', row['SPX_FV'] * 0.5)),
             })
         
         if pd.notna(row['GOLD_FV']):
@@ -156,6 +190,10 @@ async def get_composite_fair_value_data():
                 "date": date_str,
                 "price": round(float(row['BTC']), 2),
                 "fair_value": round(float(row['GOLD_FV']), 2),
+                "upper": safe_float(row.get('GOLD_upper_1', row['GOLD_FV'] * 1.3)),
+                "lower": safe_float(row.get('GOLD_lower_1', row['GOLD_FV'] * 0.7)),
+                "upper_2": safe_float(row.get('GOLD_upper_2', row['GOLD_FV'] * 1.6)),
+                "lower_2": safe_float(row.get('GOLD_lower_2', row['GOLD_FV'] * 0.5)),
             })
     
     # Future projections

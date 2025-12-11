@@ -236,9 +236,9 @@ def run_composite_model():
     composite['SPX_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_SPX_FV'], window=30)
     composite['GOLD_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_GOLD_FV'], window=30)
     
-    composite['M2_r2'] = composite['M2_r2'].ffill()
-    composite['SPX_r2'] = composite['SPX_r2'].ffill()
-    composite['GOLD_r2'] = composite['GOLD_r2'].ffill()
+    composite['M2_r2'] = composite['M2_r2'].ffill().bfill().fillna(0.33)
+    composite['SPX_r2'] = composite['SPX_r2'].ffill().bfill().fillna(0.33)
+    composite['GOLD_r2'] = composite['GOLD_r2'].ffill().bfill().fillna(0.33)
     
     # Weighted average
     def weighted_avg(row):
@@ -280,7 +280,17 @@ def run_composite_model():
     composite['Composite_FV'] = weighted_results['Composite_FV']
     composite['Composite_std'] = weighted_results['Composite_std']
     
-    # Bands and z-score
+    # Individual model bands and z-scores
+    for model in ['M2', 'SPX', 'GOLD']:
+        log_fv = np.log(composite[f'{model}_FV'])
+        std = composite[f'{model}_std']
+        composite[f'{model}_upper_1'] = np.exp(log_fv + std)
+        composite[f'{model}_lower_1'] = np.exp(log_fv - std)
+        composite[f'{model}_upper_2'] = np.exp(log_fv + 2 * std)
+        composite[f'{model}_lower_2'] = np.exp(log_fv - 2 * std)
+        composite[f'{model}_z'] = (composite['log_BTC'] - log_fv) / std
+    
+    # Composite bands and z-score
     composite['log_composite'] = np.log(composite['Composite_FV'])
     composite['upper_1'] = np.exp(composite['log_composite'] + composite['Composite_std'])
     composite['lower_1'] = np.exp(composite['log_composite'] - composite['Composite_std'])

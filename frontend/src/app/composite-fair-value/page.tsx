@@ -18,6 +18,11 @@ interface ModelWeight {
     weight: number;
     r2: number;
     fair_value: number;
+    z_score: number;
+    upper_1: number;
+    lower_1: number;
+    upper_2: number;
+    lower_2: number;
 }
 
 interface CompositeFairValueData {
@@ -38,9 +43,9 @@ interface CompositeFairValueData {
         lower_2: number;
         z_score: number;
     }>;
-    m2_chart_data: Array<{ date: string; price: number; fair_value: number }>;
-    spx_chart_data: Array<{ date: string; price: number; fair_value: number }>;
-    gold_chart_data: Array<{ date: string; price: number; fair_value: number }>;
+    m2_chart_data: Array<{ date: string; price: number; fair_value: number; upper: number; lower: number; upper_2: number; lower_2: number }>;
+    spx_chart_data: Array<{ date: string; price: number; fair_value: number; upper: number; lower: number; upper_2: number; lower_2: number }>;
+    gold_chart_data: Array<{ date: string; price: number; fair_value: number; upper: number; lower: number; upper_2: number; lower_2: number }>;
     future_projections: Array<{ date: string; fair_value: number; upper_2: number; lower_2: number }>;
     last_updated: string;
 }
@@ -403,70 +408,145 @@ export default function CompositeFairValuePage() {
                             <h3 className="text-sm font-semibold text-white mb-3">Individual Model Fair Values</h3>
                             <div className="space-y-3">
                                 {/* M2 Model */}
-                                <div className="glass-card p-4 border-purple-500/20">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-2 h-2 rounded-full bg-purple-500" />
-                                            <span className="text-xs font-medium text-purple-400">M2 Money Supply Model</span>
+                                {data.model_weights[0] && (
+                                    <div className="glass-card p-4 border-purple-500/20">
+                                        <div className="flex items-center justify-between mb-3">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-2 h-2 rounded-full bg-purple-500" />
+                                                <span className="text-xs font-medium text-purple-400">M2 Money Supply Model</span>
+                                            </div>
+                                            <span className="text-xs text-slate-500">Lead: 0 days (Coincident)</span>
                                         </div>
-                                        <span className="text-xs text-slate-500">Lead: 0 days (Coincident)</span>
+                                        {/* Model metrics row */}
+                                        <div className="grid grid-cols-4 gap-2 mb-3">
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">Fair Value</div>
+                                                <div className="text-xs font-bold text-purple-400">${(data.model_weights[0].fair_value / 1000).toFixed(0)}k</div>
+                                            </div>
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">Z-Score</div>
+                                                <div className="text-xs font-bold text-white">{data.model_weights[0].z_score >= 0 ? "+" : ""}{data.model_weights[0].z_score.toFixed(2)}</div>
+                                            </div>
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">±1σ Range</div>
+                                                <div className="text-[10px] text-slate-400">${(data.model_weights[0].lower_1 / 1000).toFixed(0)}k-${(data.model_weights[0].upper_1 / 1000).toFixed(0)}k</div>
+                                            </div>
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">±2σ Range</div>
+                                                <div className="text-[10px] text-slate-400">${(data.model_weights[0].lower_2 / 1000).toFixed(0)}k-${(data.model_weights[0].upper_2 / 1000).toFixed(0)}k</div>
+                                            </div>
+                                        </div>
+                                        <div className="h-[160px]">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <ComposedChart data={data.m2_chart_data}>
+                                                    <XAxis dataKey="date" stroke="#475569" fontSize={9} tickFormatter={(value) => value.slice(0, 4)} interval="preserveStartEnd" />
+                                                    <YAxis stroke="#475569" fontSize={9} scale="log" domain={["auto", "auto"]} tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`} />
+                                                    <Tooltip content={<SimpleTooltip />} />
+                                                    <Line type="monotone" dataKey="upper_2" stroke="#ec4899" strokeWidth={1} strokeOpacity={0.4} strokeDasharray="3 3" dot={false} />
+                                                    <Line type="monotone" dataKey="lower_2" stroke="#22d3ee" strokeWidth={1} strokeOpacity={0.4} strokeDasharray="3 3" dot={false} />
+                                                    <Line type="monotone" dataKey="upper" stroke="#ec4899" strokeWidth={1} strokeOpacity={0.2} dot={false} />
+                                                    <Line type="monotone" dataKey="lower" stroke="#22d3ee" strokeWidth={1} strokeOpacity={0.2} dot={false} />
+                                                    <Line type="monotone" dataKey="fair_value" stroke="#a855f7" strokeWidth={1.5} dot={false} />
+                                                    <Line type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.5} dot={false} />
+                                                </ComposedChart>
+                                            </ResponsiveContainer>
+                                        </div>
                                     </div>
-                                    <div className="h-[160px]">
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <ComposedChart data={data.m2_chart_data}>
-                                                <XAxis dataKey="date" stroke="#475569" fontSize={9} tickFormatter={(value) => value.slice(0, 4)} interval="preserveStartEnd" />
-                                                <YAxis stroke="#475569" fontSize={9} scale="log" domain={["auto", "auto"]} tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`} />
-                                                <Tooltip content={<SimpleTooltip />} />
-                                                <Line type="monotone" dataKey="fair_value" stroke="#a855f7" strokeWidth={1.5} dot={false} />
-                                                <Line type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.5} dot={false} />
-                                            </ComposedChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </div>
+                                )}
 
                                 {/* SPX Model */}
-                                <div className="glass-card p-4 border-blue-500/20">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-2 h-2 rounded-full bg-blue-500" />
-                                            <span className="text-xs font-medium text-blue-400">S&P 500 Model</span>
+                                {data.model_weights[1] && (
+                                    <div className="glass-card p-4 border-blue-500/20">
+                                        <div className="flex items-center justify-between mb-3">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-2 h-2 rounded-full bg-blue-500" />
+                                                <span className="text-xs font-medium text-blue-400">S&P 500 Model</span>
+                                            </div>
+                                            <span className="text-xs text-slate-500">Lead: 80 days (Projects Future)</span>
                                         </div>
-                                        <span className="text-xs text-slate-500">Lead: 80 days (Projects Future)</span>
+                                        {/* Model metrics row */}
+                                        <div className="grid grid-cols-4 gap-2 mb-3">
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">Fair Value</div>
+                                                <div className="text-xs font-bold text-blue-400">${(data.model_weights[1].fair_value / 1000).toFixed(0)}k</div>
+                                            </div>
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">Z-Score</div>
+                                                <div className="text-xs font-bold text-white">{data.model_weights[1].z_score >= 0 ? "+" : ""}{data.model_weights[1].z_score.toFixed(2)}</div>
+                                            </div>
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">±1σ Range</div>
+                                                <div className="text-[10px] text-slate-400">${(data.model_weights[1].lower_1 / 1000).toFixed(0)}k-${(data.model_weights[1].upper_1 / 1000).toFixed(0)}k</div>
+                                            </div>
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">±2σ Range</div>
+                                                <div className="text-[10px] text-slate-400">${(data.model_weights[1].lower_2 / 1000).toFixed(0)}k-${(data.model_weights[1].upper_2 / 1000).toFixed(0)}k</div>
+                                            </div>
+                                        </div>
+                                        <div className="h-[160px]">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <ComposedChart data={data.spx_chart_data}>
+                                                    <XAxis dataKey="date" stroke="#475569" fontSize={9} tickFormatter={(value) => value.slice(0, 4)} interval="preserveStartEnd" />
+                                                    <YAxis stroke="#475569" fontSize={9} scale="log" domain={["auto", "auto"]} tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`} />
+                                                    <Tooltip content={<SimpleTooltip />} />
+                                                    <Line type="monotone" dataKey="upper_2" stroke="#ec4899" strokeWidth={1} strokeOpacity={0.4} strokeDasharray="3 3" dot={false} />
+                                                    <Line type="monotone" dataKey="lower_2" stroke="#22d3ee" strokeWidth={1} strokeOpacity={0.4} strokeDasharray="3 3" dot={false} />
+                                                    <Line type="monotone" dataKey="upper" stroke="#ec4899" strokeWidth={1} strokeOpacity={0.2} dot={false} />
+                                                    <Line type="monotone" dataKey="lower" stroke="#22d3ee" strokeWidth={1} strokeOpacity={0.2} dot={false} />
+                                                    <Line type="monotone" dataKey="fair_value" stroke="#3b82f6" strokeWidth={1.5} dot={false} />
+                                                    <Line type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.5} dot={false} />
+                                                </ComposedChart>
+                                            </ResponsiveContainer>
+                                        </div>
                                     </div>
-                                    <div className="h-[160px]">
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <ComposedChart data={data.spx_chart_data}>
-                                                <XAxis dataKey="date" stroke="#475569" fontSize={9} tickFormatter={(value) => value.slice(0, 4)} interval="preserveStartEnd" />
-                                                <YAxis stroke="#475569" fontSize={9} scale="log" domain={["auto", "auto"]} tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`} />
-                                                <Tooltip content={<SimpleTooltip />} />
-                                                <Line type="monotone" dataKey="fair_value" stroke="#3b82f6" strokeWidth={1.5} dot={false} />
-                                                <Line type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.5} dot={false} />
-                                            </ComposedChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </div>
+                                )}
 
                                 {/* Gold Model */}
-                                <div className="glass-card p-4 border-yellow-500/20">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-2 h-2 rounded-full bg-yellow-500" />
-                                            <span className="text-xs font-medium text-yellow-400">Gold (GLD) Model</span>
+                                {data.model_weights[2] && (
+                                    <div className="glass-card p-4 border-yellow-500/20">
+                                        <div className="flex items-center justify-between mb-3">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-2 h-2 rounded-full bg-yellow-500" />
+                                                <span className="text-xs font-medium text-yellow-400">Gold (GLD) Model</span>
+                                            </div>
+                                            <span className="text-xs text-slate-500">Lead: 0 days (Coincident)</span>
                                         </div>
-                                        <span className="text-xs text-slate-500">Lead: 0 days (Coincident)</span>
+                                        {/* Model metrics row */}
+                                        <div className="grid grid-cols-4 gap-2 mb-3">
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">Fair Value</div>
+                                                <div className="text-xs font-bold text-yellow-400">${(data.model_weights[2].fair_value / 1000).toFixed(0)}k</div>
+                                            </div>
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">Z-Score</div>
+                                                <div className="text-xs font-bold text-white">{data.model_weights[2].z_score >= 0 ? "+" : ""}{data.model_weights[2].z_score.toFixed(2)}</div>
+                                            </div>
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">±1σ Range</div>
+                                                <div className="text-[10px] text-slate-400">${(data.model_weights[2].lower_1 / 1000).toFixed(0)}k-${(data.model_weights[2].upper_1 / 1000).toFixed(0)}k</div>
+                                            </div>
+                                            <div className="p-2 rounded-lg bg-white/5 text-center">
+                                                <div className="text-[9px] uppercase text-slate-500">±2σ Range</div>
+                                                <div className="text-[10px] text-slate-400">${(data.model_weights[2].lower_2 / 1000).toFixed(0)}k-${(data.model_weights[2].upper_2 / 1000).toFixed(0)}k</div>
+                                            </div>
+                                        </div>
+                                        <div className="h-[160px]">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <ComposedChart data={data.gold_chart_data}>
+                                                    <XAxis dataKey="date" stroke="#475569" fontSize={9} tickFormatter={(value) => value.slice(0, 4)} interval="preserveStartEnd" />
+                                                    <YAxis stroke="#475569" fontSize={9} scale="log" domain={["auto", "auto"]} tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`} />
+                                                    <Tooltip content={<SimpleTooltip />} />
+                                                    <Line type="monotone" dataKey="upper_2" stroke="#ec4899" strokeWidth={1} strokeOpacity={0.4} strokeDasharray="3 3" dot={false} />
+                                                    <Line type="monotone" dataKey="lower_2" stroke="#22d3ee" strokeWidth={1} strokeOpacity={0.4} strokeDasharray="3 3" dot={false} />
+                                                    <Line type="monotone" dataKey="upper" stroke="#ec4899" strokeWidth={1} strokeOpacity={0.2} dot={false} />
+                                                    <Line type="monotone" dataKey="lower" stroke="#22d3ee" strokeWidth={1} strokeOpacity={0.2} dot={false} />
+                                                    <Line type="monotone" dataKey="fair_value" stroke="#eab308" strokeWidth={1.5} dot={false} />
+                                                    <Line type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.5} dot={false} />
+                                                </ComposedChart>
+                                            </ResponsiveContainer>
+                                        </div>
                                     </div>
-                                    <div className="h-[160px]">
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <ComposedChart data={data.gold_chart_data}>
-                                                <XAxis dataKey="date" stroke="#475569" fontSize={9} tickFormatter={(value) => value.slice(0, 4)} interval="preserveStartEnd" />
-                                                <YAxis stroke="#475569" fontSize={9} scale="log" domain={["auto", "auto"]} tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`} />
-                                                <Tooltip content={<SimpleTooltip />} />
-                                                <Line type="monotone" dataKey="fair_value" stroke="#eab308" strokeWidth={1.5} dot={false} />
-                                                <Line type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.5} dot={false} />
-                                            </ComposedChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </div>
+                                )}
                             </div>
                         </motion.div>
 
