@@ -35,6 +35,7 @@ export default function IVHeatmapPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [maturity, setMaturity] = useState("3m");
+    const [gamma, setGamma] = useState(1.5); // Contrast boost factor
     const [chartKey, setChartKey] = useState(0);
     const plotContainerRef = useRef<HTMLDivElement>(null);
 
@@ -93,6 +94,11 @@ export default function IVHeatmapPage() {
                 [0.90, 'rgb(200, 240, 250)'],
                 [1.00, 'rgb(255, 255, 255)'],
             ];
+
+            // Apply gamma transformation for contrast boost
+            const gammaHeatmap = data.heatmap.map(row =>
+                row.map(val => Math.pow(val, gamma))
+            );
 
             // Create x indices for proper alignment
             const xIndices = Array.from({ length: data.timestamps.length }, (_, i) => i);
@@ -157,7 +163,7 @@ export default function IVHeatmapPage() {
                 // Heatmap
                 {
                     type: 'heatmap',
-                    z: data.heatmap,
+                    z: gammaHeatmap,
                     x: xIndices,
                     y: data.moneyness_levels,
                     colorscale: colorscale,
@@ -285,7 +291,7 @@ export default function IVHeatmapPage() {
                 });
             }
         };
-    }, [data, chartKey]);
+    }, [data, chartKey, gamma]);
 
     return (
         <div className="min-h-screen px-4 py-6 md:px-8 lg:px-12">
@@ -369,6 +375,21 @@ export default function IVHeatmapPage() {
                                 {m.label}
                             </button>
                         ))}
+                    </div>
+
+                    {/* Gamma Contrast Slider */}
+                    <div className="flex items-center gap-3 ml-6 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg">
+                        <span className="text-xs text-slate-500">Contrast:</span>
+                        <input
+                            type="range"
+                            min="0.5"
+                            max="3"
+                            step="0.1"
+                            value={gamma}
+                            onChange={(e) => setGamma(parseFloat(e.target.value))}
+                            className="w-24 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        />
+                        <span className="text-xs text-cyan-400 w-8">{gamma.toFixed(1)}</span>
                     </div>
                 </motion.div>
 
