@@ -37,6 +37,7 @@ export default function IVHeatmapPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [maturity, setMaturity] = useState("3m");
+    const [chartKey, setChartKey] = useState(0);
     const plotContainerRef = useRef<HTMLDivElement>(null);
 
     const API_URL = typeof window !== 'undefined' && window.location.hostname === 'localhost'
@@ -45,11 +46,13 @@ export default function IVHeatmapPage() {
 
     const fetchData = async () => {
         setLoading(true);
+        setData(null); // Clear old data first
         try {
             const res = await fetch(`${API_URL}/api/iv-heatmap/data?maturity=${maturity}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);
+            setChartKey(prev => prev + 1); // Force chart re-render
             setError(null);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unknown error");
@@ -65,12 +68,13 @@ export default function IVHeatmapPage() {
 
     // Render Plotly chart when data changes
     useEffect(() => {
-        if (!data || !plotContainerRef.current) return;
+        if (!data) return;
 
-        const container = plotContainerRef.current;
+        // Small delay to ensure DOM is ready after key change
+        const timeoutId = setTimeout(async () => {
+            const container = plotContainerRef.current;
+            if (!container) return;
 
-        // Dynamically import and render Plotly
-        const renderChart = async () => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const Plotly = await import('plotly.js-dist-min' as any);
 
@@ -253,19 +257,19 @@ export default function IVHeatmapPage() {
             };
 
             Plotly.newPlot(container, traces, layout, { displayModeBar: false });
-        };
-
-        renderChart();
+        }, 50); // Small delay to ensure DOM is ready
 
         return () => {
+            clearTimeout(timeoutId);
             // Cleanup on unmount or data change
-            import('plotly.js-dist-min' as any).then((Plotly) => {
-                if (container) {
+            const container = plotContainerRef.current;
+            if (container) {
+                import('plotly.js-dist-min' as any).then((Plotly) => {
                     Plotly.purge(container);
-                }
-            });
+                });
+            }
         };
-    }, [data]);
+    }, [data, chartKey]);
 
     return (
         <div className="min-h-screen px-4 py-6 md:px-8 lg:px-12">
@@ -427,7 +431,7 @@ export default function IVHeatmapPage() {
 
                         {/* Plotly Chart */}
                         <div className="glass-card p-4 relative overflow-hidden">
-                            <div ref={plotContainerRef} style={{ width: '100%', height: 550 }} />
+                            <div key={chartKey} ref={plotContainerRef} style={{ width: '100%', height: 550 }} />
                         </div>
 
                         {/* Legend */}
