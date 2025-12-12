@@ -230,24 +230,25 @@ def run_composite_model():
     composite['SPX_std'] = spx_results['SPX_residual_std'].reindex(composite.index)
     composite['GOLD_std'] = gold_results['GOLD_residual_std'].reindex(composite.index)
     
-    # Use representative R² values from lead-lag analysis
-    # These are based on walk-forward model performance over the full dataset
-    print("Setting model weights based on historical R² performance...")
+    # Calculate dynamic rolling R² for model weighting
+    # 135-day window was determined optimal via test_rolling_periods.py analysis
+    # (R²=0.9318, MAPE=20.42%, lowest |Z-score|=0.620)
+    ROLLING_R2_WINDOW = 135
+    print(f"Calculating {ROLLING_R2_WINDOW}-day rolling R² for dynamic model weights...")
     
-    # R² values from lead-lag analysis:
-    # M2 (lead 0): ~0.20 R² - moderate correlation
-    # SPX (lead 80): ~0.45 R² - highest correlation due to lead effect  
-    # GOLD (lead 0): ~0.18 R² - moderate correlation
-    last_m2_r2 = 0.20
-    last_spx_r2 = 0.45
-    last_gold_r2 = 0.18
+    composite['M2_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_M2_FV'], window=ROLLING_R2_WINDOW)
+    composite['SPX_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_SPX_FV'], window=ROLLING_R2_WINDOW)
+    composite['GOLD_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_GOLD_FV'], window=ROLLING_R2_WINDOW)
     
-    print(f"  M2 R²: {last_m2_r2:.3f}, SPX R²: {last_spx_r2:.3f}, GOLD R²: {last_gold_r2:.3f}")
+    # Forward-fill R² values for periods where calculation isn't available
+    composite['M2_r2'] = composite['M2_r2'].ffill()
+    composite['SPX_r2'] = composite['SPX_r2'].ffill()
+    composite['GOLD_r2'] = composite['GOLD_r2'].ffill()
     
-    # Apply as constant weights for all rows
-    composite['M2_r2'] = last_m2_r2
-    composite['SPX_r2'] = last_spx_r2
-    composite['GOLD_r2'] = last_gold_r2
+    # Print latest weights
+    latest_valid = composite[composite['M2_r2'].notna()].iloc[-1] if len(composite[composite['M2_r2'].notna()]) > 0 else None
+    if latest_valid is not None:
+        print(f"  Latest R² weights - M2: {latest_valid['M2_r2']:.3f}, SPX: {latest_valid['SPX_r2']:.3f}, GOLD: {latest_valid['GOLD_r2']:.3f}")
     
     # Weighted average
     def weighted_avg(row):
@@ -389,7 +390,7 @@ def main():
     print(f"Current BTC: ${latest['BTC']:,.0f}")
     print(f"Composite FV: ${latest['Composite_FV']:,.0f}")
     print(f"Z-Score: {z:.2f}")
-    print(f"\nModel Weights (30-day R²):")
+    print(f"\nModel Weights (135-day R²):")
     total_r2 = latest['M2_r2'] + latest['SPX_r2'] + latest['GOLD_r2']
     if total_r2 > 0:
         print(f"  M2:   {latest['M2_r2']/total_r2*100:.1f}% (R²={latest['M2_r2']:.3f})")
