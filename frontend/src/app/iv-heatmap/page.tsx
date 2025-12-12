@@ -28,6 +28,8 @@ const MATURITIES = [
     { key: "1m", label: "1M" },
     { key: "3m", label: "3M" },
     { key: "6m", label: "6M" },
+    { key: "1y", label: "1Y" },
+    { key: "2y", label: "2Y" },
 ];
 
 export default function IVHeatmapPage() {
@@ -106,22 +108,17 @@ export default function IVHeatmapPage() {
             const priceXIndices: number[] = [];
             const priceYValues: number[] = [];
 
-            // Find min/max price to normalize to moneyness scale for overlay
+            // Find min/max price for Y2 axis range
             const priceMin = Math.min(...data.price_data.map(p => p.close));
             const priceMax = Math.max(...data.price_data.map(p => p.close));
-            const moneynessMin = Math.min(...data.moneyness_levels);
-            const moneynessMax = Math.max(...data.moneyness_levels);
 
-            data.price_data.forEach((pricePoint, idx) => {
+            data.price_data.forEach((pricePoint) => {
                 // Find corresponding timestamp index
                 const tsIndex = data.timestamps.findIndex(ts => ts === pricePoint.date);
                 if (tsIndex >= 0) {
                     priceXIndices.push(tsIndex);
-                    // Normalize price to moneyness scale for visualization
-                    const normalizedPrice = moneynessMin +
-                        ((pricePoint.close - priceMin) / (priceMax - priceMin)) *
-                        (moneynessMax - moneynessMin);
-                    priceYValues.push(normalizedPrice);
+                    // Use actual price values (will be plotted on Y2 axis)
+                    priceYValues.push(pricePoint.close);
                 }
             });
 
