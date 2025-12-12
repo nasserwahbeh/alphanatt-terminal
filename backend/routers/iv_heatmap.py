@@ -129,8 +129,10 @@ def parse_instrument_name(name: str) -> dict:
 
 
 def get_btc_ohlc_history(days: int = 365) -> pd.DataFrame:
-    """Fetch BTC OHLC data using ccxt (same approach as liquidation heatmap)."""
+    """Fetch BTC OHLC data using ccxt with CoinGecko fallback."""
+    # Try Binance first
     try:
+        print(f"[IV Heatmap] Fetching BTC OHLC from Binance for {days} days...")
         exchange = ccxt.binance({
             'enableRateLimit': True,
             'timeout': 30000,
@@ -159,17 +161,52 @@ def get_btc_ohlc_history(days: int = 365) -> pd.DataFrame:
             time.sleep(exchange.rateLimit / 1000)
         
         if not all_candles:
-            return pd.DataFrame()
+            raise Exception("No candles returned from Binance")
         
         df = pd.DataFrame(all_candles, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
         df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms', utc=True)
         df['date'] = df['timestamp'].dt.strftime('%Y-%m-%d')
         df = df.tail(days)
         
+        print(f"[IV Heatmap] Got {len(df)} candles from Binance")
         return df
         
     except Exception as e:
-        print(f"Error fetching BTC OHLC: {e}")
+        print(f"[IV Heatmap] Binance failed: {e}, trying CoinGecko fallback...")
+        
+    # Fallback: Use CoinGecko API
+    try:
+        import requests
+        url = f"https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days={days}&interval=daily"
+        response = requests.get(url, timeout=30)
+        response.raise_for_status()
+        data = response.json()
+        
+        prices = data.get('prices', [])
+        if not prices:
+            raise Exception("No prices from CoinGecko")
+        
+        records = []
+        for item in prices:
+            ts = item[0]
+            price = item[1]
+            date_str = datetime.fromtimestamp(ts / 1000, tz=timezone.utc).strftime('%Y-%m-%d')
+            records.append({
+                'timestamp': pd.Timestamp(ts, unit='ms', tz='UTC'),
+                'open': price,
+                'high': price,
+                'low': price,
+                'close': price,
+                'volume': 0,
+                'date': date_str
+            })
+        
+        df = pd.DataFrame(records)
+        print(f"[IV Heatmap] Got {len(df)} prices from CoinGecko fallback")
+        return df
+        
+    except Exception as e2:
+        print(f"[IV Heatmap] CoinGecko fallback also failed: {e2}")
         return pd.DataFrame()
 
 

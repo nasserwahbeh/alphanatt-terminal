@@ -126,6 +126,7 @@ export default function IVHeatmapPage() {
             const tsLookup = new Map(data.timestamps.map((ts, idx) => [ts, idx]));
 
             if (data.price_data && data.price_data.length > 0) {
+                console.log(`Price data: ${data.price_data.length} points, Timestamps: ${data.timestamps.length}`);
                 data.price_data.forEach((pricePoint) => {
                     priceMin = Math.min(priceMin, pricePoint.close);
                     priceMax = Math.max(priceMax, pricePoint.close);
@@ -152,6 +153,7 @@ export default function IVHeatmapPage() {
                         priceTexts.push(pricePoint.close.toLocaleString());
                     }
                 });
+                console.log(`Matched ${priceXIndices.length} price points to timestamps`);
             }
 
             // Default range if no price data
