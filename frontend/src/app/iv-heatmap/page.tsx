@@ -67,14 +67,15 @@ export default function IVHeatmapPage() {
     useEffect(() => {
         if (!data || !plotContainerRef.current) return;
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let Plotly: any;
+        const container = plotContainerRef.current;
 
-        // Dynamically import Plotly
-        import('plotly.js-dist-min' as any).then((module) => {
-            Plotly = module;
-            const container = plotContainerRef.current;
-            if (!container) return;
+        // Dynamically import and render Plotly
+        const renderChart = async () => {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const Plotly = await import('plotly.js-dist-min' as any);
+
+            // Clear any existing chart first
+            Plotly.purge(container);
 
             // Color scheme matching liquidation heatmap (deep blue to white)
             const colorscale = [
@@ -104,25 +105,36 @@ export default function IVHeatmapPage() {
                 return ts ? ts.slice(5, 10) : '';
             });
 
-            // Map price data to heatmap x-axis indices
+            // Map price data to heatmap x-axis indices  
             const priceXIndices: number[] = [];
             const priceYValues: number[] = [];
+            const priceTexts: string[] = [];
 
             // Find min/max price for Y2 axis range
-            const priceMin = Math.min(...data.price_data.map(p => p.close));
-            const priceMax = Math.max(...data.price_data.map(p => p.close));
+            let priceMin = Infinity;
+            let priceMax = -Infinity;
 
-            data.price_data.forEach((pricePoint) => {
-                // Find corresponding timestamp index
-                const tsIndex = data.timestamps.findIndex(ts => ts === pricePoint.date);
-                if (tsIndex >= 0) {
-                    priceXIndices.push(tsIndex);
-                    // Use actual price values (will be plotted on Y2 axis)
-                    priceYValues.push(pricePoint.close);
-                }
-            });
+            if (data.price_data && data.price_data.length > 0) {
+                data.price_data.forEach((pricePoint) => {
+                    priceMin = Math.min(priceMin, pricePoint.close);
+                    priceMax = Math.max(priceMax, pricePoint.close);
 
-            const traces = [
+                    // Find corresponding timestamp index
+                    const tsIndex = data.timestamps.findIndex(ts => ts === pricePoint.date);
+                    if (tsIndex >= 0) {
+                        priceXIndices.push(tsIndex);
+                        priceYValues.push(pricePoint.close);
+                        priceTexts.push(pricePoint.close.toLocaleString());
+                    }
+                });
+            }
+
+            // Default range if no price data
+            if (priceMin === Infinity) priceMin = 15000;
+            if (priceMax === -Infinity) priceMax = 100000;
+
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const traces: any[] = [
                 // Heatmap
                 {
                     type: 'heatmap',
@@ -144,22 +156,25 @@ export default function IVHeatmapPage() {
                     },
                     hovertemplate: '<b>Moneyness: %{y:.1f}%</b><br>IV: %{z:.1f}%<extra></extra>',
                 },
-                // Price overlay line
-                {
+            ];
+
+            // Only add price overlay if we have price data
+            if (priceXIndices.length > 0) {
+                traces.push({
                     type: 'scatter',
                     mode: 'lines',
                     x: priceXIndices,
                     y: priceYValues,
                     line: {
-                        color: 'rgba(255, 255, 255, 0.9)',
-                        width: 2,
+                        color: 'rgba(255, 200, 50, 0.9)',
+                        width: 2.5,
                     },
                     name: 'BTC Price',
                     yaxis: 'y2',
                     hovertemplate: '<b>BTC: $%{text}</b><extra></extra>',
-                    text: data.price_data.map(p => p.close.toLocaleString()),
-                },
-            ];
+                    text: priceTexts,
+                });
+            }
 
             const layout = {
                 height: 550,
@@ -191,10 +206,10 @@ export default function IVHeatmapPage() {
                     side: 'right',
                     showgrid: false,
                     showticklabels: true,
-                    tickfont: { color: '#ffffff', size: 10 },
+                    tickfont: { color: '#ffc832', size: 10 },
                     tickformat: '$,.0f',
-                    title: { text: 'BTC Price', font: { color: '#ffffff', size: 11 } },
-                    range: [priceMin * 0.95, priceMax * 1.05],
+                    title: { text: 'BTC Price', font: { color: '#ffc832', size: 11 } },
+                    range: [priceMin * 0.9, priceMax * 1.1],
                 },
                 hovermode: 'closest',
                 annotations: [
@@ -238,12 +253,17 @@ export default function IVHeatmapPage() {
             };
 
             Plotly.newPlot(container, traces, layout, { displayModeBar: false });
-        });
+        };
+
+        renderChart();
 
         return () => {
-            if (plotContainerRef.current && Plotly) {
-                Plotly.purge(plotContainerRef.current);
-            }
+            // Cleanup on unmount or data change
+            import('plotly.js-dist-min' as any).then((Plotly) => {
+                if (container) {
+                    Plotly.purge(container);
+                }
+            });
         };
     }, [data]);
 
