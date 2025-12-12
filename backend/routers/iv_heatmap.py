@@ -128,11 +128,60 @@ def parse_instrument_name(name: str) -> dict:
         return None
 
 
-def get_btc_ohlc_history(days: int = 365) -> pd.DataFrame:
-    """Fetch BTC OHLC data using ccxt with CoinGecko fallback."""
+async def get_btc_price_history_deribit(days: int = 730) -> pd.DataFrame:
+    """Fetch BTC price history from Deribit's TradingView chart API."""
+    try:
+        end_ts = int(datetime.now(timezone.utc).timestamp() * 1000)
+        start_ts = int((datetime.now(timezone.utc) - timedelta(days=days)).timestamp() * 1000)
+        
+        print(f"[IV Heatmap] Fetching BTC price from Deribit TradingView API...")
+        data = await fetch_deribit_data("/public/get_tradingview_chart_data", {
+            "instrument_name": "BTC_USDC",
+            "start_timestamp": start_ts,
+            "end_timestamp": end_ts,
+            "resolution": "1D"
+        })
+        
+        if not data or 'ticks' not in data:
+            raise Exception("No ticks in Deribit response")
+        
+        ticks = data['ticks']
+        opens = data.get('open', [])
+        highs = data.get('high', [])
+        lows = data.get('low', [])
+        closes = data.get('close', [])
+        
+        if not ticks or not closes:
+            raise Exception("Empty price data from Deribit")
+        
+        records = []
+        for i, tick in enumerate(ticks):
+            if i < len(closes):
+                date_str = datetime.fromtimestamp(tick / 1000, tz=timezone.utc).strftime('%Y-%m-%d')
+                records.append({
+                    'timestamp': pd.Timestamp(tick, unit='ms', tz='UTC'),
+                    'open': opens[i] if i < len(opens) else closes[i],
+                    'high': highs[i] if i < len(highs) else closes[i],
+                    'low': lows[i] if i < len(lows) else closes[i],
+                    'close': closes[i],
+                    'volume': 0,
+                    'date': date_str
+                })
+        
+        df = pd.DataFrame(records)
+        print(f"[IV Heatmap] Got {len(df)} price points from Deribit")
+        return df
+        
+    except Exception as e:
+        print(f"[IV Heatmap] Deribit price fetch failed: {e}")
+        return pd.DataFrame()
+
+
+def get_btc_ohlc_history_sync(days: int = 365) -> pd.DataFrame:
+    """Sync fallback: Fetch BTC OHLC data using ccxt with CoinGecko fallback."""
     # Try Binance first
     try:
-        print(f"[IV Heatmap] Fetching BTC OHLC from Binance for {days} days...")
+        print(f"[IV Heatmap] Fallback: Fetching BTC OHLC from Binance...")
         exchange = ccxt.binance({
             'enableRateLimit': True,
             'timeout': 30000,
@@ -172,12 +221,12 @@ def get_btc_ohlc_history(days: int = 365) -> pd.DataFrame:
         return df
         
     except Exception as e:
-        print(f"[IV Heatmap] Binance failed: {e}, trying CoinGecko fallback...")
+        print(f"[IV Heatmap] Binance failed: {e}, trying CoinGecko...")
         
     # Fallback: Use CoinGecko API
     try:
         import requests
-        url = f"https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days={days}&interval=daily"
+        url = f"https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days={min(days, 365)}&interval=daily"
         response = requests.get(url, timeout=30)
         response.raise_for_status()
         data = response.json()
@@ -202,11 +251,11 @@ def get_btc_ohlc_history(days: int = 365) -> pd.DataFrame:
             })
         
         df = pd.DataFrame(records)
-        print(f"[IV Heatmap] Got {len(df)} prices from CoinGecko fallback")
+        print(f"[IV Heatmap] Got {len(df)} prices from CoinGecko")
         return df
         
     except Exception as e2:
-        print(f"[IV Heatmap] CoinGecko fallback also failed: {e2}")
+        print(f"[IV Heatmap] CoinGecko also failed: {e2}")
         return pd.DataFrame()
 
 
@@ -218,18 +267,21 @@ async def build_iv_heatmap(maturity: str = "3m") -> dict:
     
     days_min, days_max, mat_label = MATURITIES[maturity]
     
-    # Fetch data concurrently
+    # Fetch data concurrently including BTC price from Deribit
     index_price_task = get_btc_index_price()
     instruments_task = get_options_instruments()
     book_summary_task = get_book_summary_by_currency()
     dvol_task = get_volatility_index_data(days=730)  # 2 years of DVOL
+    btc_price_task = get_btc_price_history_deribit(days=730)  # Use Deribit for price too
     
-    index_price, instruments, book_summary, dvol_data = await asyncio.gather(
-        index_price_task, instruments_task, book_summary_task, dvol_task
+    index_price, instruments, book_summary, dvol_data, btc_history = await asyncio.gather(
+        index_price_task, instruments_task, book_summary_task, dvol_task, btc_price_task
     )
     
-    # Get BTC price history (sync call wrapped)
-    btc_history = get_btc_ohlc_history(days=730)
+    # If Deribit price fetch failed, try sync fallbacks
+    if len(btc_history) == 0:
+        print("[IV Heatmap] Deribit price empty, trying sync fallbacks...")
+        btc_history = get_btc_ohlc_history_sync(days=730)
     
     # Filter options by maturity
     now = datetime.now(timezone.utc)
