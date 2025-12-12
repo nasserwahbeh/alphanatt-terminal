@@ -177,9 +177,15 @@ def run_single_model(df: pd.DataFrame, feature_col: str, lead_days: int = 0):
     )
 
 
-def calculate_rolling_r2(btc_log, fv_log, window=30):
-    """Calculate rolling R² for weighting."""
-    r2_series = pd.Series(index=btc_log.index, dtype=float)
+def calculate_rolling_correlation(btc_log, fv_log, window=120):
+    """
+    Calculate rolling correlation for weighting.
+    
+    Unlike R², correlation measures how well the fair value TRACKS price movements,
+    regardless of whether it's consistently above or below the actual price.
+    This is more appropriate for weighting models that may have level biases.
+    """
+    corr_series = pd.Series(index=btc_log.index, dtype=float)
     
     for i in range(window, len(btc_log)):
         y_true = btc_log.iloc[i-window:i].values
@@ -192,14 +198,13 @@ def calculate_rolling_r2(btc_log, fv_log, window=30):
         y_true_valid = y_true[valid]
         y_pred_valid = y_pred[valid]
         
-        ss_res = np.sum((y_true_valid - y_pred_valid) ** 2)
-        ss_tot = np.sum((y_true_valid - np.mean(y_true_valid)) ** 2)
-        
-        if ss_tot > 0:
-            r2 = 1 - (ss_res / ss_tot)
-            r2_series.iloc[i] = max(0, r2)
+        # Calculate Pearson correlation
+        if np.std(y_true_valid) > 0 and np.std(y_pred_valid) > 0:
+            corr = np.corrcoef(y_true_valid, y_pred_valid)[0, 1]
+            # Clamp to [0, 1] - only positive correlations should contribute to weight
+            corr_series.iloc[i] = max(0, corr)
     
-    return r2_series
+    return corr_series
 
 
 def run_composite_model():
@@ -230,17 +235,17 @@ def run_composite_model():
     composite['SPX_std'] = spx_results['SPX_residual_std'].reindex(composite.index)
     composite['GOLD_std'] = gold_results['GOLD_residual_std'].reindex(composite.index)
     
-    # Calculate dynamic rolling R² for model weighting
-    # 135-day window was determined optimal via test_rolling_periods.py analysis
-    # (R²=0.9318, MAPE=20.42%, lowest |Z-score|=0.620)
-    ROLLING_R2_WINDOW = 135
-    print(f"Calculating {ROLLING_R2_WINDOW}-day rolling R² for dynamic model weights...")
+    # Calculate dynamic rolling CORRELATION for model weighting
+    # 120-day window was determined optimal via test_rolling_periods.py correlation analysis
+    # (R²=0.9141, MAPE=23.23%, Direction Acc=46.0%, |Z-score|=0.733)
+    ROLLING_CORR_WINDOW = 120
+    print(f"Calculating {ROLLING_CORR_WINDOW}-day rolling correlation for dynamic model weights...")
     
-    composite['M2_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_M2_FV'], window=ROLLING_R2_WINDOW)
-    composite['SPX_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_SPX_FV'], window=ROLLING_R2_WINDOW)
-    composite['GOLD_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_GOLD_FV'], window=ROLLING_R2_WINDOW)
+    composite['M2_r2'] = calculate_rolling_correlation(composite['log_BTC'], composite['log_M2_FV'], window=ROLLING_CORR_WINDOW)
+    composite['SPX_r2'] = calculate_rolling_correlation(composite['log_BTC'], composite['log_SPX_FV'], window=ROLLING_CORR_WINDOW)
+    composite['GOLD_r2'] = calculate_rolling_correlation(composite['log_BTC'], composite['log_GOLD_FV'], window=ROLLING_CORR_WINDOW)
     
-    # Forward-fill R² values for periods where calculation isn't available
+    # Forward-fill correlation values for periods where calculation isn't available
     composite['M2_r2'] = composite['M2_r2'].ffill()
     composite['SPX_r2'] = composite['SPX_r2'].ffill()
     composite['GOLD_r2'] = composite['GOLD_r2'].ffill()
@@ -248,7 +253,7 @@ def run_composite_model():
     # Print latest weights
     latest_valid = composite[composite['M2_r2'].notna()].iloc[-1] if len(composite[composite['M2_r2'].notna()]) > 0 else None
     if latest_valid is not None:
-        print(f"  Latest R² weights - M2: {latest_valid['M2_r2']:.3f}, SPX: {latest_valid['SPX_r2']:.3f}, GOLD: {latest_valid['GOLD_r2']:.3f}")
+        print(f"  Latest correlation weights - M2: {latest_valid['M2_r2']:.3f}, SPX: {latest_valid['SPX_r2']:.3f}, GOLD: {latest_valid['GOLD_r2']:.3f}")
     
     # Weighted average
     def weighted_avg(row):
@@ -390,7 +395,7 @@ def main():
     print(f"Current BTC: ${latest['BTC']:,.0f}")
     print(f"Composite FV: ${latest['Composite_FV']:,.0f}")
     print(f"Z-Score: {z:.2f}")
-    print(f"\nModel Weights (135-day R²):")
+    print(f"\nModel Weights (120-day Correlation):")
     total_r2 = latest['M2_r2'] + latest['SPX_r2'] + latest['GOLD_r2']
     if total_r2 > 0:
         print(f"  M2:   {latest['M2_r2']/total_r2*100:.1f}% (R²={latest['M2_r2']:.3f})")

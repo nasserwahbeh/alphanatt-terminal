@@ -1,8 +1,13 @@
 """
 Rolling Period Optimization Test for Composite Fair Value Model
 ================================================================
-Tests different rolling periods (7 to 120 days) for the R² weight calculation
+Tests different rolling periods for CORRELATION-BASED weight calculation
 to find the optimal window for the composite fair value model.
+
+Correlation is used instead of R² because:
+- R² measures prediction accuracy (how close FV is to actual price)
+- Correlation measures how well FV tracks price movements
+- When FV has a consistent bias, R² will be near 0, but correlation can still be high
 
 Usage:
     python test_rolling_periods.py
@@ -30,8 +35,8 @@ except ImportError:
     print("XGBoost not installed. Using Random Forest instead.")
     HAS_XGBOOST = False
 
-# Rolling periods to test (5 to 365 in increments of 5)
-ROLLING_PERIODS = list(range(5, 366, 5))  # 5, 10, 15, ..., 365
+# Rolling periods to test (1 to 200 in increments of 5)
+ROLLING_PERIODS = list(range(5, 201, 5))  # 5, 10, 15, ..., 200
 
 RESULTS_CSV = "rolling_period_test_results.csv"
 
@@ -147,9 +152,15 @@ def run_single_model(df: pd.DataFrame, feature_col: str, lead_days: int = 0) -> 
     )
 
 
-def calculate_rolling_r2(btc_log: pd.Series, fv_log: pd.Series, window: int = 30) -> pd.Series:
-    """Calculate rolling R² for weighting."""
-    r2_series = pd.Series(index=btc_log.index, dtype=float)
+def calculate_rolling_correlation(btc_log: pd.Series, fv_log: pd.Series, window: int = 30) -> pd.Series:
+    """
+    Calculate rolling correlation for weighting.
+    
+    Unlike R², correlation measures how well the fair value TRACKS price movements,
+    regardless of whether it's consistently above or below the actual price.
+    This is more appropriate for weighting models that may have level biases.
+    """
+    corr_series = pd.Series(index=btc_log.index, dtype=float)
     
     for i in range(window, len(btc_log)):
         y_true = btc_log.iloc[i-window:i].values
@@ -162,20 +173,19 @@ def calculate_rolling_r2(btc_log: pd.Series, fv_log: pd.Series, window: int = 30
         y_true_valid = y_true[valid]
         y_pred_valid = y_pred[valid]
         
-        ss_res = np.sum((y_true_valid - y_pred_valid) ** 2)
-        ss_tot = np.sum((y_true_valid - np.mean(y_true_valid)) ** 2)
-        
-        if ss_tot > 0:
-            r2 = 1 - (ss_res / ss_tot)
-            r2_series.iloc[i] = max(0, r2)
+        # Calculate Pearson correlation
+        if np.std(y_true_valid) > 0 and np.std(y_pred_valid) > 0:
+            corr = np.corrcoef(y_true_valid, y_pred_valid)[0, 1]
+            # Clamp to [0, 1] - only positive correlations should contribute to weight
+            corr_series.iloc[i] = max(0, corr)
     
-    return r2_series
+    return corr_series
 
 
 def run_composite_model_with_rolling_window(df: pd.DataFrame, m2_results: pd.DataFrame, 
                                              spx_results: pd.DataFrame, gold_results: pd.DataFrame,
                                              rolling_window: int) -> pd.DataFrame:
-    """Run composite model with a specific rolling window for R² calculation."""
+    """Run composite model with a specific rolling window for correlation calculation."""
     
     all_dates = m2_results.index.union(spx_results.index).union(gold_results.index)
     composite = pd.DataFrame(index=all_dates)
@@ -195,12 +205,12 @@ def run_composite_model_with_rolling_window(df: pd.DataFrame, m2_results: pd.Dat
     composite['SPX_std'] = spx_results['SPX_residual_std'].reindex(composite.index)
     composite['GOLD_std'] = gold_results['GOLD_residual_std'].reindex(composite.index)
     
-    # Calculate rolling R² with specified window
-    composite['M2_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_M2_FV'], window=rolling_window)
-    composite['SPX_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_SPX_FV'], window=rolling_window)
-    composite['GOLD_r2'] = calculate_rolling_r2(composite['log_BTC'], composite['log_GOLD_FV'], window=rolling_window)
+    # Calculate rolling CORRELATION with specified window (uses column name 'r2' for compatibility)
+    composite['M2_r2'] = calculate_rolling_correlation(composite['log_BTC'], composite['log_M2_FV'], window=rolling_window)
+    composite['SPX_r2'] = calculate_rolling_correlation(composite['log_BTC'], composite['log_SPX_FV'], window=rolling_window)
+    composite['GOLD_r2'] = calculate_rolling_correlation(composite['log_BTC'], composite['log_GOLD_FV'], window=rolling_window)
     
-    # Forward fill R² values
+    # Forward fill correlation values
     composite['M2_r2'] = composite['M2_r2'].ffill()
     composite['SPX_r2'] = composite['SPX_r2'].ffill()
     composite['GOLD_r2'] = composite['GOLD_r2'].ffill()
@@ -328,8 +338,8 @@ def calculate_performance_metrics(composite: pd.DataFrame) -> Dict[str, float]:
 
 def main():
     print("=" * 80)
-    print("ROLLING PERIOD OPTIMIZATION TEST")
-    print("Testing rolling periods from 7 to 120 days for composite fair value model")
+    print("ROLLING PERIOD OPTIMIZATION TEST (CORRELATION-BASED)")
+    print("Testing rolling periods from 5 to 200 days for correlation-based weights")
     print("=" * 80)
     print(f"Started at: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print(f"\nRolling periods to test: {ROLLING_PERIODS}")
