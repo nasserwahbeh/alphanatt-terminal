@@ -14,6 +14,7 @@ import {
     Menu,
     X,
     Layers,
+    Activity,
 } from "lucide-react";
 
 const navItems = [
@@ -21,6 +22,7 @@ const navItems = [
     { name: "DCA", href: "/dca", icon: Target },
     { name: "Fair Value", href: "/composite-fair-value", icon: Layers },
     { name: "Liquidation", href: "/liquidation", icon: Flame },
+    { name: "IV Heatmap", href: "/iv-heatmap", icon: Activity },
     { name: "Seasonality", href: "/seasonality", icon: Calendar },
     { name: "Metrics", href: "/metrics", icon: BarChart3 },
 ];
