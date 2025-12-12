@@ -192,7 +192,7 @@ export default function CompositeFairValuePage() {
                     className="glass-card p-3 mb-4 text-xs text-slate-400 leading-relaxed"
                 >
                     This model combines <span className="text-purple-400">M2 Money Supply</span>,{" "}
-                    <span className="text-blue-400">S&P 500 (80-day lead)</span>, and{" "}
+                    <span className="text-blue-400">S&P 500</span>, and{" "}
                     <span className="text-yellow-400">Gold</span> fair value models using <span className="text-purple-400">weighted averaging</span>.
                     Weights are based on each model&apos;s recent performance, updated daily.
                 </motion.div>

@@ -13,7 +13,7 @@ import os
 # Add parent directory to path to import existing modules
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from routers import emrs, dca, fair_value, composite_fair_value, liquidation, seasonality, metrics
+from routers import emrs, dca, fair_value, composite_fair_value, liquidation, seasonality, metrics, iv_heatmap
 
 
 @asynccontextmanager
@@ -48,6 +48,7 @@ app.include_router(composite_fair_value.router, prefix="/api/composite-fair-valu
 app.include_router(liquidation.router, prefix="/api/liquidation", tags=["Liquidation"])
 app.include_router(seasonality.router, prefix="/api/seasonality", tags=["Seasonality"])
 app.include_router(metrics.router, prefix="/api/metrics", tags=["BTC Metrics"])
+app.include_router(iv_heatmap.router, prefix="/api/iv-heatmap", tags=["IV Heatmap"])
 
 
 @app.get("/")

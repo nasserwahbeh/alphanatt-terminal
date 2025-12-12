@@ -11,6 +11,7 @@ import {
   BarChart3,
   ArrowRight,
   Zap,
+  Activity,
 } from "lucide-react";
 
 const modules = [
@@ -41,6 +42,13 @@ const modules = [
     href: "/liquidation",
     icon: Flame,
     stats: { label: "Exchanges", value: "4 Active" },
+  },
+  {
+    name: "IV Heatmap",
+    description: "Options implied volatility surface by moneyness with BTC price overlay",
+    href: "/iv-heatmap",
+    icon: Activity,
+    stats: { label: "Source", value: "Deribit" },
   },
   {
     name: "Seasonality Analysis",
