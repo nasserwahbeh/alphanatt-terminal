@@ -28,8 +28,6 @@ const MATURITIES = [
     { key: "1m", label: "1M" },
     { key: "3m", label: "3M" },
     { key: "6m", label: "6M" },
-    { key: "1y", label: "1Y" },
-    { key: "2y", label: "2Y" },
 ];
 
 export default function IVHeatmapPage() {
@@ -109,7 +107,7 @@ export default function IVHeatmapPage() {
                 return ts ? ts.slice(5, 10) : '';
             });
 
-            // Map price data to heatmap x-axis indices  
+            // Map price data to heatmap x-axis indices using closest timestamp match
             const priceXIndices: number[] = [];
             const priceYValues: number[] = [];
             const priceTexts: string[] = [];
@@ -118,14 +116,31 @@ export default function IVHeatmapPage() {
             let priceMin = Infinity;
             let priceMax = -Infinity;
 
+            // Create timestamp lookup for efficient matching
+            const tsLookup = new Map(data.timestamps.map((ts, idx) => [ts, idx]));
+
             if (data.price_data && data.price_data.length > 0) {
                 data.price_data.forEach((pricePoint) => {
                     priceMin = Math.min(priceMin, pricePoint.close);
                     priceMax = Math.max(priceMax, pricePoint.close);
 
-                    // Find corresponding timestamp index
-                    const tsIndex = data.timestamps.findIndex(ts => ts === pricePoint.date);
-                    if (tsIndex >= 0) {
+                    // Try exact match first
+                    let tsIndex = tsLookup.get(pricePoint.date);
+
+                    // If no exact match, find closest timestamp
+                    if (tsIndex === undefined) {
+                        const priceDate = new Date(pricePoint.date).getTime();
+                        let minDiff = Infinity;
+                        data.timestamps.forEach((ts, idx) => {
+                            const diff = Math.abs(new Date(ts).getTime() - priceDate);
+                            if (diff < minDiff) {
+                                minDiff = diff;
+                                tsIndex = idx;
+                            }
+                        });
+                    }
+
+                    if (tsIndex !== undefined) {
                         priceXIndices.push(tsIndex);
                         priceYValues.push(pricePoint.close);
                         priceTexts.push(pricePoint.close.toLocaleString());
@@ -153,6 +168,7 @@ export default function IVHeatmapPage() {
                         thickness: 15,
                         len: 0.8,
                         y: 0.5,
+                        x: 1.08,
                         tickfont: { color: '#64748b', size: 9 },
                         borderwidth: 0,
                         tickvals: [0, 0.25, 0.5, 0.75, 1],
@@ -170,7 +186,7 @@ export default function IVHeatmapPage() {
                     x: priceXIndices,
                     y: priceYValues,
                     line: {
-                        color: 'rgba(255, 200, 50, 0.9)',
+                        color: 'rgba(255, 255, 255, 0.9)',
                         width: 2.5,
                     },
                     name: 'BTC Price',
@@ -210,9 +226,9 @@ export default function IVHeatmapPage() {
                     side: 'right',
                     showgrid: false,
                     showticklabels: true,
-                    tickfont: { color: '#ffc832', size: 10 },
+                    tickfont: { color: '#ffffff', size: 10 },
                     tickformat: '$,.0f',
-                    title: { text: 'BTC Price', font: { color: '#ffc832', size: 11 } },
+                    title: { text: 'BTC Price', font: { color: '#ffffff', size: 11 } },
                     range: [priceMin * 0.9, priceMax * 1.1],
                 },
                 hovermode: 'closest',

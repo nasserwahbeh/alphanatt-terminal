@@ -21,12 +21,11 @@ router = APIRouter()
 DERIBIT_API = "https://www.deribit.com/api/v2"
 
 # Maturity configurations: (days_ahead_min, days_ahead_max, label)
+# Note: Deribit typically offers options up to ~9 months out
 MATURITIES = {
     "1m": (7, 45, "1 Month"),
     "3m": (60, 120, "3 Months"),
     "6m": (150, 210, "6 Months"),
-    "1y": (300, 400, "1 Year"),
-    "2y": (600, 800, "2 Years"),
 }
 
 
