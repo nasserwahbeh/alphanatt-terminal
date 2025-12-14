@@ -165,6 +165,193 @@ body {
 }
 
 /* ============================================
+   SPACE HERO BACKGROUND - Kiyotaka-Inspired
+   Gradient sky + Stars + Planet Horizon
+   ============================================ */
+
+.hero-space-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  z-index: 0;
+}
+
+/* Multi-layer gradient sky - Using your turquoise/purple/cyan palette */
+.space-gradient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  /* Base dark gradient with subtle color hints */
+  background:
+    linear-gradient(180deg,
+      #000000 0%,
+      #020108 5%,
+      #050212 10%,
+      #080318 18%,
+      #0a0420 25%,
+      #0c0528 32%,
+      #0e0632 40%,
+      #100840 48%,
+      #0d0a35 55%,
+      #080820 65%,
+      #040410 78%,
+      #000000 92%,
+      #000000 100%);
+}
+
+/* Organic color blobs for smoother, more natural blending */
+.space-haze {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background:
+    /* Central purple glow - positioned above planet */
+    radial-gradient(ellipse 80% 50% at 50% 75%,
+      rgba(168, 85, 247, 0.18) 0%,
+      rgba(139, 92, 246, 0.12) 25%,
+      rgba(88, 28, 135, 0.06) 50%,
+      transparent 80%),
+    /* Left turquoise accent */
+    radial-gradient(ellipse 60% 45% at 25% 60%,
+      rgba(78, 205, 196, 0.10) 0%,
+      rgba(45, 212, 191, 0.06) 40%,
+      transparent 70%),
+    /* Right cyan-purple blend */
+    radial-gradient(ellipse 50% 40% at 75% 55%,
+      rgba(34, 211, 238, 0.08) 0%,
+      rgba(168, 85, 247, 0.05) 40%,
+      transparent 70%),
+    /* Upper subtle violet wash */
+    radial-gradient(ellipse 120% 60% at 50% 20%,
+      rgba(139, 92, 246, 0.06) 0%,
+      transparent 60%),
+    /* Horizon glow - subtle turquoise behind planet */
+    radial-gradient(ellipse 100% 30% at 50% 95%,
+      rgba(78, 205, 196, 0.12) 0%,
+      rgba(168, 85, 247, 0.08) 40%,
+      transparent 70%);
+  pointer-events: none;
+}
+
+/* Star field container */
+.stars-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 70%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Individual star base style */
+.star {
+  position: absolute;
+  background: white;
+  border-radius: 50%;
+  animation: twinkle var(--twinkle-duration, 3s) ease-in-out infinite;
+  animation-delay: var(--twinkle-delay, 0s);
+}
+
+/* Star size variations */
+.star-tiny {
+  width: 1px;
+  height: 1px;
+  opacity: 0.4;
+}
+
+.star-small {
+  width: 1.5px;
+  height: 1.5px;
+  opacity: 0.5;
+}
+
+.star-medium {
+  width: 2px;
+  height: 2px;
+  opacity: 0.7;
+  box-shadow: 0 0 2px rgba(255, 255, 255, 0.5);
+}
+
+.star-large {
+  width: 2.5px;
+  height: 2.5px;
+  opacity: 0.85;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+}
+
+.star-bright {
+  width: 3px;
+  height: 3px;
+  opacity: 1;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.8), 0 0 12px rgba(78, 205, 196, 0.3);
+}
+
+@keyframes twinkle {
+
+  0%,
+  100% {
+    opacity: var(--star-opacity, 0.5);
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: calc(var(--star-opacity, 0.5) * 0.3);
+    transform: scale(0.8);
+  }
+}
+
+/* Planet horizon at bottom */
+.planet-horizon {
+  position: absolute;
+  bottom: -600px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 200%;
+  height: 700px;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 50% 20% at 50% 5%,
+      rgba(20, 30, 50, 0.8) 0%,
+      rgba(10, 15, 25, 0.9) 30%,
+      #050505 60%,
+      #000000 100%);
+  box-shadow:
+    /* Atmospheric glow on top edge - turquoise/purple only */
+    0 -40px 100px rgba(78, 205, 196, 0.15),
+    0 -60px 120px rgba(168, 85, 247, 0.12),
+    0 -20px 60px rgba(139, 92, 246, 0.08),
+    inset 0 80px 100px rgba(0, 0, 0, 0.95);
+}
+
+/* Thin atmospheric line at planet edge */
+.planet-horizon::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: linear-gradient(90deg,
+      transparent,
+      rgba(78, 205, 196, 0.3) 20%,
+      rgba(78, 205, 196, 0.5) 35%,
+      rgba(139, 92, 246, 0.5) 50%,
+      rgba(168, 85, 247, 0.5) 65%,
+      rgba(168, 85, 247, 0.3) 80%,
+      transparent);
+  filter: blur(0.5px);
+  border-radius: 50%;
+}
+
+/* ============================================
    GLASS CARDS - Clean with glow borders
    ============================================ */
 
@@ -275,27 +462,50 @@ body {
 }
 
 /* ============================================
-   NAVBAR - Floating with blur
+   NAVBAR - Pill/Capsule Shape (Centered Float)
    ============================================ */
 
-.navbar {
+/* Navbar wrapper - full width positioning */
+.navbar-wrapper {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 100;
-  padding: 18px 48px;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  padding: 16px 24px;
+  pointer-events: none;
+  transition: padding 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.navbar-wrapper-scrolled {
+  padding: 10px 24px;
+}
+
+/* Navbar pill container */
+.navbar {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 10px 28px;
+  background: rgba(8, 8, 12, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+  pointer-events: auto;
   transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+  box-shadow:
+    0 4px 30px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .navbar-scrolled {
-  padding: 12px 48px;
-  background: rgba(0, 0, 0, 0.9);
-  border-bottom-color: rgba(78, 205, 196, 0.1);
+  padding: 8px 24px;
+  background: rgba(5, 5, 8, 0.95);
+  border-color: rgba(78, 205, 196, 0.08);
+  box-shadow:
+    0 8px 40px rgba(0, 0, 0, 0.5),
+    0 0 60px rgba(78, 205, 196, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .nav-link {

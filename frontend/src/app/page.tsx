@@ -13,6 +13,7 @@ import {
   Zap,
   Activity,
 } from "lucide-react";
+import { useState, useEffect } from "react";
 
 const modules = [
   {
@@ -90,14 +91,68 @@ const itemVariants: Variants = {
   },
 };
 
+// Generate stars with random positions and properties
+function generateStars(count: number) {
+  const sizes = ['star-tiny', 'star-small', 'star-medium', 'star-large', 'star-bright'];
+  const sizeWeights = [0.35, 0.3, 0.2, 0.1, 0.05]; // More small stars, fewer bright ones
+
+  const stars = [];
+  for (let i = 0; i < count; i++) {
+    // Weighted random size selection
+    const rand = Math.random();
+    let cumulative = 0;
+    let sizeClass = sizes[0];
+    for (let j = 0; j < sizeWeights.length; j++) {
+      cumulative += sizeWeights[j];
+      if (rand < cumulative) {
+        sizeClass = sizes[j];
+        break;
+      }
+    }
+
+    stars.push({
+      id: i,
+      left: `${Math.random() * 100}%`,
+      top: `${Math.random() * 100}%`,
+      sizeClass,
+      twinkleDuration: `${2 + Math.random() * 4}s`,
+      twinkleDelay: `${Math.random() * 5}s`,
+      opacity: sizeClass === 'star-tiny' ? 0.3 : sizeClass === 'star-small' ? 0.5 : sizeClass === 'star-medium' ? 0.7 : sizeClass === 'star-large' ? 0.85 : 1,
+    });
+  }
+  return stars;
+}
+
 export default function HomePage() {
+  // Generate stars only on client-side to avoid hydration mismatch
+  const [stars, setStars] = useState<ReturnType<typeof generateStars>>([]);
+
+  useEffect(() => {
+    setStars(generateStars(100));
+  }, []);
+
   return (
     <div className="min-h-screen relative">
-      {/* Ambient Glow Orbs */}
-      <div className="bg-orbs">
-        <div className="orb orb-1" />
-        <div className="orb orb-2" />
-        <div className="orb orb-3" />
+      {/* Space Background - Hero Only */}
+      <div className="hero-space-bg">
+        <div className="space-gradient" />
+        <div className="space-haze" />
+        <div className="stars-container">
+          {stars.map((star) => (
+            <div
+              key={star.id}
+              className={`star ${star.sizeClass}`}
+              style={{
+                left: star.left,
+                top: star.top,
+                '--twinkle-duration': star.twinkleDuration,
+                '--twinkle-delay': star.twinkleDelay,
+                '--star-opacity': star.opacity,
+              } as React.CSSProperties}
+            />
+          ))}
+        </div>
+        <div className="planet-horizon" />
       </div>
 
       {/* Hero Section */}
