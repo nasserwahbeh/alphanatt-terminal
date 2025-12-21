@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Layers, ArrowLeft, RefreshCw, TrendingUp, TrendingDown, Minus, Scale } from "lucide-react";
+import { Layers, ArrowLeft, RefreshCw, TrendingUp, TrendingDown, Minus, Scale, Maximize2, Minimize2 } from "lucide-react";
 import Link from "next/link";
 import {
     ComposedChart,
@@ -54,6 +54,7 @@ export default function CompositeFairValuePage() {
     const [data, setData] = useState<CompositeFairValueData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
@@ -488,6 +489,81 @@ export default function CompositeFairValuePage() {
                         </motion.div>
 
                         {/* Main Composite Chart */}
+                        {isFullscreen && (
+                            <div 
+                                className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col"
+                                onClick={(e) => {
+                                    if (e.target === e.currentTarget) setIsFullscreen(false);
+                                }}
+                            >
+                                {/* Fullscreen Header */}
+                                <div className="flex items-center justify-between p-4 border-b border-white/10">
+                                    <div className="flex items-center gap-3">
+                                        <h3 className="text-lg font-semibold text-white">Fair Value Chart</h3>
+                                        <div className="flex items-center gap-4 text-xs">
+                                            <div className="flex items-center gap-1">
+                                                <div className="w-4 h-0.5 bg-white" />
+                                                <span className="text-slate-400">BTC Price</span>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <div className="w-4 h-0.5 bg-purple-500" />
+                                                <span className="text-slate-400">Fair Value</span>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <div className="w-4 h-0.5 bg-pink-500/30" />
+                                                <span className="text-slate-400">±1σ</span>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <div className="w-4 h-0.5 bg-pink-500/60" />
+                                                <span className="text-slate-400">±2σ</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button
+                                        onClick={() => setIsFullscreen(false)}
+                                        className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all"
+                                        title="Exit Fullscreen"
+                                    >
+                                        <Minimize2 className="w-5 h-5 text-slate-300" />
+                                    </button>
+                                </div>
+                                
+                                {/* Fullscreen Chart */}
+                                <div className="flex-1 p-4 relative">
+                                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                                        <span className="text-[120px] font-bold text-white/[0.02] tracking-wider">
+                                            AlphaNatt
+                                        </span>
+                                    </div>
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <ComposedChart data={data.chart_data}>
+                                            <XAxis
+                                                dataKey="date"
+                                                stroke="#475569"
+                                                fontSize={12}
+                                                tickFormatter={(value) => value.slice(0, 7)}
+                                                interval="preserveStartEnd"
+                                            />
+                                            <YAxis
+                                                stroke="#475569"
+                                                fontSize={12}
+                                                scale="log"
+                                                domain={["auto", "auto"]}
+                                                tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`}
+                                            />
+                                            <Tooltip content={<CustomTooltip />} />
+                                            <Line type="monotone" dataKey="upper_2" stroke="#ec4899" strokeWidth={1.5} strokeOpacity={0.6} strokeDasharray="4 4" dot={false} />
+                                            <Line type="monotone" dataKey="lower_2" stroke="#22d3ee" strokeWidth={1.5} strokeOpacity={0.6} strokeDasharray="4 4" dot={false} />
+                                            <Line type="monotone" dataKey="upper" stroke="#ec4899" strokeWidth={1} strokeOpacity={0.3} strokeDasharray="2 2" dot={false} />
+                                            <Line type="monotone" dataKey="lower" stroke="#22d3ee" strokeWidth={1} strokeOpacity={0.3} strokeDasharray="2 2" dot={false} />
+                                            <Line type="monotone" dataKey="fair_value" stroke="#a855f7" strokeWidth={2.5} dot={false} />
+                                            <Line type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={2.5} dot={false} />
+                                        </ComposedChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                        )}
+                        
                         <div className="glass-card p-4 relative overflow-hidden">
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
                                 <span className="text-[60px] font-bold text-white/[0.02] tracking-wider">
@@ -514,6 +590,13 @@ export default function CompositeFairValuePage() {
                                         <div className="w-3 h-0.5 bg-pink-500/60" />
                                         <span className="text-slate-400">±2σ</span>
                                     </div>
+                                    <button
+                                        onClick={() => setIsFullscreen(true)}
+                                        className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all ml-2"
+                                        title="View Fullscreen"
+                                    >
+                                        <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-purple-400" />
+                                    </button>
                                 </div>
                             </div>
 
