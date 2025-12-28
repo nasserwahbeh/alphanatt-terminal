@@ -887,3 +887,84 @@ body {
 .border-glow {
   box-shadow: var(--glow-turquoise);
 }
+
+/* ============================================
+   CHARTS LAYOUT - Sidebar + Content
+   ============================================ */
+
+.charts-layout {
+  display: flex;
+  min-height: calc(100vh - 80px);
+  position: relative;
+}
+
+.charts-sidebar {
+  position: fixed;
+  top: 80px;
+  left: 0;
+  width: 220px;
+  height: calc(100vh - 80px);
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-right: 1px solid rgba(78, 205, 196, 0.1);
+  display: flex;
+  flex-direction: column;
+  z-index: 40;
+  overflow: hidden;
+}
+
+.charts-content {
+  flex: 1;
+  margin-left: 220px;
+  min-height: calc(100vh - 80px);
+  background: var(--bg-primary);
+}
+
+/* Sidebar Item Styling */
+.chart-sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+  cursor: pointer;
+}
+
+.chart-sidebar-item:hover {
+  background: rgba(78, 205, 196, 0.06);
+}
+
+.chart-sidebar-item:hover span {
+  color: var(--accent-turquoise);
+}
+
+.chart-sidebar-item-active {
+  background: rgba(78, 205, 196, 0.1);
+  border: 1px solid rgba(78, 205, 196, 0.2);
+  box-shadow: 0 0 20px rgba(78, 205, 196, 0.1);
+}
+
+.chart-sidebar-item-active span {
+  color: white !important;
+}
+
+/* Mobile responsive */
+@media (max-width: 1023px) {
+  .charts-sidebar {
+    position: fixed;
+    left: 0;
+    top: 80px;
+    z-index: 50;
+    transform: translateX(-100%);
+  }
+
+  .charts-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .charts-content {
+    margin-left: 0;
+  }
+}

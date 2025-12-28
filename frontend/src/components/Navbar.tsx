@@ -20,11 +20,8 @@ import {
 const navItems = [
     { name: "EMRS", href: "/emrs", icon: TrendingUp },
     { name: "DCA Engine", href: "/dca", icon: Target },
-    { name: "Fair Value Model", href: "/composite-fair-value", icon: Layers },
-    { name: "Liquidation Heatmaps", href: "/liquidation", icon: Flame },
-    { name: "IV Heatmap", href: "/iv-heatmap", icon: Activity },
-    { name: "Seasonality", href: "/seasonality", icon: Calendar },
-    { name: "Metrics", href: "/metrics", icon: BarChart3 },
+    { name: "Fair Value", href: "/composite-fair-value", icon: Layers },
+    { name: "Charts", href: "/charts", icon: BarChart3 },
 ];
 
 export default function Navbar() {
