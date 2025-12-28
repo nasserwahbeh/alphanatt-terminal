@@ -15,7 +15,7 @@ import numpy as np
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
-from backend.services.coingecko_service import get_btc_price_history
+from services.coingecko_service import get_btc_price_history
 
 router = APIRouter()
 

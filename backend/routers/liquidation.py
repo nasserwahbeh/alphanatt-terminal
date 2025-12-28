@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 try:
-    from backend.services.coingecko_service import get_ohlc_data
+    from services.coingecko_service import get_ohlc_data
     HAS_COINGECKO = True
 except ImportError:
     HAS_COINGECKO = False

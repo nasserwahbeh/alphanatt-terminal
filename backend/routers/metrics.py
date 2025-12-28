@@ -30,11 +30,11 @@ import numpy as np
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
-from backend.services.coingecko_service import get_btc_price_history, get_top_coins_prices
+from services.coingecko_service import get_btc_price_history, get_top_coins_prices
 
 # Import BGeometrics service
 try:
-    from backend.services.bgeometrics_service import (
+    from services.bgeometrics_service import (
         get_sopr, get_mvrv_zscore, get_nupl, get_rhodl_ratio,
         get_funding_rate, get_puell_multiple, get_reserve_risk
     )
