@@ -32,8 +32,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# CoinGecko Pro API base URL
-BASE_URL = "https://pro-api.coingecko.com/api/v3"
+# CoinGecko API base URLs
+PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3"
+FREE_BASE_URL = "https://api.coingecko.com/api/v3"
 
 # Default database location (same directory as this file when running in backend)
 DEFAULT_DB_PATH = Path(__file__).parent / "coingecko_cache.db"
@@ -117,15 +118,23 @@ class CoinGeckoClient:
         Args:
             db_path: Path to SQLite database. Defaults to backend/coingecko_cache.db
             api_key: CoinGecko Pro API key. Defaults to COINGECKO_API_KEY env var.
+                     If not provided, uses free tier with lower rate limits.
         """
         self.api_key = api_key or os.getenv("COINGECKO_API_KEY")
-        if not self.api_key:
-            raise ValueError("COINGECKO_API_KEY environment variable not set")
+        
+        # Use Pro or Free API based on whether key is available
+        if self.api_key:
+            self.base_url = PRO_BASE_URL
+            self.rate_limiter = RateLimiter(max_requests=250, per_seconds=60)
+            print("CoinGecko: Using Pro API with key")
+        else:
+            self.base_url = FREE_BASE_URL
+            self.rate_limiter = RateLimiter(max_requests=10, per_seconds=60)  # Free tier limit
+            print("CoinGecko: Using Free API (no key provided)")
         
         self.db_path = Path(db_path) if db_path else DEFAULT_DB_PATH
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         
-        self.rate_limiter = RateLimiter(max_requests=250, per_seconds=60)
         self._init_database()
     
     def _init_database(self):
@@ -169,11 +178,12 @@ class CoinGeckoClient:
         """Make a rate-limited request to the CoinGecko API."""
         self.rate_limiter.wait_if_needed()
         
-        url = f"{BASE_URL}{endpoint}"
-        headers = {
-            "x-cg-pro-api-key": self.api_key,
-            "Accept": "application/json"
-        }
+        url = f"{self.base_url}{endpoint}"
+        headers = {"Accept": "application/json"}
+        
+        # Add API key header only if using Pro API
+        if self.api_key:
+            headers["x-cg-pro-api-key"] = self.api_key
         
         try:
             response = requests.get(url, headers=headers, params=params, timeout=30)
@@ -203,11 +213,14 @@ class CoinGeckoClient:
         Returns:
             DataFrame with columns: timestamp, price, market_cap, volume
         """
+        # Convert date strings to Unix timestamps (required by CoinGecko API)
+        start_dt = datetime.strptime(start_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        end_dt = datetime.strptime(end_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        
         params = {
             "vs_currency": "usd",
-            "from": start_date,
-            "to": end_date,
-            "interval": "daily"
+            "from": int(start_dt.timestamp()),
+            "to": int(end_dt.timestamp()),
         }
         
         print(f"  Fetching {coin_id} from {start_date} to {end_date}...")
