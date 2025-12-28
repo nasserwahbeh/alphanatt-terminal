@@ -13,6 +13,7 @@ import numpy as np
 
 # Use CoinGecko for price data
 import sys
+import os
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from services.coingecko_service import get_btc_price_history
@@ -40,11 +41,21 @@ class DCAResponse(BaseModel):
 def get_bitcoin_data(days: int = 1500) -> pd.DataFrame:
     """Fetch Bitcoin price data from CoinGecko."""
     try:
+        print(f"DCA: Fetching {days} days of BTC data from CoinGecko...")
+        print(f"DCA: COINGECKO_API_KEY present: {bool(os.getenv('COINGECKO_API_KEY'))}")
+        
         df = get_btc_price_history(days=days)
+        
         if df.empty:
+            print("DCA: CoinGecko returned empty DataFrame!")
             raise HTTPException(status_code=500, detail="No BTC data available")
+        
+        print(f"DCA: Got {len(df)} data points from CoinGecko")
         return df
+    except HTTPException:
+        raise
     except Exception as e:
+        print(f"DCA: Error fetching BTC data: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to fetch BTC data: {str(e)}")
 
 

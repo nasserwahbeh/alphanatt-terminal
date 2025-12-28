@@ -30,7 +30,16 @@ from typing import Optional, List, Dict, Any
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+# Load from .env file only if it exists (local development)
+# Railway sets env vars directly, so this won't interfere
+env_file = Path(__file__).parent.parent / ".env"
+if env_file.exists():
+    load_dotenv(env_file)
+else:
+    # Try current directory too (for when running directly from backend/)
+    local_env = Path(__file__).parent / ".env"
+    if local_env.exists():
+        load_dotenv(local_env)
 
 # CoinGecko API base URLs
 PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3"
