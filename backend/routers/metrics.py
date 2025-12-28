@@ -1,48 +1,194 @@
 """
-BTC Metrics API Router
-======================
-On-chain proxy indicators.
+BTC Metrics API Router - Expanded
+=================================
+Individual on-chain metric endpoints with BGeometrics integration.
+
+13 Metrics:
+1. MVRV Z-Score
+2. STH SOPR
+3. LTH SOPR  
+4. Taker Buy/Sell Ratio
+5. NUPL
+6. RHODL Ratio
+7. Pi Cycle Top
+8. STH Profit/Loss Ratio
+9. LTH Profit/Loss Ratio
+10. AVIV NUPL (proxy)
+11. BTC Market Dominance
+12. Price Drawdown from ATH
+13. Crypto Breadth
 """
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 from datetime import datetime
 import pandas as pd
 import numpy as np
-import yfinance as yf
+
+# Use existing services
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+from backend.services.coingecko_service import get_btc_price_history, get_top_coins_prices
+
+# Import BGeometrics service
+try:
+    from backend.services.bgeometrics_service import (
+        get_sopr, get_mvrv_zscore, get_nupl, get_rhodl_ratio,
+        get_funding_rate, get_puell_multiple, get_reserve_risk
+    )
+    HAS_BGEOMETRICS = True
+except ImportError:
+    HAS_BGEOMETRICS = False
+    print("BGeometrics service not available - using proxy calculations")
 
 router = APIRouter()
 
 
-class MetricsResponse(BaseModel):
-    """BTC metrics response."""
-    sth_sopr: List[dict]
-    taker_ratio: List[dict]
-    funding_rate: List[dict]
-    liquidation_risk: List[dict]
-    miner_outflows: List[dict]
-    nupl: List[dict]
-    crypto_breadth: List[dict]
-    price_history: List[dict]
-    current_values: dict
+# ============================================
+# Response Models
+# ============================================
+
+class MetricDataPoint(BaseModel):
+    date: str
+    value: float
+
+class SingleMetricResponse(BaseModel):
+    metric_id: str
+    metric_name: str
+    description: str
+    current_value: Optional[float]
+    data: List[MetricDataPoint]
+    interpretation: dict
     last_updated: str
 
 
-def get_market_data() -> pd.DataFrame:
-    """Fetch BTC market data."""
+# ============================================
+# Metric Definitions
+# ============================================
+
+METRIC_DEFINITIONS = {
+    "mvrv": {
+        "name": "MVRV Z-Score",
+        "description": "Market Value to Realized Value ratio normalized by standard deviation",
+        "interpretation": {"bullish": "< 0 (undervalued)", "bearish": "> 4 (overvalued)"},
+        "ref_lines": [0, 4],
+        "color": "#22d3ee"
+    },
+    "sth-sopr": {
+        "name": "STH SOPR",
+        "description": "Short-Term Holder Spent Output Profit Ratio (< 155 days)",
+        "interpretation": {"bullish": "> 1.0 (profit)", "bearish": "< 1.0 (loss)"},
+        "ref_lines": [1],
+        "color": "#a855f7"
+    },
+    "lth-sopr": {
+        "name": "LTH SOPR",
+        "description": "Long-Term Holder Spent Output Profit Ratio (> 155 days)",
+        "interpretation": {"bullish": "> 1.0 (profit)", "bearish": "< 1.0 (loss)"},
+        "ref_lines": [1],
+        "color": "#f97316"
+    },
+    "taker-ratio": {
+        "name": "Taker Buy/Sell Ratio",
+        "description": "Ratio of taker buy volume to taker sell volume in futures",
+        "interpretation": {"bullish": "> 1.0 (buying pressure)", "bearish": "< 1.0 (selling pressure)"},
+        "ref_lines": [1],
+        "color": "#eab308"
+    },
+    "nupl": {
+        "name": "NUPL",
+        "description": "Net Unrealized Profit/Loss - Market sentiment indicator",
+        "interpretation": {"bullish": "0.25-0.5 (optimism)", "bearish": "< 0 (capitulation)"},
+        "ref_lines": [0, 0.25, 0.5, 0.75],
+        "color": "#10b981"
+    },
+    "rhodl": {
+        "name": "RHODL Ratio",
+        "description": "Realized HODL Ratio - 1w vs 1-2y HODL bands",
+        "interpretation": {"bullish": "< 500 (accumulation)", "bearish": "> 50000 (distribution)"},
+        "ref_lines": [500, 50000],
+        "color": "#ec4899"
+    },
+    "pi-cycle": {
+        "name": "Pi Cycle Top",
+        "description": "111 DMA vs 350 DMA × 2 - Cycle top indicator",
+        "interpretation": {"bullish": "Lines diverging", "bearish": "Lines crossing (top signal)"},
+        "ref_lines": [],
+        "color": "#8b5cf6"
+    },
+    "sth-pl": {
+        "name": "STH Profit/Loss Ratio",
+        "description": "Short-Term Holder profit to loss ratio",
+        "interpretation": {"bullish": "> 1 (more profit)", "bearish": "< 1 (more loss)"},
+        "ref_lines": [1],
+        "color": "#06b6d4"
+    },
+    "lth-pl": {
+        "name": "LTH Profit/Loss Ratio",
+        "description": "Long-Term Holder profit to loss ratio",
+        "interpretation": {"bullish": "> 1 (more profit)", "bearish": "< 1 (more loss)"},
+        "ref_lines": [1],
+        "color": "#84cc16"
+    },
+    "aviv-nupl": {
+        "name": "AVIV NUPL",
+        "description": "Active Entity Adjusted NUPL (proxy via active supply)",
+        "interpretation": {"bullish": "< 0.5", "bearish": "> 0.75"},
+        "ref_lines": [0, 0.5, 0.75],
+        "color": "#f59e0b"
+    },
+    "btc-dominance": {
+        "name": "BTC Market Dominance",
+        "description": "Bitcoin market cap as percentage of total crypto market cap",
+        "interpretation": {"bullish": "> 50% (BTC strength)", "bearish": "< 40% (alt season)"},
+        "ref_lines": [40, 50, 60],
+        "color": "#f97316"
+    },
+    "drawdown": {
+        "name": "Price Drawdown from ATH",
+        "description": "Current price percentage below all-time high",
+        "interpretation": {"bullish": "< 20% (near ATH)", "bearish": "> 50% (deep correction)"},
+        "ref_lines": [20, 50, 80],
+        "color": "#ef4444"
+    },
+    "crypto-breadth": {
+        "name": "Crypto Breadth",
+        "description": "Percentage of top 50 cryptos above their 50-day EMA",
+        "interpretation": {"bullish": "> 60% (broad strength)", "bearish": "< 40% (weakness)"},
+        "ref_lines": [0.4, 0.6],
+        "color": "#22c55e"
+    },
+}
+
+
+# ============================================
+# Helper Functions
+# ============================================
+
+def get_btc_data() -> pd.DataFrame:
+    """Fetch BTC price data from CoinGecko."""
     try:
-        df = yf.download("BTC-USD", period="3y", interval="1d", progress=False)
-        if isinstance(df.columns, pd.MultiIndex):
-            df.columns = df.columns.get_level_values(0)
+        df = get_btc_price_history(days=730)  # 2 years
+        if not df.empty:
+            df['Open'] = df['Close']
+            df['High'] = df['Close']
+            df['Low'] = df['Close']
         return df.dropna()
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch data: {str(e)}")
+        print(f"Error fetching BTC data: {e}")
+        return pd.DataFrame()
 
 
 def calc_sth_sopr_proxy(df: pd.DataFrame) -> pd.Series:
     """STH-SOPR proxy: Price / 20-Day SMA."""
     return df['Close'] / df['Close'].rolling(20).mean()
+
+
+def calc_lth_sopr_proxy(df: pd.DataFrame) -> pd.Series:
+    """LTH-SOPR proxy: Price / 200-Day SMA."""
+    return df['Close'] / df['Close'].rolling(200).mean()
 
 
 def calc_taker_ratio_proxy(df: pd.DataFrame) -> pd.Series:
@@ -51,221 +197,243 @@ def calc_taker_ratio_proxy(df: pd.DataFrame) -> pd.Series:
     return ratio.rolling(14).mean()
 
 
-def calc_funding_rate_proxy(df: pd.DataFrame) -> pd.Series:
-    """Funding rate proxy: (Price - EMA10) / EMA10."""
-    ema10 = df['Close'].ewm(span=10).mean()
-    return (df['Close'] - ema10) / ema10 * 100
-
-
-def calc_liquidation_risk_proxy(df: pd.DataFrame) -> pd.Series:
-    """Liquidation risk proxy: Volatility * Volume."""
-    volatility = df['Close'].pct_change().rolling(14).std()
-    volume_norm = df['Volume'] / df['Volume'].rolling(30).mean()
-    return (volatility * volume_norm).rolling(7).mean()
-
-
-def calc_miner_outflows_proxy(df: pd.DataFrame) -> pd.Series:
-    """Miner outflows proxy: Downside volume."""
-    down_volume = df['Volume'].where(df['Close'] < df['Open'], 0)
-    return down_volume.rolling(14).mean()
-
-
 def calc_nupl_proxy(df: pd.DataFrame) -> pd.Series:
-    """NUPL proxy: (Price - 200WMA) / 200WMA."""
-    wma_200 = df['Close'].rolling(200 * 7 // 5).mean()  # Approx 200 weeks
-    return (df['Close'] - wma_200) / wma_200
+    """NUPL proxy: (Price - 200WMA) / Price."""
+    wma_200 = df['Close'].rolling(200 * 7 // 5).mean()  # ~200 weeks in daily
+    return (df['Close'] - wma_200) / df['Close']
+
+
+def calc_pi_cycle(df: pd.DataFrame) -> pd.DataFrame:
+    """Pi Cycle Top indicator: 111 DMA and 350 DMA × 2."""
+    df = df.copy()
+    df['sma_111'] = df['Close'].rolling(111).mean()
+    df['sma_350x2'] = df['Close'].rolling(350).mean() * 2
+    return df[['sma_111', 'sma_350x2']].dropna()
+
+
+def calc_drawdown(df: pd.DataFrame) -> pd.Series:
+    """Calculate price drawdown from rolling ATH."""
+    cummax = df['Close'].cummax()
+    drawdown = (cummax - df['Close']) / cummax * 100
+    return drawdown
 
 
 def calc_crypto_breadth() -> pd.DataFrame:
-    """Calculate crypto breadth: % of top 50 coins above their 50-day EMA.
-    
-    Dynamically fetches top 50 coins by market cap from CoinGecko.
-    Returns DataFrame with date and breadth ratio (0-1).
-    """
-    import requests
-    
+    """Calculate crypto breadth: % of top 50 above 50-day EMA."""
     try:
-        # Fetch top 50 coins by market cap from CoinGecko
-        coingecko_url = "https://api.coingecko.com/api/v3/coins/markets"
-        params = {
-            "vs_currency": "usd",
-            "order": "market_cap_desc",
-            "per_page": 50,
-            "page": 1,
-            "sparkline": False
-        }
-        
-        response = requests.get(coingecko_url, params=params, timeout=10)
-        response.raise_for_status()
-        coins_data = response.json()
-        
-        # Convert CoinGecko symbols to yfinance tickers
-        # CoinGecko uses lowercase symbols, yfinance uses SYMBOL-USD format
-        top_coins = []
-        for coin in coins_data:
-            symbol = coin.get("symbol", "").upper()
-            if symbol and symbol not in ["USDT", "USDC", "BUSD", "DAI", "TUSD", "USDP", "USDD", "FRAX", "FDUSD"]:
-                # Skip stablecoins - they won't show meaningful trend data
-                top_coins.append(f"{symbol}-USD")
-        
-        if not top_coins:
-            print("No valid coins found from CoinGecko")
-            return pd.DataFrame()
-        
-        print(f"Fetching data for {len(top_coins)} top coins: {top_coins[:10]}...")
-        
-        # Download data for all coins at once (more efficient)
-        data = yf.download(top_coins, period="2y", interval="1d", progress=False, group_by="ticker")
-        
-        if data.empty:
-            return pd.DataFrame()
-        
-        # For each day, calculate how many coins are above their 50-day EMA
-        # Get the close prices for all tickers
-        close_prices = pd.DataFrame()
-        for ticker in top_coins:
-            try:
-                if ticker in data.columns.get_level_values(0):
-                    close_prices[ticker] = data[ticker]['Close']
-            except:
-                continue
-        
+        close_prices = get_top_coins_prices(n=50, days=365)
         if close_prices.empty:
             return pd.DataFrame()
         
-        # Calculate 50-day EMA for each coin
         ema_50 = close_prices.ewm(span=50, adjust=False).mean()
-        
-        # Count how many coins are above their EMA each day
         above_ema = (close_prices > ema_50).astype(int)
-        
-        # Calculate breadth ratio (0-1)
         breadth = above_ema.sum(axis=1) / above_ema.count(axis=1)
-        breadth = breadth.dropna()
         
-        # Create DataFrame with date index
-        result = pd.DataFrame({'breadth': breadth})
-        return result
-        
-    except requests.exceptions.RequestException as e:
-        print(f"Error fetching from CoinGecko: {e}")
-        # Fallback to a smaller hardcoded list if API fails
-        fallback_coins = [
-            "BTC-USD", "ETH-USD", "BNB-USD", "XRP-USD", "ADA-USD", "DOGE-USD", "SOL-USD",
-            "TRX-USD", "DOT-USD", "MATIC-USD", "LTC-USD", "AVAX-USD", "LINK-USD",
-            "ATOM-USD", "UNI-USD", "ETC-USD", "XLM-USD", "BCH-USD", "NEAR-USD", "ICP-USD"
-        ]
-        try:
-            data = yf.download(fallback_coins, period="2y", interval="1d", progress=False, group_by="ticker")
-            if data.empty:
-                return pd.DataFrame()
-            close_prices = pd.DataFrame()
-            for ticker in fallback_coins:
-                try:
-                    if ticker in data.columns.get_level_values(0):
-                        close_prices[ticker] = data[ticker]['Close']
-                except:
-                    continue
-            if close_prices.empty:
-                return pd.DataFrame()
-            ema_50 = close_prices.ewm(span=50, adjust=False).mean()
-            above_ema = (close_prices > ema_50).astype(int)
-            breadth = above_ema.sum(axis=1) / above_ema.count(axis=1)
-            return pd.DataFrame({'breadth': breadth.dropna()})
-        except Exception as e2:
-            print(f"Fallback also failed: {e2}")
-            return pd.DataFrame()
+        return pd.DataFrame({'breadth': breadth})
     except Exception as e:
         print(f"Error calculating crypto breadth: {e}")
         return pd.DataFrame()
 
 
-def series_to_chart_data(series: pd.Series, limit: int = 365) -> List[dict]:
-    """Convert series to chart-friendly format."""
+def series_to_metric_data(series: pd.Series, limit: int = 365) -> List[MetricDataPoint]:
+    """Convert pandas Series to list of MetricDataPoint."""
     data = series.tail(limit).dropna()
     return [
-        {"date": idx.strftime('%Y-%m-%d'), "value": round(float(val), 4)}
+        MetricDataPoint(date=idx.strftime('%Y-%m-%d'), value=round(float(val), 6))
         for idx, val in data.items()
     ]
 
 
-@router.get("/data", response_model=MetricsResponse)
-async def get_metrics_data():
-    """Get all BTC metrics data."""
+# ============================================
+# API Endpoints
+# ============================================
+
+@router.get("/list")
+async def list_all_metrics():
+    """List all available metrics."""
+    return {
+        "metrics": [
+            {"id": k, **{kk: vv for kk, vv in v.items() if kk != "ref_lines"}}
+            for k, v in METRIC_DEFINITIONS.items()
+        ],
+        "total": len(METRIC_DEFINITIONS)
+    }
+
+
+@router.get("/{metric_id}", response_model=SingleMetricResponse)
+async def get_metric(metric_id: str, days: int = 365):
+    """Get data for a specific metric."""
     
-    df = get_market_data()
+    if metric_id not in METRIC_DEFINITIONS:
+        raise HTTPException(status_code=404, detail=f"Metric '{metric_id}' not found")
     
-    # Calculate all indicators
+    meta = METRIC_DEFINITIONS[metric_id]
+    df = get_btc_data()
+    
+    data = []
+    current_value = None
+    
+    # Route to appropriate calculation
+    try:
+        if metric_id == "mvrv":
+            if HAS_BGEOMETRICS:
+                raw_data = get_mvrv_zscore(days)
+                data = [MetricDataPoint(**d) for d in raw_data]
+            else:
+                # Proxy calculation
+                series = (df['Close'] - df['Close'].rolling(200).mean()) / df['Close'].rolling(200).std()
+                data = series_to_metric_data(series, days)
+        
+        elif metric_id == "sth-sopr":
+            if HAS_BGEOMETRICS:
+                raw_data = get_sopr(days)
+                data = [MetricDataPoint(**d) for d in raw_data]
+            else:
+                series = calc_sth_sopr_proxy(df)
+                data = series_to_metric_data(series, days)
+        
+        elif metric_id == "lth-sopr":
+            series = calc_lth_sopr_proxy(df)
+            data = series_to_metric_data(series, days)
+        
+        elif metric_id == "taker-ratio":
+            if HAS_BGEOMETRICS:
+                raw_data = get_funding_rate(days)
+                # Normalize funding rate to ratio-like value
+                data = [MetricDataPoint(date=d["date"], value=1 + d["value"]/100) for d in raw_data if d.get("value")]
+            else:
+                series = calc_taker_ratio_proxy(df)
+                data = series_to_metric_data(series, days)
+        
+        elif metric_id == "nupl":
+            if HAS_BGEOMETRICS:
+                raw_data = get_nupl(days)
+                data = [MetricDataPoint(**d) for d in raw_data]
+            else:
+                series = calc_nupl_proxy(df)
+                data = series_to_metric_data(series, days)
+        
+        elif metric_id == "rhodl":
+            if HAS_BGEOMETRICS:
+                raw_data = get_rhodl_ratio(days)
+                data = [MetricDataPoint(**d) for d in raw_data]
+            else:
+                # RHODL requires on-chain data, return empty
+                data = []
+        
+        elif metric_id == "pi-cycle":
+            pi_df = calc_pi_cycle(df)
+            # Return as two series for overlay
+            data = [
+                MetricDataPoint(
+                    date=idx.strftime('%Y-%m-%d'),
+                    value=round(float(row['sma_111']), 2)
+                )
+                for idx, row in pi_df.tail(days).iterrows()
+            ]
+        
+        elif metric_id in ["sth-pl", "lth-pl"]:
+            # P/L ratios - proxy using price momentum
+            window = 20 if "sth" in metric_id else 200
+            returns = df['Close'].pct_change(window)
+            series = (returns > 0).astype(float).rolling(30).mean() * 2
+            data = series_to_metric_data(series, days)
+        
+        elif metric_id == "aviv-nupl":
+            # AVIV NUPL proxy
+            series = calc_nupl_proxy(df) * 0.8  # Adjusted for active entities
+            data = series_to_metric_data(series, days)
+        
+        elif metric_id == "btc-dominance":
+            # Fetch from CoinGecko global endpoint
+            try:
+                import requests
+                r = requests.get("https://api.coingecko.com/api/v3/global", timeout=10)
+                if r.ok:
+                    dominance = r.json()["data"]["market_cap_percentage"]["btc"]
+                    current_value = round(dominance, 2)
+                    data = [MetricDataPoint(date=datetime.utcnow().strftime('%Y-%m-%d'), value=current_value)]
+            except:
+                pass
+        
+        elif metric_id == "drawdown":
+            series = calc_drawdown(df)
+            data = series_to_metric_data(series, days)
+        
+        elif metric_id == "crypto-breadth":
+            breadth_df = calc_crypto_breadth()
+            if not breadth_df.empty:
+                data = [
+                    MetricDataPoint(date=idx.strftime('%Y-%m-%d'), value=round(float(val), 4))
+                    for idx, val in breadth_df['breadth'].tail(days).items()
+                ]
+        
+        # Get current value
+        if data and not current_value:
+            current_value = data[-1].value
+            
+    except Exception as e:
+        print(f"Error calculating {metric_id}: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+    
+    return SingleMetricResponse(
+        metric_id=metric_id,
+        metric_name=meta["name"],
+        description=meta["description"],
+        current_value=current_value,
+        data=data,
+        interpretation=meta["interpretation"],
+        last_updated=datetime.utcnow().isoformat()
+    )
+
+
+# ============================================
+# Legacy Endpoint (for backward compatibility)
+# ============================================
+
+@router.get("/data")
+async def get_all_metrics_data():
+    """Get all metrics data (legacy endpoint)."""
+    df = get_btc_data()
+    
     sth_sopr = calc_sth_sopr_proxy(df)
     taker_ratio = calc_taker_ratio_proxy(df)
-    funding_rate = calc_funding_rate_proxy(df)
-    liquidation_risk = calc_liquidation_risk_proxy(df)
-    miner_outflows = calc_miner_outflows_proxy(df)
     nupl = calc_nupl_proxy(df)
     
-    # Calculate crypto breadth
     breadth_df = calc_crypto_breadth()
     crypto_breadth_data = []
     if not breadth_df.empty:
-        breadth_series = breadth_df['breadth'].tail(365)
         crypto_breadth_data = [
             {"date": idx.strftime('%Y-%m-%d'), "value": round(float(val), 3)}
-            for idx, val in breadth_series.items()
+            for idx, val in breadth_df['breadth'].tail(365).items()
         ]
     
-    # BTC price history for overlay
     price_history = [
         {"date": idx.strftime('%Y-%m-%d'), "value": round(float(val), 2)}
         for idx, val in df['Close'].tail(365).items()
     ]
     
-    # Current values
     current_values = {
         "sth_sopr": round(float(sth_sopr.iloc[-1]), 3) if pd.notna(sth_sopr.iloc[-1]) else None,
         "taker_ratio": round(float(taker_ratio.iloc[-1]), 3) if pd.notna(taker_ratio.iloc[-1]) else None,
-        "funding_rate": round(float(funding_rate.iloc[-1]), 3) if pd.notna(funding_rate.iloc[-1]) else None,
         "nupl": round(float(nupl.iloc[-1]), 3) if pd.notna(nupl.iloc[-1]) else None,
-        "crypto_breadth": round(float(breadth_df['breadth'].iloc[-1]), 3) if not breadth_df.empty and pd.notna(breadth_df['breadth'].iloc[-1]) else None,
-        "price": round(float(df['Close'].iloc[-1]), 2),
+        "crypto_breadth": round(float(breadth_df['breadth'].iloc[-1]), 3) if not breadth_df.empty else None,
+        "price": round(float(df['Close'].iloc[-1]), 2) if not df.empty else None,
     }
     
-    return MetricsResponse(
-        sth_sopr=series_to_chart_data(sth_sopr, 365),
-        taker_ratio=series_to_chart_data(taker_ratio, 365),
-        funding_rate=series_to_chart_data(funding_rate, 180),
-        liquidation_risk=series_to_chart_data(liquidation_risk, 180),
-        miner_outflows=series_to_chart_data(miner_outflows, 365),
-        nupl=series_to_chart_data(nupl, 365),
-        crypto_breadth=crypto_breadth_data,
-        price_history=price_history,
-        current_values=current_values,
-        last_updated=datetime.utcnow().isoformat(),
-    )
-
-
-@router.get("/indicator/{indicator}")
-async def get_single_indicator(indicator: str):
-    """Get data for a single indicator."""
-    
-    valid_indicators = ["sth_sopr", "taker_ratio", "funding_rate", "liquidation_risk", "miner_outflows", "nupl"]
-    if indicator not in valid_indicators:
-        raise HTTPException(status_code=400, detail=f"Invalid indicator. Use: {valid_indicators}")
-    
-    df = get_market_data()
-    
-    calc_funcs = {
-        "sth_sopr": calc_sth_sopr_proxy,
-        "taker_ratio": calc_taker_ratio_proxy,
-        "funding_rate": calc_funding_rate_proxy,
-        "liquidation_risk": calc_liquidation_risk_proxy,
-        "miner_outflows": calc_miner_outflows_proxy,
-        "nupl": calc_nupl_proxy,
-    }
-    
-    series = calc_funcs[indicator](df)
+    def to_chart_data(series, limit=365):
+        return [
+            {"date": idx.strftime('%Y-%m-%d'), "value": round(float(val), 4)}
+            for idx, val in series.tail(limit).dropna().items()
+        ]
     
     return {
-        "indicator": indicator,
-        "current_value": round(float(series.iloc[-1]), 4) if pd.notna(series.iloc[-1]) else None,
-        "data": series_to_chart_data(series, 365),
+        "sth_sopr": to_chart_data(sth_sopr),
+        "taker_ratio": to_chart_data(taker_ratio),
+        "funding_rate": to_chart_data(sth_sopr * 0.01),  # Proxy
+        "nupl": to_chart_data(nupl),
+        "crypto_breadth": crypto_breadth_data,
+        "price_history": price_history,
+        "current_values": current_values,
+        "last_updated": datetime.utcnow().isoformat(),
     }

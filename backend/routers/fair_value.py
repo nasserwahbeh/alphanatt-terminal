@@ -10,9 +10,14 @@ from typing import List
 from datetime import datetime
 import pandas as pd
 import numpy as np
-import yfinance as yf
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import PolynomialFeatures
+
+# Use CoinGecko for price data
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+from backend.services.coingecko_service import get_btc_price_history
 
 router = APIRouter()
 
@@ -30,9 +35,9 @@ class FairValueResponse(BaseModel):
 
 
 def get_hybrid_data() -> pd.DataFrame:
-    """Fetch BTC price and M2 money supply data."""
+    """Fetch BTC price from CoinGecko and M2 money supply from Google Sheets."""
     try:
-        # M2 from Google Sheet
+        # M2 from Google Sheet (keep as is)
         sheet_url = "https://docs.google.com/spreadsheets/d/1QkEUXSVxPqBgEhNxtoKY7sra5yc1515WqydeFSg7ibQ/export?format=csv"
         m2_df = pd.read_csv(sheet_url)
         m2_df.columns = m2_df.columns.str.strip().str.lower()
@@ -43,12 +48,10 @@ def get_hybrid_data() -> pd.DataFrame:
         # Fallback: use synthetic M2 proxy
         m2_series = None
 
-    # BTC price
-    btc_df = yf.download("BTC-USD", period="10y", interval="1d", progress=False)
-    if isinstance(btc_df.columns, pd.MultiIndex):
-        btc_df.columns = btc_df.columns.get_level_values(0)
-    if btc_df.index.tz is not None:
-        btc_df.index = btc_df.index.tz_localize(None)
+    # BTC price from CoinGecko (Basic plan: max 2 years)
+    btc_df = get_btc_price_history(days=730)  # 2 years max for Basic plan
+    if btc_df.empty:
+        raise HTTPException(status_code=500, detail="Failed to fetch BTC data from CoinGecko")
 
     df = pd.DataFrame(index=btc_df.index)
     df["close"] = btc_df["Close"]

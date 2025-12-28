@@ -10,8 +10,13 @@ from typing import List
 from datetime import datetime
 import pandas as pd
 import numpy as np
-import yfinance as yf
 import calendar
+
+# Use CoinGecko for price data
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+from backend.services.coingecko_service import get_btc_price_history
 
 router = APIRouter()
 
@@ -25,15 +30,18 @@ class SeasonalityResponse(BaseModel):
 
 
 def get_btc_data() -> pd.DataFrame:
-    """Fetch historical BTC data."""
+    """Fetch historical BTC data from CoinGecko."""
     try:
-        df = yf.download("BTC-USD", period="max", interval="1d", progress=False)
-        if isinstance(df.columns, pd.MultiIndex):
-            df.columns = df.columns.get_level_values(0)
-        df = df[['Open', 'Close']].rename(columns={'Open': 'open', 'Close': 'close'})
-        return df
+        df = get_btc_price_history(days=730)  # 2 years max for Basic plan
+        if df.empty:
+            raise HTTPException(status_code=500, detail="No BTC data available from CoinGecko")
+        # CoinGecko only provides Close prices, so we duplicate for Open
+        df['open'] = df['Close']
+        df['close'] = df['Close']
+        return df[['open', 'close']]
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch data: {str(e)}")
+
 
 
 @router.get("/data", response_model=SeasonalityResponse)

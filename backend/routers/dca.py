@@ -10,7 +10,12 @@ from typing import List
 from datetime import datetime
 import pandas as pd
 import numpy as np
-import yfinance as yf
+
+# Use CoinGecko for price data
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+from backend.services.coingecko_service import get_btc_price_history
 
 router = APIRouter()
 
@@ -33,11 +38,11 @@ class DCAResponse(BaseModel):
 
 
 def get_bitcoin_data(days: int = 1500) -> pd.DataFrame:
-    """Fetch Bitcoin price data."""
+    """Fetch Bitcoin price data from CoinGecko."""
     try:
-        df = yf.download("BTC-USD", period=f"{days}d", interval="1d", progress=False)
-        if isinstance(df.columns, pd.MultiIndex):
-            df.columns = df.columns.get_level_values(0)
+        df = get_btc_price_history(days=days)
+        if df.empty:
+            raise HTTPException(status_code=500, detail="No BTC data available")
         return df
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch BTC data: {str(e)}")

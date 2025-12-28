@@ -2,6 +2,10 @@
 Liquidation Heatmap API Router
 CoinGlass-style liquidation heatmap with proper calculation
 Ported from original Streamlit implementation
+
+Data Sources:
+- CoinGecko: Daily data (1y, 2y timeframes)
+- ccxt: Sub-daily data (1d, 3d, 7d, 1m, 3m, 6m timeframes)
 """
 
 from fastapi import APIRouter, HTTPException, Query
@@ -13,19 +17,30 @@ import numpy as np
 import ccxt
 import time
 
+# Import CoinGecko service for daily data
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+try:
+    from backend.services.coingecko_service import get_ohlc_data
+    HAS_COINGECKO = True
+except ImportError:
+    HAS_COINGECKO = False
+
 router = APIRouter()
 
-# Timeframe configurations: (total_hours, ccxt_interval, resample_to_hours)
+# Timeframe configurations: (total_hours, ccxt_interval, resample_to_hours, use_coingecko)
+# CoinGecko OHLC only supports up to 180 days, so use for 1y with resampling
 TIMEFRAMES = {
-    "1d": (24, "5m", None),
-    "2d": (48, "15m", None),
-    "3d": (72, "15m", None),
-    "7d": (336, "30m", None),  # 1 week
-    "1m": (720, "1h", 2),
-    "3m": (2160, "1h", 6),
-    "6m": (4320, "1h", 12),
-    "1y": (8760, "1d", None),
-    "2y": (17520, "1d", 2),
+    "1d": (24, "5m", None, False),       # Sub-daily: use ccxt
+    "2d": (48, "15m", None, False),      # Sub-daily: use ccxt
+    "3d": (72, "15m", None, False),      # Sub-daily: use ccxt
+    "7d": (336, "30m", None, False),     # Sub-daily: use ccxt
+    "1m": (720, "1h", 2, False),         # Sub-daily: use ccxt
+    "3m": (2160, "1h", 6, False),        # Sub-daily: use ccxt
+    "6m": (4320, "1h", 12, False),       # Sub-daily: use ccxt
+    "1y": (8760, "1d", None, True),      # Daily: use CoinGecko (180 days)
+    "2y": (17520, "1d", 2, True),        # Daily: use CoinGecko (180 days, resampled)
 }
 
 # Symbol mapping
@@ -34,6 +49,14 @@ SYMBOLS = {
     "ETH": "ETH/USDT",
     "SOL": "SOL/USDT",
     "XRP": "XRP/USDT",
+}
+
+# CoinGecko coin ID mapping
+COINGECKO_IDS = {
+    "BTC": "bitcoin",
+    "ETH": "ethereum",
+    "SOL": "solana",
+    "XRP": "ripple",
 }
 
 
@@ -152,16 +175,20 @@ def fill_gaps(df: pd.DataFrame, freq: str) -> pd.DataFrame:
 
 
 def calculate_liquidation_heatmap(symbol: str, timeframe: str, price_buckets: int = 200) -> dict:
-    """Calculate liquidation heatmap - CoinGlass style."""
+    """Calculate liquidation heatmap - CoinGlass style.
+    
+    Uses CoinGecko for daily timeframes (1y, 2y) and ccxt for sub-daily.
+    """
     
     if timeframe not in TIMEFRAMES:
         timeframe = "7d"
     
-    total_hours, ccxt_tf, resample_hours = TIMEFRAMES[timeframe]
+    total_hours, ccxt_tf, resample_hours, use_coingecko = TIMEFRAMES[timeframe]
     
     # Clean symbol
     clean_symbol = symbol.replace("-USD", "").replace("/USDT", "").upper()
     ccxt_symbol = SYMBOLS.get(clean_symbol, f"{clean_symbol}/USDT")
+    coingecko_id = COINGECKO_IDS.get(clean_symbol, clean_symbol.lower())
     
     # Leverage configs
     leverage_configs = [
@@ -169,10 +196,26 @@ def calculate_liquidation_heatmap(symbol: str, timeframe: str, price_buckets: in
         (20, 0.25), (25, 0.30), (50, 0.35), (75, 0.20), (100, 0.25), (125, 0.15),
     ]
     
-    # Get exchange and fetch data
-    exchange, exchange_id = get_exchange()
+    # Fetch data - use CoinGecko for daily, ccxt for sub-daily
+    df = None
     
-    df = fetch_ohlcv(exchange, ccxt_symbol, ccxt_tf, total_hours + 72)
+    if use_coingecko and HAS_COINGECKO:
+        try:
+            # CoinGecko OHLC supports up to 180 days on Basic plan
+            days = min(180, int(total_hours / 24) + 10)
+            print(f"Fetching {clean_symbol} OHLC from CoinGecko ({days} days)...")
+            df = get_ohlc_data(coingecko_id, days=days)
+            if not df.empty:
+                # Rename columns to match expected format
+                df = df.rename(columns={'open': 'Open', 'high': 'High', 'low': 'Low', 'close': 'Close'})
+        except Exception as e:
+            print(f"CoinGecko fetch failed: {e}, falling back to ccxt")
+            df = None
+    
+    # Fallback to ccxt or use ccxt for sub-daily
+    if df is None or df.empty:
+        exchange, exchange_id = get_exchange()
+        df = fetch_ohlcv(exchange, ccxt_symbol, ccxt_tf, total_hours + 72)
     
     # Process data
     df = fill_gaps(df, ccxt_tf)

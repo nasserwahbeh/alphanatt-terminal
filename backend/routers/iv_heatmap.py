@@ -2,6 +2,11 @@
 Implied Volatility Heatmap API Router
 Glassnode-style IV visualization using Deribit options data
 Shows current IV surface + historical DVOL for visual context
+
+Data Sources:
+- Deribit: Options IV data, DVOL index, BTC price history
+- CoinGecko Pro: Fallback for BTC OHLC (180 days max on Basic plan)
+- ccxt (Binance): Secondary fallback for BTC OHLC
 """
 
 from fastapi import APIRouter, HTTPException, Query
@@ -14,6 +19,16 @@ import httpx
 import asyncio
 import ccxt
 import time
+
+# Import CoinGecko service for price data fallback
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+try:
+    from backend.services.coingecko_service import get_ohlc_data
+    HAS_COINGECKO = True
+except ImportError:
+    HAS_COINGECKO = False
 
 router = APIRouter()
 
@@ -178,8 +193,30 @@ async def get_btc_price_history_deribit(days: int = 730) -> pd.DataFrame:
 
 
 def get_btc_ohlc_history_sync(days: int = 365) -> pd.DataFrame:
-    """Sync fallback: Fetch BTC OHLC data using ccxt with CoinGecko fallback."""
-    # Try Binance first
+    """Sync fallback: Fetch BTC OHLC data. 
+    
+    Priority: 1) CoinGecko Pro API (180 days max), 2) ccxt Binance
+    """
+    
+    # Try CoinGecko Pro API first (faster, no exchange connection needed)
+    if HAS_COINGECKO:
+        try:
+            print(f"[IV Heatmap] Fallback: Fetching BTC OHLC from CoinGecko Pro...")
+            # CoinGecko Basic plan: 180 days max for OHLC
+            cg_days = min(days, 180)
+            df = get_ohlc_data("bitcoin", days=cg_days)
+            
+            if not df.empty:
+                # Add date column
+                df['date'] = df.index.strftime('%Y-%m-%d')
+                df = df.reset_index()
+                df = df.rename(columns={'index': 'timestamp'})
+                print(f"[IV Heatmap] Got {len(df)} candles from CoinGecko")
+                return df
+        except Exception as e:
+            print(f"[IV Heatmap] CoinGecko Pro failed: {e}")
+    
+    # Fallback: Try Binance via ccxt
     try:
         print(f"[IV Heatmap] Fallback: Fetching BTC OHLC from Binance...")
         exchange = ccxt.binance({
@@ -221,41 +258,7 @@ def get_btc_ohlc_history_sync(days: int = 365) -> pd.DataFrame:
         return df
         
     except Exception as e:
-        print(f"[IV Heatmap] Binance failed: {e}, trying CoinGecko...")
-        
-    # Fallback: Use CoinGecko API
-    try:
-        import requests
-        url = f"https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days={min(days, 365)}&interval=daily"
-        response = requests.get(url, timeout=30)
-        response.raise_for_status()
-        data = response.json()
-        
-        prices = data.get('prices', [])
-        if not prices:
-            raise Exception("No prices from CoinGecko")
-        
-        records = []
-        for item in prices:
-            ts = item[0]
-            price = item[1]
-            date_str = datetime.fromtimestamp(ts / 1000, tz=timezone.utc).strftime('%Y-%m-%d')
-            records.append({
-                'timestamp': pd.Timestamp(ts, unit='ms', tz='UTC'),
-                'open': price,
-                'high': price,
-                'low': price,
-                'close': price,
-                'volume': 0,
-                'date': date_str
-            })
-        
-        df = pd.DataFrame(records)
-        print(f"[IV Heatmap] Got {len(df)} prices from CoinGecko")
-        return df
-        
-    except Exception as e2:
-        print(f"[IV Heatmap] CoinGecko also failed: {e2}")
+        print(f"[IV Heatmap] Binance also failed: {e}")
         return pd.DataFrame()
 
 

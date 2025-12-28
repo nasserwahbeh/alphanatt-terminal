@@ -16,12 +16,20 @@ For backtest simulation (all bars confirmed):
 import os
 import numpy as np
 import pandas as pd
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from tqdm import tqdm
 from dotenv import load_dotenv
 from numba import njit, prange
 
 load_dotenv()
+
+# Import CoinGecko client for crypto prices
+try:
+    from coingecko_client import CoinGeckoClient, COIN_ID_MAP
+    HAS_COINGECKO = True
+except ImportError:
+    HAS_COINGECKO = False
+    print("CoinGecko client not available, using Google Sheets only")
 
 # ==========================================
 # CONFIGURATION - Exact Pine match
@@ -30,6 +38,7 @@ DOWNLOAD_START_DATE = "2019-06-01"
 SIMULATION_START_DATE = "2020-01-01"
 CSV_FILENAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backtest_results.csv")
 
+# Google Sheets for TOTALES data (keep for market regime signal)
 SHEET_ID = "1hMv-Ty0VP6yt4RLPmi-irMm8XkrKI0krUCPQ1t0iBUo"
 SHEET_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv"
 
@@ -47,17 +56,23 @@ CRYPTO_ASSETS = ["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "LINK", "HYPE
 
 
 def fetch_data():
-    print("Fetching data from Google Sheets...")
-    df = pd.read_csv(SHEET_URL)
-    print(f"  Downloaded {len(df)} rows")
+    """
+    Fetch price data:
+    - TOTALES: from Google Sheets (for market regime signal)
+    - Crypto/Gold: from CoinGecko (primary) or Google Sheets (fallback)
+    """
+    print("Fetching data...")
     
-    df['timestamp'] = pd.to_datetime(df['time'], unit='s', utc=True)
-    df.set_index('timestamp', inplace=True)
-    df.index = df.index.normalize().tz_localize(None)
-    df = df[~df.index.duplicated(keep='last')]
+    # Always fetch TOTALES from Google Sheets (not available on CoinGecko)
+    print("  Fetching TOTALES from Google Sheets...")
+    sheets_df = pd.read_csv(SHEET_URL)
+    sheets_df['timestamp'] = pd.to_datetime(sheets_df['time'], unit='s', utc=True)
+    sheets_df.set_index('timestamp', inplace=True)
+    sheets_df.index = sheets_df.index.normalize().tz_localize(None)
+    sheets_df = sheets_df[~sheets_df.index.duplicated(keep='last')]
     
-    last_btc_close = df.iloc[-1].get('BTC_close', np.nan)
-    today_date = df.index[-1]
+    last_btc_close = sheets_df.iloc[-1].get('BTC_close', np.nan)
+    today_date = sheets_df.index[-1]
     
     try:
         close_val = float(last_btc_close) if last_btc_close else 0
@@ -70,22 +85,65 @@ def fetch_data():
     open_cols = {}
     close_cols = {}
     
-    if 'TOTAL_close' in df.columns:
-        close_cols['TOTAL'] = pd.to_numeric(df['TOTAL_close'], errors='coerce')
+    # TOTALES always from Sheets (per user request - not migrated)
+    if 'TOTAL_close' in sheets_df.columns:
+        close_cols['TOTAL'] = pd.to_numeric(sheets_df['TOTAL_close'], errors='coerce')
     
-    if 'GOLD_open' in df.columns:
-        open_cols['GOLD'] = pd.to_numeric(df['GOLD_open'], errors='coerce')
-    if 'GOLD_close' in df.columns:
-        close_cols['GOLD'] = pd.to_numeric(df['GOLD_close'], errors='coerce')
+    # Try CoinGecko for crypto and gold prices
+    use_coingecko = HAS_COINGECKO
+    if use_coingecko:
+        try:
+            cg_client = CoinGeckoClient()
+            start_date = DOWNLOAD_START_DATE
+            end_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            
+            # Fetch GOLD from CoinGecko
+            print("  Fetching GOLD from CoinGecko...")
+            gold_df = cg_client.get_historical_prices("pax-gold", start_date, end_date)
+            if not gold_df.empty:
+                # CoinGecko only has daily close, use as both open and close (approximate)
+                open_cols['GOLD'] = gold_df['price'].reindex(sheets_df.index, method='ffill')
+                close_cols['GOLD'] = gold_df['price'].reindex(sheets_df.index, method='ffill')
+            else:
+                use_coingecko = False  # Fallback to sheets
+            
+            # Fetch crypto assets from CoinGecko
+            for asset in CRYPTO_ASSETS:
+                coin_id = COIN_ID_MAP.get(asset)
+                if coin_id:
+                    print(f"  Fetching {asset} from CoinGecko...")
+                    asset_df = cg_client.get_historical_prices(coin_id, start_date, end_date)
+                    if not asset_df.empty:
+                        # Use daily price as both open and close (approximate)
+                        open_cols[asset] = asset_df['price'].reindex(sheets_df.index, method='ffill')
+                        close_cols[asset] = asset_df['price'].reindex(sheets_df.index, method='ffill')
+                    else:
+                        print(f"    Warning: No CoinGecko data for {asset}")
+                        use_coingecko = False
+                        break
+        except Exception as e:
+            print(f"  CoinGecko error: {e}, falling back to Google Sheets")
+            use_coingecko = False
     
-    for asset in CRYPTO_ASSETS:
-        if f'{asset}_open' in df.columns:
-            open_cols[asset] = pd.to_numeric(df[f'{asset}_open'], errors='coerce')
-        if f'{asset}_close' in df.columns:
-            close_cols[asset] = pd.to_numeric(df[f'{asset}_close'], errors='coerce')
+    # Fallback to Google Sheets for crypto/gold if CoinGecko failed
+    if not use_coingecko:
+        print("  Using Google Sheets for crypto/gold prices...")
+        
+        if 'GOLD_open' in sheets_df.columns:
+            open_cols['GOLD'] = pd.to_numeric(sheets_df['GOLD_open'], errors='coerce')
+        if 'GOLD_close' in sheets_df.columns:
+            close_cols['GOLD'] = pd.to_numeric(sheets_df['GOLD_close'], errors='coerce')
+        
+        for asset in CRYPTO_ASSETS:
+            if f'{asset}_open' in sheets_df.columns:
+                open_cols[asset] = pd.to_numeric(sheets_df[f'{asset}_open'], errors='coerce')
+            if f'{asset}_close' in sheets_df.columns:
+                close_cols[asset] = pd.to_numeric(sheets_df[f'{asset}_close'], errors='coerce')
     
-    df_open = pd.DataFrame(open_cols)
-    df_close = pd.DataFrame(close_cols)
+    df_open = pd.DataFrame(open_cols, index=sheets_df.index)
+    df_close = pd.DataFrame(close_cols, index=sheets_df.index)
+    
+    print(f"  Loaded {len(df_open)} rows with columns: {list(df_open.columns)}")
     
     return df_open, df_close, execution_mode, today_date
 
