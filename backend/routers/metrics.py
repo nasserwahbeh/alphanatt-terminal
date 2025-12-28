@@ -54,12 +54,18 @@ class MetricDataPoint(BaseModel):
     date: str
     value: float
 
+class PriceDataPoint(BaseModel):
+    date: str
+    price: float
+
 class SingleMetricResponse(BaseModel):
     metric_id: str
     metric_name: str
     description: str
     current_value: Optional[float]
+    current_price: Optional[float] = None
     data: List[MetricDataPoint]
+    price_history: List[PriceDataPoint] = []
     interpretation: dict
     last_updated: str
 
@@ -261,8 +267,23 @@ async def list_all_metrics():
 
 
 @router.get("/{metric_id}", response_model=SingleMetricResponse)
-async def get_metric(metric_id: str, days: int = 365):
-    """Get data for a specific metric."""
+async def get_metric(metric_id: str, days: int = 365, timeframe: str = "1y"):
+    """Get data for a specific metric.
+    
+    Args:
+        metric_id: The metric identifier
+        days: Number of days of data (deprecated, use timeframe)
+        timeframe: Time range - 'all', '1y', '6m', '3m', '1m'
+    """
+    # Map timeframe to days
+    timeframe_map = {
+        "all": 730,  # 2 years max from CoinGecko
+        "1y": 365,
+        "6m": 180,
+        "3m": 90,
+        "1m": 30,
+    }
+    days = timeframe_map.get(timeframe.lower(), 365)
     
     if metric_id not in METRIC_DEFINITIONS:
         raise HTTPException(status_code=404, detail=f"Metric '{metric_id}' not found")
@@ -271,7 +292,9 @@ async def get_metric(metric_id: str, days: int = 365):
     df = get_btc_data()
     
     data = []
+    price_history = []
     current_value = None
+    current_price = None
     
     # Route to appropriate calculation
     try:
@@ -371,6 +394,14 @@ async def get_metric(metric_id: str, days: int = 365):
         # Get current value
         if data and not current_value:
             current_value = data[-1].value
+        
+        # Build price history from BTC data
+        if not df.empty:
+            current_price = float(df['Close'].iloc[-1])
+            price_history = [
+                PriceDataPoint(date=idx.strftime('%Y-%m-%d'), price=round(float(val), 2))
+                for idx, val in df['Close'].tail(days).items()
+            ]
             
     except Exception as e:
         print(f"Error calculating {metric_id}: {e}")
@@ -381,7 +412,9 @@ async def get_metric(metric_id: str, days: int = 365):
         metric_name=meta["name"],
         description=meta["description"],
         current_value=current_value,
+        current_price=current_price,
         data=data,
+        price_history=price_history,
         interpretation=meta["interpretation"],
         last_updated=datetime.utcnow().isoformat()
     )
