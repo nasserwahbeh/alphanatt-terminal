@@ -20,7 +20,7 @@ import time
 # Import CoinGecko service for daily data
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent))
 try:
     from services.coingecko_service import get_ohlc_data
     HAS_COINGECKO = True
