@@ -12,8 +12,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Dict
 import pandas as pd
 
-# Add parent directory to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+# Add parent directory (backend/) to path for imports
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from coingecko_client import CoinGeckoClient, COIN_ID_MAP, get_client
 
