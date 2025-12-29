@@ -3,6 +3,7 @@
 import { use } from "react";
 import { notFound } from "next/navigation";
 import ChartsSidebar from "@/components/ChartsSidebar";
+import ChartGate from "@/components/ChartGate";
 import { useState } from "react";
 import { motion } from "framer-motion";
 
@@ -18,6 +19,9 @@ const staticCharts: Record<string, React.ComponentType> = {
     "iv-heatmap": IVHeatmapChart,
     "seasonality": SeasonalityChart,
 };
+
+// Charts that require premium access
+const premiumCharts = new Set(["iv-heatmap"]);
 
 // Metric definitions with colors and ref lines
 const metricConfigs: Record<string, { color: string; refLines: number[] }> = {
@@ -58,6 +62,14 @@ export default function ChartPage({ params }: PageProps) {
     // Check if it's a static chart or a metric
     const StaticChart = staticCharts[chartId];
     const metricConfig = metricConfigs[chartId];
+    const isPremium = premiumCharts.has(chartId);
+
+    // Get chart name for display
+    const chartNames: Record<string, string> = {
+        "iv-heatmap": "IV Heatmap",
+        "liquidation": "Liquidation Heatmap",
+        "seasonality": "Seasonality Analysis",
+    };
 
     return (
         <div className="charts-layout">
@@ -73,17 +85,23 @@ export default function ChartPage({ params }: PageProps) {
                     transition={{ duration: 0.3 }}
                     className="h-full"
                 >
-                    {StaticChart ? (
-                        <StaticChart />
-                    ) : metricConfig ? (
-                        <MetricChart
-                            metricId={chartId}
-                            color={metricConfig.color}
-                            refLines={metricConfig.refLines}
-                        />
-                    ) : null}
+                    <ChartGate
+                        accessLevel={isPremium ? "premium" : "free"}
+                        chartName={chartNames[chartId]}
+                    >
+                        {StaticChart ? (
+                            <StaticChart />
+                        ) : metricConfig ? (
+                            <MetricChart
+                                metricId={chartId}
+                                color={metricConfig.color}
+                                refLines={metricConfig.refLines}
+                            />
+                        ) : null}
+                    </ChartGate>
                 </motion.div>
             </main>
         </div>
     );
 }
+

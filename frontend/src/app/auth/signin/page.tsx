@@ -31,9 +31,12 @@ export default function SignInPage() {
                             <h1 className="text-2xl font-bold text-white mb-2">
                                 Welcome to AlphaNatt
                             </h1>
-                            <p className="text-[#71717a] text-sm">
+                            <p className="text-[#71717a] text-sm mb-3">
                                 Sign in to access your trading terminal
                             </p>
+                            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[rgba(78,205,196,0.08)] border border-[rgba(78,205,196,0.2)]">
+                                <span className="text-xs text-[#4ecdc4] font-medium">✓ Free to create • No credit card required</span>
+                            </div>
                         </div>
 
                         {/* OAuth Buttons */}

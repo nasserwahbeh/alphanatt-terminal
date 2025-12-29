@@ -511,6 +511,21 @@ export default function HomePage() {
                 </Link>
               </motion.div>
             </motion.div>
+
+            {/* Free account badge */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.3, duration: 0.8 }}
+              className="flex justify-center mt-6"
+            >
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[rgba(78,205,196,0.06)] border border-[rgba(78,205,196,0.15)]">
+                <span className="text-xs text-[#4ecdc4]">✓</span>
+                <span className="text-xs text-[#a1a1aa]">Free to join</span>
+                <span className="text-xs text-[#52525b]">•</span>
+                <span className="text-xs text-[#a1a1aa]">No credit card required</span>
+              </div>
+            </motion.div>
           </motion.div>
         </div>
 
