@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import BackgroundOrbs from "@/components/BackgroundOrbs";
+import AuthProvider from "@/components/AuthProvider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -23,11 +24,13 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className={`${inter.variable} antialiased`}>
-        <BackgroundOrbs />
-        <Navbar />
-        <main className="relative z-10 pt-20">
-          {children}
-        </main>
+        <AuthProvider>
+          <BackgroundOrbs />
+          <Navbar />
+          <main className="relative z-10 pt-20">
+            {children}
+          </main>
+        </AuthProvider>
       </body>
     </html>
   );
