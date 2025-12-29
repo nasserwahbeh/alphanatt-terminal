@@ -968,3 +968,115 @@ body {
     margin-left: 0;
   }
 }
+
+/* ============================================
+   INDICATOR CARDS - TradingView Indicators Page
+   ============================================ */
+
+.indicator-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 20px;
+  overflow: hidden;
+  transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Top glow line on hover */
+.indicator-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg,
+      transparent,
+      var(--accent-turquoise),
+      var(--accent-purple),
+      transparent);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  z-index: 30;
+}
+
+/* Corner glow effect */
+.indicator-card::after {
+  content: '';
+  position: absolute;
+  top: -100px;
+  right: -100px;
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(circle, rgba(78, 205, 196, 0.1) 0%, transparent 70%);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.indicator-card:hover {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(78, 205, 196, 0.2);
+  transform: translateY(-8px) scale(1.01);
+  box-shadow:
+    0 0 60px rgba(78, 205, 196, 0.1),
+    0 0 40px rgba(168, 85, 247, 0.08);
+}
+
+.indicator-card:hover::before {
+  opacity: 1;
+}
+
+.indicator-card:hover::after {
+  opacity: 1;
+}
+
+/* Indicator CTA Button */
+.indicator-button {
+  position: relative;
+  padding: 12px 24px;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.15) 0%, rgba(78, 205, 196, 0.15) 100%);
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  border-radius: 12px;
+  color: #a855f7;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+  cursor: pointer;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.indicator-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.3) 0%, rgba(78, 205, 196, 0.3) 100%);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.indicator-button:hover {
+  color: #fff;
+  border-color: rgba(168, 85, 247, 0.6);
+  box-shadow:
+    0 0 30px rgba(168, 85, 247, 0.3),
+    0 0 60px rgba(78, 205, 196, 0.15),
+    inset 0 0 20px rgba(168, 85, 247, 0.1);
+  transform: translateY(-2px);
+}
+
+.indicator-button:hover::before {
+  opacity: 1;
+}
+
+/* Line clamp utility */
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

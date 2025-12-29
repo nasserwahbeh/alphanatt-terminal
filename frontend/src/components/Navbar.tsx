@@ -15,6 +15,7 @@ import {
     X,
     Layers,
     Activity,
+    Sparkles,
 } from "lucide-react";
 
 const navItems = [
@@ -22,7 +23,9 @@ const navItems = [
     { name: "DCA Engine", href: "/dca", icon: Target },
     { name: "Fair Value", href: "/composite-fair-value", icon: Layers },
     { name: "Charts", href: "/charts", icon: BarChart3 },
+    { name: "Indicators", href: "/indicators", icon: Sparkles },
 ];
+
 
 export default function Navbar() {
     const pathname = usePathname();
