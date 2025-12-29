@@ -1,5 +1,8 @@
 # Frontend Dockerfile for Railway
-FROM node:20-alpine
+FROM node:20-slim
+
+# Install OpenSSL for Prisma
+RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -22,3 +25,4 @@ EXPOSE 3000
 
 # Start with npm start (uses next start internally)
 CMD ["npm", "start"]
+
