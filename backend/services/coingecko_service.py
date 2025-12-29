@@ -7,6 +7,7 @@ Provides async-ready functions for backend routers.
 
 import os
 import sys
+import json
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Dict
@@ -23,22 +24,77 @@ _price_cache = {}
 _price_cache_time = {}
 PRICE_CACHE_TTL = 30  # seconds
 
+# BTC daily cache file path
+CACHE_DIR = Path(__file__).parent.parent / "data"
+BTC_CACHE_FILE = CACHE_DIR / "btc_daily_cache.json"
+
 
 def get_coingecko_client() -> CoinGeckoClient:
     """Get or create a CoinGecko client instance."""
     return get_client()
 
 
-def get_btc_price_history(days: int = 1500) -> pd.DataFrame:
+def load_btc_cache() -> Dict[str, float]:
+    """Load cached BTC prices from JSON file."""
+    if not BTC_CACHE_FILE.exists():
+        return {}
+    
+    try:
+        with open(BTC_CACHE_FILE, 'r') as f:
+            cache = json.load(f)
+        return cache.get('prices', {})
+    except Exception as e:
+        print(f"Error loading BTC cache: {e}")
+        return {}
+
+
+def get_btc_price_history(days: int = 730) -> pd.DataFrame:
     """
-    Get BTC price history compatible with yfinance format.
+    Get BTC price history from cached daily data.
+    
+    Uses the same cache file as the DCA engine for consistency.
+    Falls back to CoinGecko API if cache is empty or insufficient.
     
     Args:
-        days: Number of days of history
+        days: Number of days of history (max 730 for Basic plan)
         
     Returns:
-        DataFrame with columns: Close, Volume (index is datetime)
+        DataFrame with columns: Close (index is datetime)
     """
+    # Cap at 730 days for Basic plan
+    days = min(days, 730)
+    
+    # Try to load from cache first
+    cached_prices = load_btc_cache()
+    
+    if cached_prices:
+        # Determine date range
+        today = datetime.now(timezone.utc).date()
+        yesterday = today - timedelta(days=1)
+        start_date = today - timedelta(days=days)
+        
+        # Find all dates in range
+        all_dates = []
+        current = start_date
+        while current <= yesterday:
+            all_dates.append(current.strftime("%Y-%m-%d"))
+            current += timedelta(days=1)
+        
+        # Filter cached data to requested range
+        filtered_prices = {d: p for d, p in cached_prices.items() if d in all_dates}
+        
+        if len(filtered_prices) >= days * 0.8:  # Allow 20% missing
+            # Create DataFrame from cache
+            df = pd.DataFrame([
+                {'date': pd.to_datetime(d), 'Close': p}
+                for d, p in sorted(filtered_prices.items())
+            ])
+            df.set_index('date', inplace=True)
+            print(f"BTC cache: Returning {len(df)} days from cache")
+            return df
+    
+    # Fall back to CoinGecko API (with SQLite cache)
+    print("BTC cache: Cache insufficient, falling back to CoinGecko API")
     try:
         client = get_coingecko_client()
         df = client.get_btc_price_history(days=days)
@@ -48,7 +104,7 @@ def get_btc_price_history(days: int = 1500) -> pd.DataFrame:
         return pd.DataFrame()
 
 
-def get_coin_price_history(coin_id: str, days: int = 1500) -> pd.DataFrame:
+def get_coin_price_history(coin_id: str, days: int = 730) -> pd.DataFrame:
     """
     Get historical price data for any coin.
     
@@ -59,6 +115,10 @@ def get_coin_price_history(coin_id: str, days: int = 1500) -> pd.DataFrame:
     Returns:
         DataFrame with columns: Close, Volume (index is datetime)
     """
+    # For BTC, use the optimized cached function
+    if coin_id.lower() in ['bitcoin', 'btc']:
+        return get_btc_price_history(days)
+    
     try:
         client = get_coingecko_client()
         end_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -93,6 +153,13 @@ def get_current_price(coin_id: str) -> Optional[float]:
     now = datetime.now().timestamp()
     if coin_id in _price_cache and (now - _price_cache_time.get(coin_id, 0)) < PRICE_CACHE_TTL:
         return _price_cache[coin_id]
+    
+    # For BTC, try to get latest from daily cache first
+    if coin_id == 'bitcoin':
+        cached_prices = load_btc_cache()
+        if cached_prices:
+            latest_date = max(cached_prices.keys())
+            return cached_prices[latest_date]
     
     # Fetch fresh price
     try:
@@ -183,7 +250,7 @@ def get_ohlc_data(coin_id: str, days: int = 180) -> pd.DataFrame:
         return pd.DataFrame()
 
 
-def get_gold_price_history(days: int = 1500) -> pd.DataFrame:
+def get_gold_price_history(days: int = 730) -> pd.DataFrame:
     """
     Get gold price history using PAX Gold token.
     
@@ -213,7 +280,7 @@ def download_btc_data(period: str = "3y") -> pd.DataFrame:
     elif period.endswith("d"):
         days = int(period[:-1])
     else:
-        days = 1095  # Default 3 years
+        days = 730  # Default 2 years (max for Basic plan)
     
     df = get_btc_price_history(days)
     
