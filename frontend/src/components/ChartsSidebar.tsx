@@ -40,11 +40,12 @@ const chartCategories = [
         icon: Calendar,
         items: [
             { id: "seasonality", name: "Seasonality Analysis", icon: Calendar, color: "text-emerald-400" },
+            { id: "crypto-breadth", name: "Crypto Breadth", icon: Users, color: "text-green-400" },
         ],
     },
     {
         id: "metrics",
-        name: "METRICS",
+        name: "ON-CHAIN & TECHNICAL",
         icon: BarChart3,
         items: [
             { id: "mvrv", name: "MVRV Z-Score", icon: TrendingUp, color: "text-cyan-400" },
@@ -59,7 +60,6 @@ const chartCategories = [
             { id: "aviv-nupl", name: "AVIV NUPL", icon: Zap, color: "text-amber-400" },
             { id: "btc-dominance", name: "BTC Dominance", icon: PieChart, color: "text-orange-400" },
             { id: "drawdown", name: "Price Drawdown", icon: ArrowDownRight, color: "text-red-400" },
-            { id: "crypto-breadth", name: "Crypto Breadth", icon: Users, color: "text-green-400" },
         ],
     },
 ];

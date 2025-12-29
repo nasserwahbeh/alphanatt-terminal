@@ -19,6 +19,7 @@ import {
   Shield,
   Clock,
   Users,
+  User,
   Briefcase,
   ChevronRight,
   BarChart2,
@@ -485,19 +486,28 @@ export default function HomePage() {
               className="flex flex-wrap justify-center gap-4"
             >
               <motion.div whileHover={{ scale: 1.05, y: -2 }} whileTap={{ scale: 0.98 }}>
-                <Link href="/emrs" className="glow-button flex items-center gap-3 group px-8 py-4">
+                <Link href="/auth/signin" className="glow-button flex items-center gap-3 group px-8 py-4">
                   <Zap className="w-5 h-5 icon-bounce" />
-                  <span className="font-semibold">Launch EMRS</span>
+                  <span className="font-semibold">Join Now</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-2 transition-transform duration-300" />
                 </Link>
               </motion.div>
               <motion.div whileHover={{ scale: 1.05, y: -2 }} whileTap={{ scale: 0.98 }}>
                 <Link
-                  href="/dca"
+                  href="/auth/signin"
                   className="px-8 py-4 rounded-full border border-[rgba(168,85,247,0.3)] text-[#a855f7] hover:text-white hover:border-[rgba(168,85,247,0.6)] hover:bg-[rgba(168,85,247,0.08)] hover:shadow-[0_0_40px_rgba(168,85,247,0.3)] transition-all duration-400 font-semibold flex items-center gap-3"
                 >
-                  <Target className="w-5 h-5" />
-                  <span>Explore DCA Engine</span>
+                  <User className="w-5 h-5" />
+                  <span>Sign In</span>
+                </Link>
+              </motion.div>
+              <motion.div whileHover={{ scale: 1.05, y: -2 }} whileTap={{ scale: 0.98 }}>
+                <Link
+                  href="/auth/signin"
+                  className="px-8 py-4 rounded-full border border-[rgba(34,211,238,0.3)] text-[#22d3ee] hover:text-white hover:border-[rgba(34,211,238,0.6)] hover:bg-[rgba(34,211,238,0.08)] hover:shadow-[0_0_40px_rgba(34,211,238,0.3)] transition-all duration-400 font-semibold flex items-center gap-3"
+                >
+                  <Sparkles className="w-5 h-5" />
+                  <span>Create an Account</span>
                 </Link>
               </motion.div>
             </motion.div>
@@ -947,8 +957,8 @@ export default function HomePage() {
                 transition={{ delay: 0.5 }}
               >
                 <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
-                  <Link href="/emrs" className="glow-button flex items-center gap-3 group px-10 py-5 text-lg">
-                    <span className="font-semibold">Start Trading Smarter</span>
+                  <Link href="/auth/signin" className="glow-button flex items-center gap-3 group px-10 py-5 text-lg">
+                    <span className="font-semibold">Get Started</span>
                     <ArrowRight className="w-5 h-5 group-hover:translate-x-2 transition-transform duration-300" />
                   </Link>
                 </motion.div>

@@ -24,11 +24,11 @@ import {
 } from "lucide-react";
 
 const navItems = [
-    { name: "EMRS", href: "/emrs", icon: TrendingUp },
-    { name: "DCA Engine", href: "/dca", icon: Target },
-    { name: "Fair Value", href: "/composite-fair-value", icon: Layers },
     { name: "Charts", href: "/charts", icon: BarChart3 },
     { name: "Indicators", href: "/indicators", icon: Sparkles },
+    { name: "DCA Engine", href: "/dca", icon: Target },
+    { name: "EMRS", href: "/emrs", icon: TrendingUp },
+    { name: "Fair Value", href: "/composite-fair-value", icon: Layers },
 ];
 
 
