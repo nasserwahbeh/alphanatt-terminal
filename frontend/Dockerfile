@@ -1,4 +1,4 @@
-# Frontend Dockerfile for Railway - Simple approach
+# Frontend Dockerfile for Railway
 FROM node:20-alpine
 
 WORKDIR /app
@@ -6,6 +6,10 @@ WORKDIR /app
 # Copy package files and install
 COPY package*.json ./
 RUN npm ci
+
+# Copy prisma schema and generate client
+COPY prisma ./prisma
+RUN npx prisma generate
 
 # Copy all files
 COPY . .
