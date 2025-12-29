@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { Flame, RefreshCw } from "lucide-react";
+import ChartGate from "@/components/ChartGate";
 
 interface LiquidationZone {
     price: number;
@@ -285,62 +286,64 @@ export default function LiquidationChart() {
                 </div>
             )}
 
-            {/* Chart + Metrics */}
+            {/* Chart + Metrics - Wrapped in ChartGate */}
             {data && (
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: 0.1 }}
-                    className="space-y-3"
-                >
-                    {/* Metrics Row */}
-                    <div className="grid grid-cols-3 gap-3">
-                        <div className="glass-card p-4 border-l-2 border-l-rose-500">
-                            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
-                                🔻 Long Liquidation Zone
-                            </div>
-                            <div className="text-xl font-bold text-rose-400">
-                                ${data.long_zone?.price.toLocaleString() || "—"}
-                            </div>
-                            {data.long_zone && (
-                                <div className="text-[10px] text-rose-400/70 mt-0.5">
-                                    -{(((data.current_price - data.long_zone.price) / data.current_price) * 100).toFixed(1)}% below
+                <ChartGate accessLevel="free" chartName="Liquidation Heatmap">
+                    <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, delay: 0.1 }}
+                        className="space-y-3"
+                    >
+                        {/* Metrics Row */}
+                        <div className="grid grid-cols-3 gap-3">
+                            <div className="glass-card p-4 border-l-2 border-l-rose-500">
+                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                                    🔻 Long Liquidation Zone
                                 </div>
-                            )}
-                        </div>
-
-                        <div className="glass-card p-4 text-center border-cyan-500/30" style={{ boxShadow: "0 0 20px rgba(34,211,238,0.1)" }}>
-                            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
-                                {data.symbol} Price
-                            </div>
-                            <div className="text-2xl font-bold text-cyan-400">
-                                ${data.current_price.toLocaleString()}
-                            </div>
-                            <div className="text-[10px] text-slate-500 mt-0.5">
-                                {data.n_bars} bars @ {data.interval}
-                            </div>
-                        </div>
-
-                        <div className="glass-card p-4 border-r-2 border-r-cyan-500">
-                            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1 text-right">
-                                🔺 Short Liquidation Zone
-                            </div>
-                            <div className="text-xl font-bold text-cyan-400 text-right">
-                                ${data.short_zone?.price.toLocaleString() || "—"}
-                            </div>
-                            {data.short_zone && (
-                                <div className="text-[10px] text-cyan-400/70 mt-0.5 text-right">
-                                    +{(((data.short_zone.price - data.current_price) / data.current_price) * 100).toFixed(1)}% above
+                                <div className="text-xl font-bold text-rose-400">
+                                    ${data.long_zone?.price.toLocaleString() || "—"}
                                 </div>
-                            )}
-                        </div>
-                    </div>
+                                {data.long_zone && (
+                                    <div className="text-[10px] text-rose-400/70 mt-0.5">
+                                        -{(((data.current_price - data.long_zone.price) / data.current_price) * 100).toFixed(1)}% below
+                                    </div>
+                                )}
+                            </div>
 
-                    {/* Plotly Chart */}
-                    <div className="glass-card p-4 relative overflow-hidden">
-                        <div ref={plotContainerRef} style={{ width: '100%', height: 500 }} />
-                    </div>
-                </motion.div>
+                            <div className="glass-card p-4 text-center border-cyan-500/30" style={{ boxShadow: "0 0 20px rgba(34,211,238,0.1)" }}>
+                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                                    {data.symbol} Price
+                                </div>
+                                <div className="text-2xl font-bold text-cyan-400">
+                                    ${data.current_price.toLocaleString()}
+                                </div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                    {data.n_bars} bars @ {data.interval}
+                                </div>
+                            </div>
+
+                            <div className="glass-card p-4 border-r-2 border-r-cyan-500">
+                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1 text-right">
+                                    🔺 Short Liquidation Zone
+                                </div>
+                                <div className="text-xl font-bold text-cyan-400 text-right">
+                                    ${data.short_zone?.price.toLocaleString() || "—"}
+                                </div>
+                                {data.short_zone && (
+                                    <div className="text-[10px] text-cyan-400/70 mt-0.5 text-right">
+                                        +{(((data.short_zone.price - data.current_price) / data.current_price) * 100).toFixed(1)}% above
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Plotly Chart */}
+                        <div className="glass-card p-4 relative overflow-hidden">
+                            <div ref={plotContainerRef} style={{ width: '100%', height: 500 }} />
+                        </div>
+                    </motion.div>
+                </ChartGate>
             )}
         </div>
     );

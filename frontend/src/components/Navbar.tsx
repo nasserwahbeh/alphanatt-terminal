@@ -103,19 +103,8 @@ export default function Navbar() {
                         })}
                     </div>
 
-                    {/* Right Side: Auth + Live Indicator */}
+                    {/* Right Side: Auth */}
                     <div className="hidden lg:flex items-center gap-3">
-                        {/* Live Indicator */}
-                        <motion.div
-                            className="live-indicator"
-                            initial={{ opacity: 0, scale: 0.9 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ delay: 0.5, duration: 0.4 }}
-                        >
-                            <div className="live-dot" />
-                            <span>Live</span>
-                        </motion.div>
-
                         {/* Auth Section */}
                         {status === "loading" ? (
                             <div className="w-8 h-8 rounded-full bg-[rgba(78,205,196,0.1)] animate-pulse" />
@@ -175,12 +164,12 @@ export default function Navbar() {
                                 </AnimatePresence>
                             </div>
                         ) : (
-                            // Not logged in - Sign In Button
+                            // Not logged in - Sign In Button (prominent light blue)
                             <Link href="/auth/signin">
                                 <motion.button
-                                    className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#4ecdc4] bg-[rgba(78,205,196,0.08)] border border-[rgba(78,205,196,0.25)] rounded-xl hover:bg-[rgba(78,205,196,0.15)] hover:border-[rgba(78,205,196,0.4)] transition-all duration-300"
-                                    whileHover={{ scale: 1.02 }}
-                                    whileTap={{ scale: 0.98 }}
+                                    className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-black bg-[#4ecdc4] rounded-lg hover:bg-[#5ddad2] shadow-[0_0_15px_rgba(78,205,196,0.3)] hover:shadow-[0_0_25px_rgba(78,205,196,0.5)] transition-all duration-300"
+                                    whileHover={{ scale: 1.03 }}
+                                    whileTap={{ scale: 0.97 }}
                                 >
                                     <LogIn className="w-3.5 h-3.5" />
                                     <span>Sign In</span>

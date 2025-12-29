@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { Activity, RefreshCw } from "lucide-react";
+import ChartGate from "@/components/ChartGate";
 
 interface PricePoint {
     date: string;
@@ -329,70 +330,72 @@ export default function IVHeatmapChart() {
                 </div>
             )}
 
-            {/* Chart + Metrics */}
+            {/* Chart + Metrics - Wrapped in ChartGate */}
             {data && (
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: 0.1 }}
-                    className="space-y-3"
-                >
-                    {/* Metrics Row */}
-                    <div className="grid grid-cols-4 gap-3">
-                        <div className="glass-card p-4 border-l-2 border-l-cyan-500">
-                            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
-                                Current ATM IV
+                <ChartGate accessLevel="free" chartName="IV Heatmap">
+                    <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, delay: 0.1 }}
+                        className="space-y-3"
+                    >
+                        {/* Metrics Row */}
+                        <div className="grid grid-cols-4 gap-3">
+                            <div className="glass-card p-4 border-l-2 border-l-cyan-500">
+                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                                    Current ATM IV
+                                </div>
+                                <div className="text-xl font-bold text-cyan-400">
+                                    {data.current_atm_iv ? `${data.current_atm_iv.toFixed(1)}%` : "—"}
+                                </div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                    {data.maturity_label} Maturity
+                                </div>
                             </div>
-                            <div className="text-xl font-bold text-cyan-400">
-                                {data.current_atm_iv ? `${data.current_atm_iv.toFixed(1)}%` : "—"}
+
+                            <div className="glass-card p-4 text-center border-cyan-500/30" style={{ boxShadow: "0 0 20px rgba(34,211,238,0.1)" }}>
+                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                                    BTC Price
+                                </div>
+                                <div className="text-2xl font-bold text-cyan-400">
+                                    ${data.current_price.toLocaleString()}
+                                </div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                    Index Price
+                                </div>
                             </div>
-                            <div className="text-[10px] text-slate-500 mt-0.5">
-                                {data.maturity_label} Maturity
+
+                            <div className="glass-card p-4">
+                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                                    🔻 ITM Puts
+                                </div>
+                                <div className="text-lg font-bold text-rose-400">
+                                    Higher IV
+                                </div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                    Below ATM
+                                </div>
+                            </div>
+
+                            <div className="glass-card p-4">
+                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                                    🔺 ITM Calls
+                                </div>
+                                <div className="text-lg font-bold text-emerald-400">
+                                    Lower IV
+                                </div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                    Above ATM
+                                </div>
                             </div>
                         </div>
 
-                        <div className="glass-card p-4 text-center border-cyan-500/30" style={{ boxShadow: "0 0 20px rgba(34,211,238,0.1)" }}>
-                            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
-                                BTC Price
-                            </div>
-                            <div className="text-2xl font-bold text-cyan-400">
-                                ${data.current_price.toLocaleString()}
-                            </div>
-                            <div className="text-[10px] text-slate-500 mt-0.5">
-                                Index Price
-                            </div>
+                        {/* Plotly Chart */}
+                        <div className="glass-card p-4 relative overflow-hidden">
+                            <div key={chartKey} ref={plotContainerRef} style={{ width: '100%', height: 500 }} />
                         </div>
-
-                        <div className="glass-card p-4">
-                            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
-                                🔻 ITM Puts
-                            </div>
-                            <div className="text-lg font-bold text-rose-400">
-                                Higher IV
-                            </div>
-                            <div className="text-[10px] text-slate-500 mt-0.5">
-                                Below ATM
-                            </div>
-                        </div>
-
-                        <div className="glass-card p-4">
-                            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
-                                🔺 ITM Calls
-                            </div>
-                            <div className="text-lg font-bold text-emerald-400">
-                                Lower IV
-                            </div>
-                            <div className="text-[10px] text-slate-500 mt-0.5">
-                                Above ATM
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Plotly Chart */}
-                    <div className="glass-card p-4 relative overflow-hidden">
-                        <div key={chartKey} ref={plotContainerRef} style={{ width: '100%', height: 500 }} />
-                    </div>
-                </motion.div>
+                    </motion.div>
+                </ChartGate>
             )}
         </div>
     );

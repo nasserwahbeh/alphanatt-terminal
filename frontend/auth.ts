@@ -31,10 +31,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         signIn: "/auth/signin",
     },
     callbacks: {
-        session({ session, user }) {
-            // Add user ID to session for API calls
+        async session({ session, user }) {
+            // Add user ID and premium status to session
             if (session.user) {
                 session.user.id = user.id
+                // Fetch isPremium from database (user object from adapter includes it)
+                session.user.isPremium = (user as any).isPremium ?? false
             }
             return session
         },

@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { TrendingUp, ArrowLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
+import ChartGate from "@/components/ChartGate";
 import {
     ComposedChart,
     Line,
@@ -242,198 +243,201 @@ export default function EMRSPage() {
                     </div>
                 )}
 
-                {/* Main Dashboard */}
+                {/* Main Dashboard - Wrapped in ChartGate */}
                 {data && (
-                    <motion.div
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.4, delay: 0.1 }}
-                        className="space-y-3"
-                    >
-                        {/* Chart with Colored Segments */}
-                        <div className="glass-card p-4 relative overflow-hidden">
-                            {/* Watermark */}
-                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
-                                <span className="text-[80px] font-bold text-white/[0.03] tracking-wider">
-                                    AlphaNatt
-                                </span>
-                            </div>
-
-                            {/* Legend */}
-                            <div className="flex items-center gap-4 mb-2 text-xs">
-                                <div className="flex items-center gap-1.5">
-                                    <div className="w-6 h-0.5 bg-slate-500 opacity-60" style={{ backgroundImage: "repeating-linear-gradient(90deg, #64748b 0, #64748b 4px, transparent 4px, transparent 8px)" }} />
-                                    <span className="text-slate-400">Bitcoin B&H</span>
+                    <ChartGate accessLevel="premium" chartName="EMRS Strategy">
+                        <motion.div
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.4, delay: 0.1 }}
+                            className="space-y-3"
+                        >
+                            {/* Chart with Colored Segments */}
+                            <div className="glass-card p-4 relative overflow-hidden">
+                                {/* Watermark */}
+                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                                    <span className="text-[80px] font-bold text-white/[0.03] tracking-wider">
+                                        AlphaNatt
+                                    </span>
                                 </div>
-                                <div className="flex items-center gap-1.5">
-                                    <div className="w-2 h-2 rounded-full bg-cyan-400" />
-                                    <span className="text-slate-400">Crypto</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <div className="w-2 h-2 rounded-full bg-amber-400" />
-                                    <span className="text-slate-400">Gold</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <div className="w-2 h-2 rounded-full bg-slate-500" />
-                                    <span className="text-slate-400">Cash</span>
-                                </div>
-                            </div>
 
-                            <div className="h-[340px] relative z-10">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <ComposedChart data={processedData}>
-                                        <XAxis
-                                            dataKey="date"
-                                            stroke="#475569"
-                                            fontSize={10}
-                                            tickFormatter={(value) => {
-                                                // Only show year if it's January or start of data
-                                                const year = value.slice(0, 4);
-                                                const month = value.slice(5, 7);
-                                                if (month === '01' || month === '06') return year;
-                                                return '';
-                                            }}
-                                            interval={Math.floor(processedData.length / 12)}
-                                            tickLine={false}
-                                        />
-                                        <YAxis
-                                            stroke="#475569"
-                                            fontSize={10}
-                                            scale="log"
-                                            domain={["auto", "auto"]}
-                                            tickFormatter={(value) => value.toFixed(0)}
-                                            label={{
-                                                value: 'Equity (Log)',
-                                                angle: -90,
-                                                position: 'insideLeft',
-                                                style: { fill: '#64748b', fontSize: 10 }
-                                            }}
-                                        />
-                                        <Tooltip content={<CustomTooltip />} />
-                                        <ReferenceLine y={1} stroke="#334155" strokeDasharray="3 3" />
-
-                                        {/* Bitcoin benchmark - dashed gray */}
-                                        <Line
-                                            type="monotone"
-                                            dataKey="benchmark"
-                                            name="Bitcoin"
-                                            stroke="#64748b"
-                                            strokeWidth={1.5}
-                                            strokeDasharray="4 4"
-                                            dot={false}
-                                            connectNulls
-                                        />
-
-                                        {/* System equity - cyan/blue */}
-                                        <Line
-                                            type="monotone"
-                                            dataKey="equity"
-                                            stroke="#22d3ee"
-                                            strokeWidth={2}
-                                            dot={false}
-                                            connectNulls
-                                        />
-                                    </ComposedChart>
-                                </ResponsiveContainer>
-                            </div>
-
-                            <div className="text-center text-xs text-slate-500 mt-1">Date</div>
-                        </div>
-
-                        {/* Bottom Section - Metrics + Signal */}
-                        <div className="grid grid-cols-12 gap-3">
-                            {/* Left: Metrics */}
-                            <div className="col-span-8 grid grid-cols-5 gap-2">
-                                {/* Net Profit */}
-                                <div className="glass-card p-3 text-center border-cyan-500/20" style={{ boxShadow: "0 0 20px rgba(34, 211, 238, 0.1)" }}>
-                                    <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Net Profit</div>
-                                    <div className="text-lg font-bold text-cyan-400">
-                                        +{data.metrics.net_profit.toLocaleString(undefined, { maximumFractionDigits: 1 })}%
+                                {/* Legend */}
+                                <div className="flex items-center gap-4 mb-2 text-xs">
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-6 h-0.5 bg-slate-500 opacity-60" style={{ backgroundImage: "repeating-linear-gradient(90deg, #64748b 0, #64748b 4px, transparent 4px, transparent 8px)" }} />
+                                        <span className="text-slate-400">Bitcoin B&H</span>
                                     </div>
-                                    <div className="text-[9px] text-slate-600">To Date</div>
-                                </div>
-
-                                {/* Max Drawdown */}
-                                <div className="glass-card p-3 text-center">
-                                    <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Max DD</div>
-                                    <div className="text-lg font-bold text-rose-400">
-                                        -{data.metrics.max_drawdown.toFixed(1)}%
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-2 h-2 rounded-full bg-cyan-400" />
+                                        <span className="text-slate-400">Crypto</span>
                                     </div>
-                                    <div className="text-[9px] text-slate-600">Conservative</div>
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-2 h-2 rounded-full bg-amber-400" />
+                                        <span className="text-slate-400">Gold</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-2 h-2 rounded-full bg-slate-500" />
+                                        <span className="text-slate-400">Cash</span>
+                                    </div>
                                 </div>
 
-                                {/* Omega */}
-                                <div className="glass-card p-3 text-center">
-                                    <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Omega</div>
-                                    <div className="text-lg font-bold text-white">{(data.metrics.omega_ratio || 1.82).toFixed(2)}</div>
-                                </div>
-
-                                {/* Sortino */}
-                                <div className="glass-card p-3 text-center">
-                                    <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Sortino</div>
-                                    <div className="text-lg font-bold text-white">{data.metrics.sortino_ratio.toFixed(2)}</div>
-                                </div>
-
-                                {/* Sharpe */}
-                                <div className="glass-card p-3 text-center">
-                                    <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Sharpe</div>
-                                    <div className="text-lg font-bold text-white">{data.metrics.sharpe_ratio.toFixed(2)}</div>
-                                </div>
-                            </div>
-
-                            {/* Right: Allocation Signal */}
-                            {(() => {
-                                const currentAllocation = getPointAllocation(data.current_signal.signal);
-                                return (
-                                    <div
-                                        className="col-span-4 glass-card p-3"
-                                        style={getSignalStyle(currentAllocation)}
-                                    >
-                                        <div className="flex items-center justify-between mb-2">
-                                            <span className="text-[9px] uppercase tracking-wider text-slate-500">
-                                                Today&apos;s Allocation
-                                            </span>
-                                            <span
-                                                className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded"
-                                                style={{
-                                                    backgroundColor: `${getAllocationColor(currentAllocation)}20`,
-                                                    color: getAllocationColor(currentAllocation)
+                                <div className="h-[340px] relative z-10">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <ComposedChart data={processedData}>
+                                            <XAxis
+                                                dataKey="date"
+                                                stroke="#475569"
+                                                fontSize={10}
+                                                tickFormatter={(value) => {
+                                                    // Only show year if it's January or start of data
+                                                    const year = value.slice(0, 4);
+                                                    const month = value.slice(5, 7);
+                                                    if (month === '01' || month === '06') return year;
+                                                    return '';
                                                 }}
-                                            >
-                                                {currentAllocation === "crypto" ? "RISK ON" :
-                                                    currentAllocation === "gold" ? "RISK OFF GOLD" : "RISK OFF"}
-                                            </span>
-                                        </div>
-
-                                        {/* Allocation Bar */}
-                                        <div className="h-2.5 w-full bg-slate-800/50 rounded-full overflow-hidden border border-white/5">
-                                            <div
-                                                className="h-full rounded-full transition-all duration-500"
-                                                style={{
-                                                    width: "100%",
-                                                    backgroundColor: getAllocationColor(currentAllocation),
-                                                    boxShadow: `0 0 15px ${getAllocationColor(currentAllocation)}50`
+                                                interval={Math.floor(processedData.length / 12)}
+                                                tickLine={false}
+                                            />
+                                            <YAxis
+                                                stroke="#475569"
+                                                fontSize={10}
+                                                scale="log"
+                                                domain={["auto", "auto"]}
+                                                tickFormatter={(value) => value.toFixed(0)}
+                                                label={{
+                                                    value: 'Equity (Log)',
+                                                    angle: -90,
+                                                    position: 'insideLeft',
+                                                    style: { fill: '#64748b', fontSize: 10 }
                                                 }}
                                             />
+                                            <Tooltip content={<CustomTooltip />} />
+                                            <ReferenceLine y={1} stroke="#334155" strokeDasharray="3 3" />
+
+                                            {/* Bitcoin benchmark - dashed gray */}
+                                            <Line
+                                                type="monotone"
+                                                dataKey="benchmark"
+                                                name="Bitcoin"
+                                                stroke="#64748b"
+                                                strokeWidth={1.5}
+                                                strokeDasharray="4 4"
+                                                dot={false}
+                                                connectNulls
+                                            />
+
+                                            {/* System equity - cyan/blue */}
+                                            <Line
+                                                type="monotone"
+                                                dataKey="equity"
+                                                stroke="#22d3ee"
+                                                strokeWidth={2}
+                                                dot={false}
+                                                connectNulls
+                                            />
+                                        </ComposedChart>
+                                    </ResponsiveContainer>
+                                </div>
+
+                                <div className="text-center text-xs text-slate-500 mt-1">Date</div>
+                            </div>
+
+                            {/* Bottom Section - Metrics + Signal */}
+                            <div className="grid grid-cols-12 gap-3">
+                                {/* Left: Metrics */}
+                                <div className="col-span-8 grid grid-cols-5 gap-2">
+                                    {/* Net Profit */}
+                                    <div className="glass-card p-3 text-center border-cyan-500/20" style={{ boxShadow: "0 0 20px rgba(34, 211, 238, 0.1)" }}>
+                                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Net Profit</div>
+                                        <div className="text-lg font-bold text-cyan-400">
+                                            +{data.metrics.net_profit.toLocaleString(undefined, { maximumFractionDigits: 1 })}%
                                         </div>
-
-                                        <div className="flex items-center justify-between mt-1.5">
-                                            <span style={{ color: getAllocationColor(currentAllocation) }} className="text-sm font-bold">
-                                                {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "").toUpperCase()} 100%
-                                            </span>
-                                            <span className="text-[10px] text-slate-500">
-                                                {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "")}
-                                            </span>
-                                        </div>
-
-
+                                        <div className="text-[9px] text-slate-600">To Date</div>
                                     </div>
-                                );
-                            })()}
-                        </div>
-                    </motion.div>
+
+                                    {/* Max Drawdown */}
+                                    <div className="glass-card p-3 text-center">
+                                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Max DD</div>
+                                        <div className="text-lg font-bold text-rose-400">
+                                            -{data.metrics.max_drawdown.toFixed(1)}%
+                                        </div>
+                                        <div className="text-[9px] text-slate-600">Conservative</div>
+                                    </div>
+
+                                    {/* Omega */}
+                                    <div className="glass-card p-3 text-center">
+                                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Omega</div>
+                                        <div className="text-lg font-bold text-white">{(data.metrics.omega_ratio || 1.82).toFixed(2)}</div>
+                                    </div>
+
+                                    {/* Sortino */}
+                                    <div className="glass-card p-3 text-center">
+                                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Sortino</div>
+                                        <div className="text-lg font-bold text-white">{data.metrics.sortino_ratio.toFixed(2)}</div>
+                                    </div>
+
+                                    {/* Sharpe */}
+                                    <div className="glass-card p-3 text-center">
+                                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Sharpe</div>
+                                        <div className="text-lg font-bold text-white">{data.metrics.sharpe_ratio.toFixed(2)}</div>
+                                    </div>
+                                </div>
+
+                                {/* Right: Allocation Signal */}
+                                {(() => {
+                                    const currentAllocation = getPointAllocation(data.current_signal.signal);
+                                    return (
+                                        <div
+                                            className="col-span-4 glass-card p-3"
+                                            style={getSignalStyle(currentAllocation)}
+                                        >
+                                            <div className="flex items-center justify-between mb-2">
+                                                <span className="text-[9px] uppercase tracking-wider text-slate-500">
+                                                    Today&apos;s Allocation
+                                                </span>
+                                                <span
+                                                    className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded"
+                                                    style={{
+                                                        backgroundColor: `${getAllocationColor(currentAllocation)}20`,
+                                                        color: getAllocationColor(currentAllocation)
+                                                    }}
+                                                >
+                                                    {currentAllocation === "crypto" ? "RISK ON" :
+                                                        currentAllocation === "gold" ? "RISK OFF GOLD" : "RISK OFF"}
+                                                </span>
+                                            </div>
+
+                                            {/* Allocation Bar */}
+                                            <div className="h-2.5 w-full bg-slate-800/50 rounded-full overflow-hidden border border-white/5">
+                                                <div
+                                                    className="h-full rounded-full transition-all duration-500"
+                                                    style={{
+                                                        width: "100%",
+                                                        backgroundColor: getAllocationColor(currentAllocation),
+                                                        boxShadow: `0 0 15px ${getAllocationColor(currentAllocation)}50`
+                                                    }}
+                                                />
+                                            </div>
+
+                                            <div className="flex items-center justify-between mt-1.5">
+                                                <span style={{ color: getAllocationColor(currentAllocation) }} className="text-sm font-bold">
+                                                    {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "").toUpperCase()} 100%
+                                                </span>
+                                                <span className="text-[10px] text-slate-500">
+                                                    {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "")}
+                                                </span>
+                                            </div>
+
+
+                                        </div>
+                                    );
+                                })()}
+                            </div>
+                        </motion.div>
+                    </ChartGate>
                 )}
             </div>
         </div>
     );
 }
+
