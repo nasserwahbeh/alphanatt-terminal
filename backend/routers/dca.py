@@ -38,8 +38,14 @@ class DCAResponse(BaseModel):
     last_updated: str
 
 
-def get_bitcoin_data(days: int = 1500) -> pd.DataFrame:
-    """Fetch Bitcoin price data from CoinGecko."""
+def get_bitcoin_data(days: int = 730) -> pd.DataFrame:
+    """Fetch Bitcoin price data from CoinGecko.
+    
+    Note: CoinGecko Basic plan limits daily data to 2 years (730 days).
+    """
+    # Cap at 730 days for Basic plan
+    days = min(days, 730)
+    
     try:
         print(f"DCA: Fetching {days} days of BTC data from CoinGecko...")
         print(f"DCA: COINGECKO_API_KEY present: {bool(os.getenv('COINGECKO_API_KEY'))}")
@@ -114,7 +120,8 @@ def get_signal_from_zscore(z: float) -> DCASignal:
 async def get_dca_data():
     """Get DCA engine data."""
     
-    df = get_bitcoin_data(1500)
+    # Use 730 days (2 years) - CoinGecko Basic plan limit
+    df = get_bitcoin_data(730)
     zscore = calculate_zscore(df)
     
     # Current values (use confirmed close - yesterday)

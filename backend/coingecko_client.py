@@ -127,31 +127,24 @@ class CoinGeckoClient:
         Args:
             db_path: Path to SQLite database. Defaults to backend/coingecko_cache.db
             api_key: CoinGecko API key. Defaults to COINGECKO_API_KEY env var.
-                     Supports both Demo and Pro API keys.
         """
         self.api_key = api_key or os.getenv("COINGECKO_API_KEY")
         
-        # Check for explicit API type override
-        api_type = os.getenv("COINGECKO_API_TYPE", "").upper()
+        # Check for explicit API type override via COINGECKO_API_TYPE env var
+        # Values: "PRO" (default) or "DEMO"
+        api_type = os.getenv("COINGECKO_API_TYPE", "PRO").upper()
         
         if self.api_key:
-            # Determine if it's a Demo or Pro key
-            # Demo keys typically start with "CG-" and Pro keys don't
-            # But allow explicit override via COINGECKO_API_TYPE env var
-            if api_type == "PRO":
-                self.base_url = PRO_BASE_URL
-                self.header_name = "x-cg-pro-api-key"
-                print("CoinGecko: Using Pro API (type=PRO)")
-            elif api_type == "DEMO" or self.api_key.startswith("CG-"):
-                # Demo API uses the regular URL with demo header
+            if api_type == "DEMO":
+                # Demo API uses regular URL with demo header
                 self.base_url = "https://api.coingecko.com/api/v3"
                 self.header_name = "x-cg-demo-api-key"
                 print("CoinGecko: Using Demo API")
             else:
-                # Default to Pro API for backwards compatibility
+                # Pro API (default for paid plans)
                 self.base_url = PRO_BASE_URL
                 self.header_name = "x-cg-pro-api-key"
-                print("CoinGecko: Using Pro API (default)")
+                print(f"CoinGecko: Using Pro API (key: {self.api_key[:8]}...)")
             
             self.rate_limiter = RateLimiter(max_requests=250, per_seconds=60)
         else:
