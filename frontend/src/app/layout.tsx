@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import BackgroundOrbs from "@/components/BackgroundOrbs";
 import AuthProvider from "@/components/AuthProvider";
+import Footer from "@/components/Footer";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -30,6 +31,7 @@ export default function RootLayout({
           <main className="relative z-10 pt-20">
             {children}
           </main>
+          <Footer />
         </AuthProvider>
       </body>
     </html>
