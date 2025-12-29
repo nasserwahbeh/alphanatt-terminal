@@ -126,19 +126,39 @@ class CoinGeckoClient:
         
         Args:
             db_path: Path to SQLite database. Defaults to backend/coingecko_cache.db
-            api_key: CoinGecko Pro API key. Defaults to COINGECKO_API_KEY env var.
-                     If not provided, uses free tier with lower rate limits.
+            api_key: CoinGecko API key. Defaults to COINGECKO_API_KEY env var.
+                     Supports both Demo and Pro API keys.
         """
         self.api_key = api_key or os.getenv("COINGECKO_API_KEY")
         
-        # Use Pro or Free API based on whether key is available
+        # Check for explicit API type override
+        api_type = os.getenv("COINGECKO_API_TYPE", "").upper()
+        
         if self.api_key:
-            self.base_url = PRO_BASE_URL
+            # Determine if it's a Demo or Pro key
+            # Demo keys typically start with "CG-" and Pro keys don't
+            # But allow explicit override via COINGECKO_API_TYPE env var
+            if api_type == "PRO":
+                self.base_url = PRO_BASE_URL
+                self.header_name = "x-cg-pro-api-key"
+                print("CoinGecko: Using Pro API (type=PRO)")
+            elif api_type == "DEMO" or self.api_key.startswith("CG-"):
+                # Demo API uses the regular URL with demo header
+                self.base_url = "https://api.coingecko.com/api/v3"
+                self.header_name = "x-cg-demo-api-key"
+                print("CoinGecko: Using Demo API")
+            else:
+                # Default to Pro API for backwards compatibility
+                self.base_url = PRO_BASE_URL
+                self.header_name = "x-cg-pro-api-key"
+                print("CoinGecko: Using Pro API (default)")
+            
             self.rate_limiter = RateLimiter(max_requests=250, per_seconds=60)
-            print("CoinGecko: Using Pro API with key")
         else:
+            # No API key - use free tier
             self.base_url = FREE_BASE_URL
-            self.rate_limiter = RateLimiter(max_requests=10, per_seconds=60)  # Free tier limit
+            self.header_name = None
+            self.rate_limiter = RateLimiter(max_requests=10, per_seconds=60)
             print("CoinGecko: Using Free API (no key provided)")
         
         self.db_path = Path(db_path) if db_path else DEFAULT_DB_PATH
@@ -190,9 +210,9 @@ class CoinGeckoClient:
         url = f"{self.base_url}{endpoint}"
         headers = {"Accept": "application/json"}
         
-        # Add API key header only if using Pro API
-        if self.api_key:
-            headers["x-cg-pro-api-key"] = self.api_key
+        # Add API key header with correct header name for Demo/Pro
+        if self.api_key and self.header_name:
+            headers[self.header_name] = self.api_key
         
         try:
             response = requests.get(url, headers=headers, params=params, timeout=30)
