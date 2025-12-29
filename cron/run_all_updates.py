@@ -6,40 +6,59 @@ Deployed on Railway as a cron job running at 00:01 UTC daily.
 """
 
 import sys
-import traceback
-from datetime import datetime, timezone
+import os
+
+# Force unbuffered output so logs appear in Railway
+os.environ['PYTHONUNBUFFERED'] = '1'
+sys.stdout.reconfigure(line_buffering=True) if hasattr(sys.stdout, 'reconfigure') else None
+
+print("=" * 70, flush=True)
+print("ALPHANATT TERMINAL - CRON JOB STARTING", flush=True)
+print("=" * 70, flush=True)
+
+try:
+    import traceback
+    from datetime import datetime, timezone
+    print(f"[OK] Core imports successful", flush=True)
+except Exception as e:
+    print(f"[FAIL] Core import error: {e}", flush=True)
+    sys.exit(1)
 
 
 def run_emrs_update():
     """Run the EMRS backtest update."""
-    print("\n" + "=" * 70)
-    print("RUNNING EMRS UPDATE")
-    print("=" * 70)
+    print("\n" + "=" * 70, flush=True)
+    print("RUNNING EMRS UPDATE", flush=True)
+    print("=" * 70, flush=True)
     
     try:
+        print("  Importing daily_update_emrs...", flush=True)
         from daily_update_emrs import run_update
+        print("  Import successful, running update...", flush=True)
         run_update()
-        print("\n✅ EMRS update completed successfully!")
+        print("\n✅ EMRS update completed successfully!", flush=True)
         return True
     except Exception as e:
-        print(f"\n❌ EMRS update failed: {e}")
+        print(f"\n❌ EMRS update failed: {e}", flush=True)
         traceback.print_exc()
         return False
 
 
 def run_composite_fv_update():
     """Run the Composite Fair Value model update."""
-    print("\n" + "=" * 70)
-    print("RUNNING COMPOSITE FAIR VALUE UPDATE")
-    print("=" * 70)
+    print("\n" + "=" * 70, flush=True)
+    print("RUNNING COMPOSITE FAIR VALUE UPDATE", flush=True)
+    print("=" * 70, flush=True)
     
     try:
+        print("  Importing daily_update_composite_fv...", flush=True)
         from daily_update_composite_fv import main as fv_main
+        print("  Import successful, running update...", flush=True)
         fv_main()
-        print("\n✅ Composite Fair Value update completed successfully!")
+        print("\n✅ Composite Fair Value update completed successfully!", flush=True)
         return True
     except Exception as e:
-        print(f"\n❌ Composite Fair Value update failed: {e}")
+        print(f"\n❌ Composite Fair Value update failed: {e}", flush=True)
         traceback.print_exc()
         return False
 
@@ -48,10 +67,8 @@ def main():
     """Run all daily updates."""
     start_time = datetime.now(timezone.utc)
     
-    print("=" * 70)
-    print("ALPHANATT TERMINAL - DAILY DATA UPDATE")
-    print("=" * 70)
-    print(f"Started at: {start_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
+    print(f"Started at: {start_time.strftime('%Y-%m-%d %H:%M:%S UTC')}", flush=True)
+    print(f"GITHUB_TOKEN set: {'Yes' if os.environ.get('GITHUB_TOKEN') else 'No'}", flush=True)
     
     results = {}
     
@@ -65,16 +82,16 @@ def main():
     end_time = datetime.now(timezone.utc)
     duration = (end_time - start_time).total_seconds()
     
-    print("\n" + "=" * 70)
-    print("DAILY UPDATE SUMMARY")
-    print("=" * 70)
-    print(f"Duration: {duration:.1f} seconds")
-    print(f"\nResults:")
+    print("\n" + "=" * 70, flush=True)
+    print("DAILY UPDATE SUMMARY", flush=True)
+    print("=" * 70, flush=True)
+    print(f"Duration: {duration:.1f} seconds", flush=True)
+    print(f"\nResults:", flush=True)
     for task, success in results.items():
         status = "✅ Success" if success else "❌ Failed"
-        print(f"  {task}: {status}")
+        print(f"  {task}: {status}", flush=True)
     
-    print(f"\nCompleted at: {end_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
+    print(f"\nCompleted at: {end_time.strftime('%Y-%m-%d %H:%M:%S UTC')}", flush=True)
     
     # Exit with error if any task failed
     if not all(results.values()):
@@ -82,4 +99,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        print(f"FATAL ERROR: {e}", flush=True)
+        import traceback
+        traceback.print_exc()
+        sys.exit(1)
