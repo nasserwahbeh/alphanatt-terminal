@@ -16,13 +16,9 @@ RUN apt-get update && apt-get install -y \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy all update scripts
-COPY run_all_updates.py .
-COPY daily_update_emrs.py .
-COPY daily_update_composite_fv.py .
-
-# Copy initial data files (for reference/fallback)
-COPY backtest_results.csv .
+# Copy all Python scripts and data files
+COPY *.py .
+COPY *.csv .
 
 # Set environment variables (set actual values in Railway)
 ENV GITHUB_TOKEN=""
