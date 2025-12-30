@@ -12,7 +12,6 @@ import {
     ReferenceLine,
     Area,
     ComposedChart,
-    ReferenceArea,
 } from "recharts";
 
 interface ZScoreDataPoint {
@@ -31,10 +30,11 @@ interface VWAPMomentumData {
     last_updated: string;
 }
 
+// ChartInspect-matching zone colors
 const ZONE_COLORS = {
     extremeOversold: "#22c55e",  // Green
-    oversold: "#84cc16",         // Yellow-green
-    neutral: "#eab308",          // Yellow
+    oversold: "#84cc16",         // Yellow-green  
+    neutral: "#eab308",          // Yellow/Olive
     overbought: "#f97316",       // Orange
     extremeOverbought: "#ef4444" // Red
 };
@@ -135,12 +135,12 @@ export default function VWAPMomentumChart() {
         return null;
     };
 
-    // Calculate Y-axis domain with padding
+    // Calculate Y-axis domain 
     const yDomain = useMemo(() => {
-        if (!chartData.length) return [-4, 4];
+        if (!chartData.length) return [-3, 10];
         const values = chartData.map(d => d.zScore).filter(v => v != null);
-        const min = Math.min(...values, -2);
-        const max = Math.max(...values, 2);
+        const min = Math.min(...values, -3);
+        const max = Math.max(...values, 3);
         return [Math.floor(min) - 0.5, Math.ceil(max) + 0.5];
     }, [chartData]);
 
@@ -276,121 +276,92 @@ export default function VWAPMomentumChart() {
                 </div>
             )}
 
-            {/* Main Chart */}
+            {/* Main Chart - ChartInspect Style */}
             {data && chartData.length > 0 && (
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: 0.2 }}
-                    className="glass-card p-4"
+                    className="rounded-xl overflow-hidden"
+                    style={{
+                        background: `linear-gradient(to bottom, 
+                            ${ZONE_COLORS.extremeOverbought} 0%, 
+                            ${ZONE_COLORS.overbought} 20%, 
+                            ${ZONE_COLORS.neutral} 40%, 
+                            ${ZONE_COLORS.oversold} 70%, 
+                            ${ZONE_COLORS.extremeOversold} 100%
+                        )`,
+                    }}
                 >
-                    <div className="h-[400px]">
+                    <div className="h-[450px] p-4" style={{ background: "rgba(0,0,0,0.3)" }}>
                         <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={chartData}>
                                 <defs>
-                                    <linearGradient id="zScoreGradient" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stopColor={ZONE_COLORS.extremeOverbought} stopOpacity={0.4} />
-                                        <stop offset="25%" stopColor={ZONE_COLORS.overbought} stopOpacity={0.3} />
-                                        <stop offset="50%" stopColor={ZONE_COLORS.neutral} stopOpacity={0.2} />
-                                        <stop offset="75%" stopColor={ZONE_COLORS.oversold} stopOpacity={0.3} />
-                                        <stop offset="100%" stopColor={ZONE_COLORS.extremeOversold} stopOpacity={0.4} />
+                                    {/* Gradient for Z-Score area fill matching zones */}
+                                    <linearGradient id="zScoreAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor={ZONE_COLORS.extremeOverbought} stopOpacity={0.9} />
+                                        <stop offset="20%" stopColor={ZONE_COLORS.overbought} stopOpacity={0.8} />
+                                        <stop offset="40%" stopColor={ZONE_COLORS.neutral} stopOpacity={0.7} />
+                                        <stop offset="70%" stopColor={ZONE_COLORS.oversold} stopOpacity={0.7} />
+                                        <stop offset="100%" stopColor={ZONE_COLORS.extremeOversold} stopOpacity={0.9} />
                                     </linearGradient>
                                 </defs>
 
-                                {/* Z-Score Zone Backgrounds */}
-                                <ReferenceArea
-                                    yAxisId="left"
-                                    y1={2}
-                                    y2={yDomain[1]}
-                                    fill={ZONE_COLORS.extremeOverbought}
-                                    fillOpacity={0.1}
-                                />
-                                <ReferenceArea
-                                    yAxisId="left"
-                                    y1={1}
-                                    y2={2}
-                                    fill={ZONE_COLORS.overbought}
-                                    fillOpacity={0.1}
-                                />
-                                <ReferenceArea
-                                    yAxisId="left"
-                                    y1={-1}
-                                    y2={1}
-                                    fill={ZONE_COLORS.neutral}
-                                    fillOpacity={0.08}
-                                />
-                                <ReferenceArea
-                                    yAxisId="left"
-                                    y1={-2}
-                                    y2={-1}
-                                    fill={ZONE_COLORS.oversold}
-                                    fillOpacity={0.1}
-                                />
-                                <ReferenceArea
-                                    yAxisId="left"
-                                    y1={yDomain[0]}
-                                    y2={-2}
-                                    fill={ZONE_COLORS.extremeOversold}
-                                    fillOpacity={0.1}
-                                />
-
                                 <XAxis
                                     dataKey="date"
-                                    stroke="#334155"
-                                    fontSize={10}
-                                    tickFormatter={(v) => v.slice(5, 10)}
+                                    stroke="#ffffff40"
+                                    fontSize={9}
+                                    tickFormatter={(v) => {
+                                        const parts = v.split("-");
+                                        return `${parts[1]}-${parts[2]}`;
+                                    }}
                                     interval="preserveStartEnd"
-                                    axisLine={false}
-                                    tickLine={false}
+                                    axisLine={{ stroke: "#ffffff20" }}
+                                    tickLine={{ stroke: "#ffffff20" }}
+                                    tick={{ fill: "#ffffff80" }}
                                 />
                                 <YAxis
                                     yAxisId="left"
-                                    stroke="#334155"
+                                    stroke="#ffffff40"
                                     fontSize={10}
                                     domain={yDomain}
-                                    axisLine={false}
-                                    tickLine={false}
-                                    tickFormatter={(v) => `${v}σ`}
+                                    axisLine={{ stroke: "#ffffff20" }}
+                                    tickLine={{ stroke: "#ffffff20" }}
+                                    tick={{ fill: "#ffffff80" }}
+                                    tickFormatter={(v) => `${v.toFixed(1)}σ`}
                                 />
                                 <YAxis
                                     yAxisId="right"
                                     orientation="right"
-                                    stroke="#78716c"
+                                    stroke="#ffffff40"
                                     fontSize={9}
                                     domain={["dataMin", "dataMax"]}
-                                    axisLine={false}
-                                    tickLine={false}
+                                    axisLine={{ stroke: "#ffffff20" }}
+                                    tickLine={{ stroke: "#ffffff20" }}
+                                    tick={{ fill: "#f59e0b" }}
                                     tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
                                 />
                                 <Tooltip content={<CustomTooltip />} />
 
-                                {/* Reference lines */}
-                                <ReferenceLine yAxisId="left" y={0} stroke="#475569" strokeDasharray="3 3" strokeOpacity={0.5} />
-                                <ReferenceLine yAxisId="left" y={1} stroke={ZONE_COLORS.overbought} strokeDasharray="3 3" strokeOpacity={0.3} />
-                                <ReferenceLine yAxisId="left" y={-1} stroke={ZONE_COLORS.oversold} strokeDasharray="3 3" strokeOpacity={0.3} />
-                                <ReferenceLine yAxisId="left" y={2} stroke={ZONE_COLORS.extremeOverbought} strokeDasharray="3 3" strokeOpacity={0.5} />
-                                <ReferenceLine yAxisId="left" y={-2} stroke={ZONE_COLORS.extremeOversold} strokeDasharray="3 3" strokeOpacity={0.5} />
+                                {/* Reference lines for zone boundaries */}
+                                <ReferenceLine yAxisId="left" y={0} stroke="#ffffff" strokeDasharray="4 4" strokeOpacity={0.4} />
+                                <ReferenceLine yAxisId="left" y={1} stroke="#ffffff" strokeDasharray="4 4" strokeOpacity={0.25} />
+                                <ReferenceLine yAxisId="left" y={-1} stroke="#ffffff" strokeDasharray="4 4" strokeOpacity={0.25} />
+                                <ReferenceLine yAxisId="left" y={2} stroke="#ffffff" strokeDasharray="4 4" strokeOpacity={0.25} />
+                                <ReferenceLine yAxisId="left" y={-2} stroke="#ffffff" strokeDasharray="4 4" strokeOpacity={0.25} />
 
-                                {/* BTC Price Line */}
-                                <Line
-                                    yAxisId="right"
-                                    type="monotone"
-                                    dataKey="price"
-                                    stroke="#f59e0b"
-                                    strokeWidth={1.5}
-                                    strokeOpacity={0.6}
-                                    dot={false}
-                                    connectNulls
-                                />
-
-                                {/* Z-Score Area and Line */}
+                                {/* Z-Score Area Fill */}
                                 <Area
                                     yAxisId="left"
                                     type="monotone"
                                     dataKey="zScore"
                                     stroke="none"
-                                    fill="url(#zScoreGradient)"
+                                    fill="url(#zScoreAreaGradient)"
+                                    fillOpacity={0.8}
+                                    baseLine={yDomain[0]}
                                 />
+
+                                {/* Z-Score Line (white) */}
                                 <Line
                                     yAxisId="left"
                                     type="monotone"
@@ -399,25 +370,36 @@ export default function VWAPMomentumChart() {
                                     strokeWidth={2}
                                     dot={false}
                                 />
+
+                                {/* BTC Price Line (amber) */}
+                                <Line
+                                    yAxisId="right"
+                                    type="monotone"
+                                    dataKey="price"
+                                    stroke="#f59e0b"
+                                    strokeWidth={1.5}
+                                    dot={false}
+                                    connectNulls
+                                />
                             </ComposedChart>
                         </ResponsiveContainer>
                     </div>
 
                     {/* Legend */}
-                    <div className="flex items-center justify-center gap-6 mt-4 pt-4 border-t border-white/5">
+                    <div className="flex items-center justify-center gap-8 py-3 bg-black/50 border-t border-white/10">
                         <div className="flex items-center gap-2">
-                            <div className="w-3 h-0.5 bg-white rounded"></div>
-                            <span className="text-[10px] text-slate-400">Z-Score</span>
+                            <div className="w-4 h-0.5 bg-white rounded"></div>
+                            <span className="text-[11px] text-white/70">Z-Score</span>
                         </div>
                         <div className="flex items-center gap-2">
-                            <div className="w-3 h-0.5 bg-amber-400 rounded opacity-60"></div>
-                            <span className="text-[10px] text-slate-400">BTC Price</span>
+                            <div className="w-4 h-0.5 bg-amber-400 rounded"></div>
+                            <span className="text-[11px] text-white/70">BTC Price</span>
                         </div>
                     </div>
                 </motion.div>
             )}
 
-            {/* Zone Legend */}
+            {/* Zone Legend - Matching ChartInspect */}
             {data && (
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
@@ -428,25 +410,28 @@ export default function VWAPMomentumChart() {
                     <h3 className="text-sm font-semibold text-white mb-3">Z-Score Zones</h3>
                     <div className="grid grid-cols-5 gap-2">
                         {[
-                            { label: "Extreme Oversold", range: "< -2σ", color: ZONE_COLORS.extremeOversold, icon: TrendingUp },
-                            { label: "Oversold", range: "-2σ to -1σ", color: ZONE_COLORS.oversold, icon: TrendingUp },
-                            { label: "Neutral", range: "-1σ to 1σ", color: ZONE_COLORS.neutral, icon: null },
-                            { label: "Overbought", range: "1σ to 2σ", color: ZONE_COLORS.overbought, icon: TrendingDown },
-                            { label: "Extreme Overbought", range: "> 2σ", color: ZONE_COLORS.extremeOverbought, icon: TrendingDown },
+                            { label: "Extreme Oversold", range: "< -2σ", color: ZONE_COLORS.extremeOversold },
+                            { label: "Oversold", range: "-2σ to -1σ", color: ZONE_COLORS.oversold },
+                            { label: "Neutral", range: "-1σ to 1σ", color: ZONE_COLORS.neutral },
+                            { label: "Overbought", range: "1σ to 2σ", color: ZONE_COLORS.overbought },
+                            { label: "Extreme Overbought", range: "> 2σ", color: ZONE_COLORS.extremeOverbought },
                         ].map((zone) => (
                             <div
                                 key={zone.label}
-                                className="text-center p-2 rounded-lg"
-                                style={{ backgroundColor: `${zone.color}15` }}
+                                className="text-center p-2 rounded-lg border"
+                                style={{
+                                    backgroundColor: `${zone.color}30`,
+                                    borderColor: `${zone.color}50`
+                                }}
                             >
                                 <div
-                                    className="w-full h-1 rounded mb-2"
+                                    className="w-full h-2 rounded mb-2"
                                     style={{ backgroundColor: zone.color }}
                                 ></div>
-                                <div className="text-[9px] font-medium" style={{ color: zone.color }}>
+                                <div className="text-[9px] font-medium text-white">
                                     {zone.label}
                                 </div>
-                                <div className="text-[8px] text-slate-500 mt-0.5">{zone.range}</div>
+                                <div className="text-[8px] text-white/60 mt-0.5">{zone.range}</div>
                             </div>
                         ))}
                     </div>
