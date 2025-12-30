@@ -13,6 +13,7 @@ from typing import List, Optional, Dict
 from datetime import datetime, timedelta, timezone
 import pandas as pd
 import numpy as np
+import time
 
 import sys
 from pathlib import Path
@@ -20,6 +21,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from services.coingecko_service import get_btc_price_history, get_coingecko_client
 
 router = APIRouter()
+
+# ============================================
+# Response Cache (5-minute TTL)
+# ============================================
+_response_cache: Dict[str, dict] = {}
+_cache_ttl = 300  # 5 minutes
 
 
 # ============================================
@@ -143,6 +150,16 @@ async def get_vwap_momentum_data(
         days: Number of days of data to return (default 365)
     """
     try:
+        # Check cache first
+        cache_key = f"{n_coins}_{vwap_period}_{days}"
+        if cache_key in _response_cache:
+            cached = _response_cache[cache_key]
+            if time.time() - cached["timestamp"] < _cache_ttl:
+                print(f"Returning cached VWAP momentum data (age: {int(time.time() - cached['timestamp'])}s)")
+                return cached["response"]
+            else:
+                del _response_cache[cache_key]  # Expired
+        
         client = get_coingecko_client()
         
         # Get top coins by market cap
@@ -259,7 +276,7 @@ async def get_vwap_momentum_data(
         current_z = float(valid_zscores.iloc[-1]) if len(valid_zscores) > 0 else 0
         current_zone, zone_color = get_zone_info(current_z)
         
-        return VWAPMomentumResponse(
+        response = VWAPMomentumResponse(
             data=output_data,
             current_z_score=round(current_z, 4),
             current_zone=current_zone,
@@ -268,6 +285,15 @@ async def get_vwap_momentum_data(
             vwap_period=vwap_period,
             last_updated=datetime.utcnow().isoformat()
         )
+        
+        # Cache the response
+        _response_cache[cache_key] = {
+            "response": response,
+            "timestamp": time.time()
+        }
+        print(f"Cached VWAP momentum data with key: {cache_key}")
+        
+        return response
         
     except HTTPException:
         raise
