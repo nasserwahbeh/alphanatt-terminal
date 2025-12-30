@@ -33,11 +33,11 @@ interface VWAPMomentumData {
 
 // ChartInspect-matching zone colors
 const ZONE_COLORS = {
-    extremeOversold: "#22c55e",  // Green
-    oversold: "#84cc16",         // Yellow-green  
+    extremeOversold: "#0d4f4f",  // Dark teal
+    oversold: "#22c55e",         // Green
     neutral: "#a3a329",          // Olive/Yellow
     overbought: "#f97316",       // Orange
-    extremeOverbought: "#dc2626" // Red
+    extremeOverbought: "#7f1d1d" // Deep maroon/red
 };
 
 export default function VWAPMomentumChart() {
@@ -86,6 +86,14 @@ export default function VWAPMomentumChart() {
         return ZONE_COLORS.extremeOverbought;
     };
 
+    const getZoneName = (zScore: number) => {
+        if (zScore < -2) return "Extreme Oversold";
+        if (zScore < -1) return "Oversold";
+        if (zScore < 1) return "Neutral";
+        if (zScore < 2) return "Overbought";
+        return "Extreme Overbought";
+    };
+
     const handleZoomIn = () => {
         const currentIdx = ZOOM_LEVELS.indexOf(zoomLevel);
         if (currentIdx > 0) {
@@ -109,7 +117,8 @@ export default function VWAPMomentumChart() {
         if (active && payload && payload.length) {
             const zScore = payload.find((p: any) => p.dataKey === "zScore")?.value;
             const price = payload.find((p: any) => p.dataKey === "price")?.value;
-            const color = getZoneColor(zScore || 0);
+            const zoneColor = getZoneColor(zScore || 0);
+            const zoneName = getZoneName(zScore || 0);
 
             return (
                 <div className="bg-black/90 border border-white/20 rounded-lg p-3 backdrop-blur-sm">
@@ -117,14 +126,20 @@ export default function VWAPMomentumChart() {
                     <div className="space-y-1">
                         <div className="flex items-center justify-between gap-4">
                             <span className="text-xs text-white/60">Z-Score:</span>
-                            <span className="text-sm font-bold" style={{ color }}>
+                            <span className="text-sm font-bold" style={{ color: zoneColor }}>
                                 {zScore?.toFixed(3)}σ
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                            <span className="text-xs text-white/60">Zone:</span>
+                            <span className="text-xs font-semibold" style={{ color: zoneColor }}>
+                                {zoneName}
                             </span>
                         </div>
                         {price && (
                             <div className="flex items-center justify-between gap-4">
                                 <span className="text-xs text-white/60">BTC Price:</span>
-                                <span className="text-sm font-semibold text-amber-400">
+                                <span className="text-sm font-semibold text-white">
                                     ${price.toLocaleString()}
                                 </span>
                             </div>
@@ -136,9 +151,9 @@ export default function VWAPMomentumChart() {
         return null;
     };
 
-    // Calculate Y-axis domain 
+    // Calculate Y-axis domain - mimic ChartInspect style
     const yDomain = useMemo((): [number, number] => {
-        if (!chartData.length) return [-3, 4];
+        if (!chartData.length) return [-3.5, 3.5];
         const values = chartData.map(d => d.zScore).filter(v => v != null);
         const min = Math.min(...values, -3);
         const max = Math.max(...values, 3);
@@ -194,7 +209,7 @@ export default function VWAPMomentumChart() {
                             </div>
                             <div
                                 className="text-3xl font-bold"
-                                style={{ color: data.zone_color }}
+                                style={{ color: getZoneColor(data.current_z_score) }}
                             >
                                 {data.current_z_score.toFixed(3)}σ
                             </div>
@@ -203,12 +218,12 @@ export default function VWAPMomentumChart() {
                             <div
                                 className="px-3 py-1.5 rounded-lg text-sm font-semibold"
                                 style={{
-                                    backgroundColor: `${data.zone_color}20`,
-                                    color: data.zone_color,
-                                    border: `1px solid ${data.zone_color}40`,
+                                    backgroundColor: `${getZoneColor(data.current_z_score)}20`,
+                                    color: getZoneColor(data.current_z_score),
+                                    border: `1px solid ${getZoneColor(data.current_z_score)}40`,
                                 }}
                             >
-                                {data.current_zone}
+                                {getZoneName(data.current_z_score)}
                             </div>
                             <div className="text-[10px] text-slate-500 mt-2">
                                 {data.assets_analyzed} assets • {data.vwap_period}d VWAP
@@ -283,14 +298,21 @@ export default function VWAPMomentumChart() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: 0.2 }}
-                    className="rounded-xl overflow-hidden border border-white/10"
+                    className="rounded-xl overflow-hidden border border-white/10 relative"
                     style={{ backgroundColor: "#0a0a0a" }}
                 >
+                    {/* AlphaNatt Watermark */}
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+                        <span className="text-[60px] font-bold text-white/[0.03] tracking-wider">
+                            AlphaNatt
+                        </span>
+                    </div>
+
                     <div className="h-[450px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={chartData} margin={{ top: 20, right: 60, bottom: 20, left: 60 }}>
                                 <defs>
-                                    {/* Y-axis mapped gradient for area fill */}
+                                    {/* Y-axis mapped gradient for area fill - ChartInspect style */}
                                     <linearGradient id="zScoreAreaFill" x1="0" y1="0" x2="0" y2="1">
                                         <stop offset="0%" stopColor={ZONE_COLORS.extremeOverbought} stopOpacity={0.9} />
                                         <stop offset="25%" stopColor={ZONE_COLORS.overbought} stopOpacity={0.85} />
@@ -300,41 +322,41 @@ export default function VWAPMomentumChart() {
                                     </linearGradient>
                                 </defs>
 
-                                {/* HORIZONTAL ZONE BANDS - Background stripes */}
+                                {/* HORIZONTAL ZONE BANDS - Background stripes (ChartInspect style) */}
                                 <ReferenceArea
                                     yAxisId="left"
                                     y1={yDomain[1]}
                                     y2={2}
                                     fill={ZONE_COLORS.extremeOverbought}
-                                    fillOpacity={0.4}
+                                    fillOpacity={0.6}
                                 />
                                 <ReferenceArea
                                     yAxisId="left"
                                     y1={2}
                                     y2={1}
                                     fill={ZONE_COLORS.overbought}
-                                    fillOpacity={0.4}
+                                    fillOpacity={0.5}
                                 />
                                 <ReferenceArea
                                     yAxisId="left"
                                     y1={1}
                                     y2={-1}
                                     fill={ZONE_COLORS.neutral}
-                                    fillOpacity={0.35}
+                                    fillOpacity={0.45}
                                 />
                                 <ReferenceArea
                                     yAxisId="left"
                                     y1={-1}
                                     y2={-2}
                                     fill={ZONE_COLORS.oversold}
-                                    fillOpacity={0.4}
+                                    fillOpacity={0.5}
                                 />
                                 <ReferenceArea
                                     yAxisId="left"
                                     y1={-2}
                                     y2={yDomain[0]}
                                     fill={ZONE_COLORS.extremeOversold}
-                                    fillOpacity={0.4}
+                                    fillOpacity={0.6}
                                 />
 
                                 <XAxis
@@ -368,17 +390,20 @@ export default function VWAPMomentumChart() {
                                     domain={["dataMin", "dataMax"]}
                                     axisLine={{ stroke: "#ffffff15" }}
                                     tickLine={{ stroke: "#ffffff15" }}
-                                    tick={{ fill: "#f59e0b" }}
-                                    tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+                                    tick={{ fill: "#ffffff80" }}
+                                    tickFormatter={(v) => {
+                                        if (v >= 1000) return `$${(v / 1000).toFixed(0)}K`;
+                                        return `$${v.toFixed(0)}`;
+                                    }}
                                 />
                                 <Tooltip content={<CustomTooltip />} />
 
                                 {/* Reference lines for zone boundaries */}
-                                <ReferenceLine yAxisId="left" y={0} stroke="#ffffff50" strokeWidth={1} />
-                                <ReferenceLine yAxisId="left" y={1} stroke="#ffffff30" strokeDasharray="4 4" />
-                                <ReferenceLine yAxisId="left" y={-1} stroke="#ffffff30" strokeDasharray="4 4" />
-                                <ReferenceLine yAxisId="left" y={2} stroke="#ffffff30" strokeDasharray="4 4" />
-                                <ReferenceLine yAxisId="left" y={-2} stroke="#ffffff30" strokeDasharray="4 4" />
+                                <ReferenceLine yAxisId="left" y={0} stroke="#ffffff40" strokeWidth={1} />
+                                <ReferenceLine yAxisId="left" y={1} stroke="#ffffff20" strokeDasharray="4 4" />
+                                <ReferenceLine yAxisId="left" y={-1} stroke="#ffffff20" strokeDasharray="4 4" />
+                                <ReferenceLine yAxisId="left" y={2} stroke="#ffffff20" strokeDasharray="4 4" />
+                                <ReferenceLine yAxisId="left" y={-2} stroke="#ffffff20" strokeDasharray="4 4" />
 
                                 {/* Z-Score Area Fill - fills down to bottom with zone colors */}
                                 <Area
@@ -402,13 +427,14 @@ export default function VWAPMomentumChart() {
                                     isAnimationActive={false}
                                 />
 
-                                {/* BTC Price Line (amber/gold) */}
+                                {/* BTC Price Line (white - matching ChartInspect) */}
                                 <Line
                                     yAxisId="right"
                                     type="monotone"
                                     dataKey="price"
-                                    stroke="#f59e0b"
+                                    stroke="#ffffff"
                                     strokeWidth={1.5}
+                                    strokeOpacity={0.7}
                                     dot={false}
                                     connectNulls
                                     isAnimationActive={false}
@@ -424,41 +450,9 @@ export default function VWAPMomentumChart() {
                             <span className="text-[11px] text-white/70">Z-Score</span>
                         </div>
                         <div className="flex items-center gap-2">
-                            <div className="w-4 h-0.5 bg-amber-400 rounded"></div>
+                            <div className="w-4 h-0.5 bg-white/70 rounded"></div>
                             <span className="text-[11px] text-white/70">BTC Price</span>
                         </div>
-                    </div>
-                </motion.div>
-            )}
-
-            {/* Zone Legend - Matching ChartInspect exactly */}
-            {data && (
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: 0.3 }}
-                    className="glass-card p-4 mt-4"
-                >
-                    <h3 className="text-sm font-semibold text-white mb-3">Z-Score Zones</h3>
-                    <div className="grid grid-cols-5 gap-2">
-                        {[
-                            { label: "Extreme Oversold", range: "< -2σ", color: ZONE_COLORS.extremeOversold },
-                            { label: "Oversold", range: "-2σ to -1σ", color: ZONE_COLORS.oversold },
-                            { label: "Neutral", range: "-1σ to 1σ", color: ZONE_COLORS.neutral },
-                            { label: "Overbought", range: "1σ to 2σ", color: ZONE_COLORS.overbought },
-                            { label: "Extreme Overbought", range: "> 2σ", color: ZONE_COLORS.extremeOverbought },
-                        ].map((zone) => (
-                            <div
-                                key={zone.label}
-                                className="text-center p-3 rounded-lg"
-                                style={{ backgroundColor: zone.color }}
-                            >
-                                <div className="text-[10px] font-bold text-white drop-shadow-md">
-                                    {zone.label}
-                                </div>
-                                <div className="text-[9px] text-white/80 mt-0.5">{zone.range}</div>
-                            </div>
-                        ))}
                     </div>
                 </motion.div>
             )}
