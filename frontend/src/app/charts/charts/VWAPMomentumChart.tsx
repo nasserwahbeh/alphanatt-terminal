@@ -31,20 +31,20 @@ interface VWAPMomentumData {
     last_updated: string;
 }
 
-// ChartInspect-matching zone colors
+// ChartInspect EXACT zone colors based on careful analysis
 const ZONE_COLORS = {
-    extremeOversold: "#0d4f4f",  // Dark teal
-    oversold: "#22c55e",         // Green
-    neutral: "#a3a329",          // Olive/Yellow
-    overbought: "#f97316",       // Orange
-    extremeOverbought: "#7f1d1d" // Deep maroon/red
+    extremeOversold: "#0f5132",  // Dark green
+    oversold: "#198754",         // Green
+    neutral: "#c4a000",          // Yellow/olive
+    overbought: "#fd7e14",       // Orange
+    extremeOverbought: "#dc3545" // Red
 };
 
 export default function VWAPMomentumChart() {
     const [data, setData] = useState<VWAPMomentumData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [zoomLevel, setZoomLevel] = useState<number>(365);
+    const [zoomLevel, setZoomLevel] = useState<number>(0); // Default to "All"
 
     const ZOOM_LEVELS = [90, 180, 365, 0];
 
@@ -69,13 +69,26 @@ export default function VWAPMomentumChart() {
         fetchData();
     }, [zoomLevel]);
 
+    // Process chart data with color information for each point
     const chartData = useMemo(() => {
         if (!data) return [];
-        return data.data.map((point) => ({
-            date: point.date,
-            zScore: point.z_score,
-            price: point.price,
-        }));
+        return data.data.map((point) => {
+            const z = point.z_score;
+            // Get the color for this z-score value
+            let fillColor: string;
+            if (z < -2) fillColor = ZONE_COLORS.extremeOversold;
+            else if (z < -1) fillColor = ZONE_COLORS.oversold;
+            else if (z < 1) fillColor = ZONE_COLORS.neutral;
+            else if (z < 2) fillColor = ZONE_COLORS.overbought;
+            else fillColor = ZONE_COLORS.extremeOverbought;
+
+            return {
+                date: point.date,
+                zScore: point.z_score,
+                price: point.price,
+                fillColor,
+            };
+        });
     }, [data]);
 
     const getZoneColor = (zScore: number) => {
@@ -121,7 +134,7 @@ export default function VWAPMomentumChart() {
             const zoneName = getZoneName(zScore || 0);
 
             return (
-                <div className="bg-black/90 border border-white/20 rounded-lg p-3 backdrop-blur-sm">
+                <div className="bg-black/95 border border-white/20 rounded-lg p-3 backdrop-blur-sm shadow-xl">
                     <p className="text-[10px] text-white/60 mb-2">{label}</p>
                     <div className="space-y-1">
                         <div className="flex items-center justify-between gap-4">
@@ -137,8 +150,8 @@ export default function VWAPMomentumChart() {
                             </span>
                         </div>
                         {price && (
-                            <div className="flex items-center justify-between gap-4">
-                                <span className="text-xs text-white/60">BTC Price:</span>
+                            <div className="flex items-center justify-between gap-4 pt-1 border-t border-white/10">
+                                <span className="text-xs text-white/60">BTC:</span>
                                 <span className="text-sm font-semibold text-white">
                                     ${price.toLocaleString()}
                                 </span>
@@ -151,14 +164,22 @@ export default function VWAPMomentumChart() {
         return null;
     };
 
-    // Calculate Y-axis domain - mimic ChartInspect style
-    const yDomain = useMemo((): [number, number] => {
-        if (!chartData.length) return [-3.5, 3.5];
+    // Fixed Y-axis domain like ChartInspect: -3 to 10
+    const zScoreDomain: [number, number] = useMemo(() => {
+        if (!chartData.length) return [-3, 4];
         const values = chartData.map(d => d.zScore).filter(v => v != null);
-        const min = Math.min(...values, -3);
         const max = Math.max(...values, 3);
-        return [Math.floor(min) - 0.5, Math.ceil(max) + 0.5];
+        // ChartInspect shows -3 at bottom, and extends up as needed
+        return [-3, Math.ceil(max) + 1];
     }, [chartData]);
+
+    // Format date like ChartInspect: "Jun", "Dec" with year
+    const formatXAxisDate = (dateStr: string) => {
+        const date = new Date(dateStr);
+        const month = date.getMonth();
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        return months[month];
+    };
 
     return (
         <div className="p-4 lg:p-6">
@@ -292,149 +313,135 @@ export default function VWAPMomentumChart() {
                 </div>
             )}
 
-            {/* Main Chart - ChartInspect Style with Horizontal Zone Bands */}
+            {/* Main Chart - ChartInspect EXACT Style */}
             {data && chartData.length > 0 && (
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: 0.2 }}
                     className="rounded-xl overflow-hidden border border-white/10 relative"
-                    style={{ backgroundColor: "#0a0a0a" }}
+                    style={{ backgroundColor: "#0d0d0d" }}
                 >
-                    {/* AlphaNatt Watermark */}
+                    {/* AlphaNatt Watermark - subtle like ChartInspect */}
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-                        <span className="text-[60px] font-bold text-white/[0.03] tracking-wider">
+                        <span className="text-[50px] font-bold text-white/[0.04] tracking-widest uppercase">
                             AlphaNatt
                         </span>
                     </div>
 
-                    <div className="h-[450px]">
+                    <div className="h-[500px]">
                         <ResponsiveContainer width="100%" height="100%">
-                            <ComposedChart data={chartData} margin={{ top: 20, right: 60, bottom: 20, left: 60 }}>
+                            <ComposedChart data={chartData} margin={{ top: 20, right: 70, bottom: 30, left: 50 }}>
                                 <defs>
-                                    {/* Y-axis mapped gradient for area fill - ChartInspect style */}
-                                    <linearGradient id="zScoreAreaFill" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stopColor={ZONE_COLORS.extremeOverbought} stopOpacity={0.9} />
-                                        <stop offset="25%" stopColor={ZONE_COLORS.overbought} stopOpacity={0.85} />
-                                        <stop offset="45%" stopColor={ZONE_COLORS.neutral} stopOpacity={0.8} />
-                                        <stop offset="65%" stopColor={ZONE_COLORS.oversold} stopOpacity={0.85} />
-                                        <stop offset="100%" stopColor={ZONE_COLORS.extremeOversold} stopOpacity={0.9} />
+                                    {/* Gradient for the oscillator area - matches ChartInspect exactly */}
+                                    <linearGradient id="oscillatorGradient" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="#dc3545" stopOpacity={0.95} />
+                                        <stop offset="20%" stopColor="#fd7e14" stopOpacity={0.9} />
+                                        <stop offset="40%" stopColor="#ffc107" stopOpacity={0.85} />
+                                        <stop offset="60%" stopColor="#28a745" stopOpacity={0.85} />
+                                        <stop offset="80%" stopColor="#198754" stopOpacity={0.9} />
+                                        <stop offset="100%" stopColor="#0f5132" stopOpacity={0.95} />
                                     </linearGradient>
                                 </defs>
 
-                                {/* HORIZONTAL ZONE BANDS - Background stripes (ChartInspect style) */}
+                                {/* Subtle zone indicator bands - ChartInspect style (not full coverage) */}
+                                {/* Extreme Overbought label zone */}
                                 <ReferenceArea
                                     yAxisId="left"
-                                    y1={yDomain[1]}
-                                    y2={2}
-                                    fill={ZONE_COLORS.extremeOverbought}
-                                    fillOpacity={0.6}
+                                    y1={3}
+                                    y2={3.5}
+                                    fill="#dc354520"
+                                    fillOpacity={1}
                                 />
+                                {/* Oversold label zone at bottom */}
                                 <ReferenceArea
                                     yAxisId="left"
-                                    y1={2}
-                                    y2={1}
-                                    fill={ZONE_COLORS.overbought}
-                                    fillOpacity={0.5}
-                                />
-                                <ReferenceArea
-                                    yAxisId="left"
-                                    y1={1}
-                                    y2={-1}
-                                    fill={ZONE_COLORS.neutral}
-                                    fillOpacity={0.45}
-                                />
-                                <ReferenceArea
-                                    yAxisId="left"
-                                    y1={-1}
-                                    y2={-2}
-                                    fill={ZONE_COLORS.oversold}
-                                    fillOpacity={0.5}
-                                />
-                                <ReferenceArea
-                                    yAxisId="left"
-                                    y1={-2}
-                                    y2={yDomain[0]}
-                                    fill={ZONE_COLORS.extremeOversold}
-                                    fillOpacity={0.6}
+                                    y1={-2.5}
+                                    y2={-3}
+                                    fill="#0f513220"
+                                    fillOpacity={1}
                                 />
 
+                                {/* X-Axis - ChartInspect style dates */}
                                 <XAxis
                                     dataKey="date"
-                                    stroke="#ffffff30"
-                                    fontSize={9}
-                                    tickFormatter={(v) => {
-                                        const parts = v.split("-");
-                                        return `${parts[1]}-${parts[2]}`;
-                                    }}
-                                    interval="preserveStartEnd"
-                                    axisLine={{ stroke: "#ffffff15" }}
-                                    tickLine={{ stroke: "#ffffff15" }}
-                                    tick={{ fill: "#ffffff60" }}
+                                    stroke="#666666"
+                                    fontSize={10}
+                                    tickFormatter={formatXAxisDate}
+                                    interval={Math.floor(chartData.length / 12)}
+                                    axisLine={{ stroke: "#333333" }}
+                                    tickLine={{ stroke: "#333333" }}
+                                    tick={{ fill: "#888888" }}
                                 />
+
+                                {/* Left Y-Axis - Z-Score (like ChartInspect) */}
                                 <YAxis
                                     yAxisId="left"
-                                    stroke="#ffffff30"
+                                    stroke="#666666"
                                     fontSize={10}
-                                    domain={yDomain}
-                                    axisLine={{ stroke: "#ffffff15" }}
-                                    tickLine={{ stroke: "#ffffff15" }}
-                                    tick={{ fill: "#ffffff80" }}
-                                    tickFormatter={(v) => `${v.toFixed(1)}σ`}
+                                    domain={zScoreDomain}
+                                    axisLine={{ stroke: "#333333" }}
+                                    tickLine={{ stroke: "#333333" }}
+                                    tick={{ fill: "#888888" }}
+                                    tickFormatter={(v) => v.toFixed(1)}
+                                    ticks={[-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(t => t >= zScoreDomain[0] && t <= zScoreDomain[1])}
                                 />
+
+                                {/* Right Y-Axis - BTC Price (like ChartInspect) */}
                                 <YAxis
                                     yAxisId="right"
                                     orientation="right"
-                                    stroke="#ffffff30"
-                                    fontSize={9}
+                                    stroke="#666666"
+                                    fontSize={10}
                                     domain={["dataMin", "dataMax"]}
-                                    axisLine={{ stroke: "#ffffff15" }}
-                                    tickLine={{ stroke: "#ffffff15" }}
-                                    tick={{ fill: "#ffffff80" }}
+                                    scale="log"
+                                    axisLine={{ stroke: "#333333" }}
+                                    tickLine={{ stroke: "#333333" }}
+                                    tick={{ fill: "#888888" }}
                                     tickFormatter={(v) => {
                                         if (v >= 1000) return `$${(v / 1000).toFixed(0)}K`;
                                         return `$${v.toFixed(0)}`;
                                     }}
                                 />
+
                                 <Tooltip content={<CustomTooltip />} />
 
-                                {/* Reference lines for zone boundaries */}
-                                <ReferenceLine yAxisId="left" y={0} stroke="#ffffff40" strokeWidth={1} />
-                                <ReferenceLine yAxisId="left" y={1} stroke="#ffffff20" strokeDasharray="4 4" />
-                                <ReferenceLine yAxisId="left" y={-1} stroke="#ffffff20" strokeDasharray="4 4" />
-                                <ReferenceLine yAxisId="left" y={2} stroke="#ffffff20" strokeDasharray="4 4" />
-                                <ReferenceLine yAxisId="left" y={-2} stroke="#ffffff20" strokeDasharray="4 4" />
+                                {/* Horizontal reference lines at key levels */}
+                                <ReferenceLine yAxisId="left" y={0} stroke="#444444" strokeWidth={1} />
+                                <ReferenceLine yAxisId="left" y={3} stroke="#dc354550" strokeWidth={1} label={{ value: "Extreme Overbought", position: "left", fill: "#dc3545", fontSize: 9 }} />
+                                <ReferenceLine yAxisId="left" y={-1} stroke="#19875450" strokeWidth={1} label={{ value: "Oversold", position: "left", fill: "#198754", fontSize: 9 }} />
 
-                                {/* Z-Score Area Fill - fills down to bottom with zone colors */}
+                                {/* Z-Score Oscillator - Gradient filled area (THE MAIN VISUAL) */}
                                 <Area
                                     yAxisId="left"
                                     type="monotone"
                                     dataKey="zScore"
                                     stroke="none"
-                                    fill="url(#zScoreAreaFill)"
+                                    fill="url(#oscillatorGradient)"
                                     fillOpacity={1}
                                     isAnimationActive={false}
+                                    baseValue={zScoreDomain[0]}
                                 />
 
-                                {/* Z-Score Line (white) - on top */}
+                                {/* Thin white outline on the oscillator for definition */}
                                 <Line
                                     yAxisId="left"
                                     type="monotone"
                                     dataKey="zScore"
                                     stroke="#ffffff"
-                                    strokeWidth={2}
+                                    strokeWidth={1}
+                                    strokeOpacity={0.5}
                                     dot={false}
                                     isAnimationActive={false}
                                 />
 
-                                {/* BTC Price Line (white - matching ChartInspect) */}
+                                {/* BTC Price Line - WHITE, on its own scale (logarithmic) */}
                                 <Line
                                     yAxisId="right"
                                     type="monotone"
                                     dataKey="price"
                                     stroke="#ffffff"
                                     strokeWidth={1.5}
-                                    strokeOpacity={0.7}
                                     dot={false}
                                     connectNulls
                                     isAnimationActive={false}
@@ -443,15 +450,15 @@ export default function VWAPMomentumChart() {
                         </ResponsiveContainer>
                     </div>
 
-                    {/* Legend */}
-                    <div className="flex items-center justify-center gap-8 py-3 bg-black/60 border-t border-white/10">
+                    {/* Bottom Legend - ChartInspect style */}
+                    <div className="flex items-center justify-center gap-6 py-2 bg-black/80 border-t border-white/5">
                         <div className="flex items-center gap-2">
-                            <div className="w-4 h-0.5 bg-white rounded"></div>
-                            <span className="text-[11px] text-white/70">Z-Score</span>
+                            <div className="w-3 h-3 rounded-sm" style={{ background: "linear-gradient(to bottom, #dc3545, #ffc107, #198754)" }}></div>
+                            <span className="text-[10px] text-white/60">Weighted Z-Score</span>
                         </div>
                         <div className="flex items-center gap-2">
-                            <div className="w-4 h-0.5 bg-white/70 rounded"></div>
-                            <span className="text-[11px] text-white/70">BTC Price</span>
+                            <div className="w-4 h-0.5 bg-white rounded"></div>
+                            <span className="text-[10px] text-white/60">BTC Price</span>
                         </div>
                     </div>
                 </motion.div>
