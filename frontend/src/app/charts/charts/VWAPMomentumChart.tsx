@@ -26,7 +26,7 @@ interface VWAPMomentumData {
     current_z_score: number;
     current_zone: string;
     zone_color: string;
-    assets_analyzed: int;
+    assets_analyzed: number;
     vwap_period: number;
     last_updated: string;
 }
@@ -251,8 +251,8 @@ export default function VWAPMomentumChart() {
                             key={level}
                             onClick={() => setZoomLevel(level)}
                             className={`px-2 py-1 text-[10px] rounded transition-all ${zoomLevel === level
-                                    ? "bg-green-500/30 text-green-400 border border-green-500/50"
-                                    : "bg-white/5 text-slate-500 border border-white/10 hover:bg-white/10"
+                                ? "bg-green-500/30 text-green-400 border border-green-500/50"
+                                : "bg-white/5 text-slate-500 border border-white/10 hover:bg-white/10"
                                 }`}
                         >
                             {level === 0 ? "All" : `${level}D`}
