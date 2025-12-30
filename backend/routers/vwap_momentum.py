@@ -196,7 +196,11 @@ async def get_vwap_momentum_data(
         weighted_zscore = calculate_weighted_zscore(coin_zscores, coin_market_caps)
         
         # Get BTC price for overlay (from cached data)
-        btc_prices = get_btc_price_history(days + vwap_period + 50)
+        try:
+            btc_prices = get_btc_price_history(days + vwap_period + 50)
+        except Exception as e:
+            print(f"Warning: Could not fetch BTC prices: {e}")
+            btc_prices = pd.DataFrame()
         
         # Align dates and prepare output
         output_data = []
@@ -204,28 +208,52 @@ async def get_vwap_momentum_data(
         # Get last N days of data
         valid_zscores = weighted_zscore.dropna().tail(days)
         
-        for date, z_val in valid_zscores.items():
-            date_str = date.strftime("%Y-%m-%d") if hasattr(date, "strftime") else str(date)[:10]
-            
-            # Get BTC price for this date
-            btc_price = None
-            if not btc_prices.empty:
-                try:
-                    if date in btc_prices.index:
-                        btc_price = float(btc_prices.loc[date, "Close"])
-                    else:
-                        # Try string matching
-                        matching = btc_prices[btc_prices.index.astype(str).str.contains(date_str[:10])]
-                        if not matching.empty:
-                            btc_price = float(matching.iloc[0]["Close"])
-                except:
-                    pass
-            
-            output_data.append(ZScoreDataPoint(
-                date=date_str,
-                z_score=round(float(z_val), 4),
-                price=round(btc_price, 2) if btc_price else None
-            ))
+        if valid_zscores.empty:
+            raise HTTPException(status_code=500, detail="No valid Z-Score data after processing")
+        
+        for idx in range(len(valid_zscores)):
+            try:
+                date = valid_zscores.index[idx]
+                z_val = valid_zscores.iloc[idx]
+                
+                # Convert timestamp to date string
+                if hasattr(date, "strftime"):
+                    date_str = date.strftime("%Y-%m-%d")
+                elif hasattr(date, "timestamp"):
+                    date_str = datetime.fromtimestamp(date.timestamp()).strftime("%Y-%m-%d")
+                else:
+                    date_str = str(date)[:10]
+                
+                # Get BTC price for this date
+                btc_price = None
+                if not btc_prices.empty:
+                    try:
+                        # Try direct date lookup
+                        if date in btc_prices.index:
+                            row = btc_prices.loc[date]
+                            btc_price = float(row["Close"]) if "Close" in row else float(row.iloc[0])
+                        else:
+                            # Try string matching
+                            for idx2 in btc_prices.index:
+                                idx_str = str(idx2)[:10]
+                                if idx_str == date_str:
+                                    row = btc_prices.loc[idx2]
+                                    btc_price = float(row["Close"]) if "Close" in btc_prices.columns else float(row.iloc[0])
+                                    break
+                    except Exception as e:
+                        print(f"Warning: Could not get BTC price for {date_str}: {e}")
+                
+                output_data.append(ZScoreDataPoint(
+                    date=date_str,
+                    z_score=round(float(z_val), 4),
+                    price=round(btc_price, 2) if btc_price else None
+                ))
+            except Exception as e:
+                print(f"Warning: Error processing data point {idx}: {e}")
+                continue
+        
+        if not output_data:
+            raise HTTPException(status_code=500, detail="No output data generated")
         
         # Current values
         current_z = float(valid_zscores.iloc[-1]) if len(valid_zscores) > 0 else 0
