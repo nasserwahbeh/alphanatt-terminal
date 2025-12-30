@@ -31,6 +31,12 @@ const chartInfo: Record<string, { name: string; description: string; color: stri
         color: "text-purple-400",
         icon: BarChart3,
     },
+    "vwap-momentum": {
+        name: "VWAP Momentum",
+        description: "Combined MVRV Z-Score across top cryptocurrencies",
+        color: "text-green-400",
+        icon: Activity,
+    },
 };
 
 export default function ChartsPage() {

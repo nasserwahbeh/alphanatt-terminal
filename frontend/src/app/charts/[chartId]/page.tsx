@@ -12,12 +12,14 @@ import LiquidationChart from "../charts/LiquidationChart";
 import IVHeatmapChart from "../charts/IVHeatmapChart";
 import SeasonalityChart from "../charts/SeasonalityChart";
 import MetricChart from "../charts/MetricChart";
+import VWAPMomentumChart from "../charts/VWAPMomentumChart";
 
 // Static chart components (heatmaps and analysis)
 const staticCharts: Record<string, React.ComponentType> = {
     "liquidation": LiquidationChart,
     "iv-heatmap": IVHeatmapChart,
     "seasonality": SeasonalityChart,
+    "vwap-momentum": VWAPMomentumChart,
 };
 
 // Charts that require premium access
@@ -69,6 +71,7 @@ export default function ChartPage({ params }: PageProps) {
         "iv-heatmap": "IV Heatmap",
         "liquidation": "Liquidation Heatmap",
         "seasonality": "Seasonality Analysis",
+        "vwap-momentum": "VWAP Momentum",
     };
 
     return (

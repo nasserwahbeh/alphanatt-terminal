@@ -106,9 +106,9 @@ function LoginModal({ accessLevel, chartName }: { accessLevel: "free" | "premium
                 <p className="text-[#71717a] text-center text-sm mb-6">
                     {chartName && <><span className="text-[#4ecdc4] font-medium">{chartName}</span> and </>}
                     {isPremiumPage ? (
-                        <>200+ other <span className="text-[#a855f7] font-medium">premium</span> charts</>
+                        <>many other <span className="text-[#a855f7] font-medium">premium</span> charts</>
                     ) : (
-                        <>200+ other <span className="text-[#4ecdc4] font-medium">free</span> charts</>
+                        <>many other <span className="text-[#4ecdc4] font-medium">free</span> charts</>
                     )}
                 </p>
 
@@ -120,11 +120,9 @@ function LoginModal({ accessLevel, chartName }: { accessLevel: "free" | "premium
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                         {[
-                            "200+ free charts & indicators",
+                            "Free charts & indicators",
                             "Real-time crypto & economic data",
                             "Historical blockchain & market metrics",
-                            "Save unlimited favorites",
-                            "Export & share charts",
                             "No credit card required",
                         ].map((benefit, i) => (
                             <div key={i} className="flex items-start gap-1.5">
@@ -157,7 +155,7 @@ function LoginModal({ accessLevel, chartName }: { accessLevel: "free" | "premium
 
                 {/* Footer text */}
                 <p className="text-[10px] text-[#52525b] text-center mt-4">
-                    Join 1,000+ analysts • 100% free • No spam
+                    Join our community of analysts • 100% free • No spam
                 </p>
             </div>
         </div>
