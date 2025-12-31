@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { API_BASE_URL } from "@/config/api";
 import { motion } from "framer-motion";
 import { Activity, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
 import {
@@ -48,12 +49,11 @@ export default function VWAPMomentumChart() {
 
     const ZOOM_LEVELS = [90, 180, 365, 0];
 
-    const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/vwap-momentum/data?days=${zoomLevel === 0 ? 730 : zoomLevel}`);
+            const res = await fetch(`${API_BASE_URL}/api/vwap-momentum/data?days=${zoomLevel === 0 ? 730 : zoomLevel}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);

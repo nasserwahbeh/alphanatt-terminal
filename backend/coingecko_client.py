@@ -1,609 +1,334 @@
-"""
-CoinGecko API Client with SQLite Caching
-=========================================
-Centralized client for fetching crypto price data from CoinGecko Pro API.
-Implements rate limiting (250 req/min for Basic plan) and local SQLite caching.
-
-Basic Plan Limits:
-- Rate limit: 250 requests/minute
-- Daily historical data: 2 years max
-- Hourly historical data: 2 years max
-- 5-Minutely data: 1 day only
-- OHLC data: 180 days max
-
-Usage:
-    from coingecko_client import CoinGeckoClient
-    
-    client = CoinGeckoClient()
-    prices = client.get_historical_prices("bitcoin", "2023-01-01", "2024-12-31")
-"""
-
-import os
-import time
-import sqlite3
-import requests
+"""CoinGecko Production Database - Multi-granularity OHLC with auto-sync."""
+import sqlite3, os, time, requests
+from datetime import datetime, timezone, timedelta
+from typing import Optional, Dict, List, Any
+from pathlib import Path
 import pandas as pd
 import numpy as np
-from datetime import datetime, timedelta, timezone
-from threading import Lock
-from typing import Optional, List, Dict, Any
-from pathlib import Path
-from dotenv import load_dotenv
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 
-# Load from .env file only if it exists (local development)
-# Railway sets env vars directly, so this won't interfere
-env_file = Path(__file__).parent.parent / ".env"
-if env_file.exists():
-    load_dotenv(env_file)
-else:
-    # Try current directory too (for when running directly from backend/)
-    local_env = Path(__file__).parent / ".env"
-    if local_env.exists():
-        load_dotenv(local_env)
+API_URL = "https://pro-api.coingecko.com/api/v3"
+DB_PATH = Path(__file__).parent / "coingecko.db"
 
-# CoinGecko API base URLs
-PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3"
-FREE_BASE_URL = "https://api.coingecko.com/api/v3"
-
-# Default database location (same directory as this file when running in backend)
-DEFAULT_DB_PATH = Path(__file__).parent / "coingecko_cache.db"
-
-# ==========================================
-# CoinGecko Basic Plan Limits
-# ==========================================
-# Rate limit: 250 requests/minute
-# Daily historical data: 2 years max
-# Hourly historical data: 2 years max  
-# 5-Minutely data: 1 day only
-# OHLC data: 180 days max
-# ==========================================
-BASIC_PLAN_DAILY_YEARS = 2  # Max years of daily data
-BASIC_PLAN_OHLC_DAYS = 180  # Max days for OHLC endpoint
-
-# Coin ID mapping (symbols to CoinGecko IDs)
-COIN_ID_MAP = {
-    "BTC": "bitcoin",
-    "ETH": "ethereum",
-    "SOL": "solana",
-    "XRP": "ripple",
-    "BNB": "binancecoin",
-    "DOGE": "dogecoin",
-    "ADA": "cardano",
-    "LINK": "chainlink",
-    "HYPE": "hyperliquid",
-    "SUI": "sui",
-    "GOLD": "pax-gold",  # Gold-backed stablecoin for gold price
-    "AVAX": "avalanche-2",
-    "DOT": "polkadot",
-    "MATIC": "matic-network",
-    "LTC": "litecoin",
-    "ATOM": "cosmos",
-    "UNI": "uniswap",
-    "TRX": "tron",
-    "NEAR": "near",
-    "ICP": "internet-computer",
+# Symbol → CoinGecko ID
+COINS = {
+    "BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana", "XRP": "ripple",
+    "BNB": "binancecoin", "ADA": "cardano", "DOGE": "dogecoin", "AVAX": "avalanche-2",
+    "DOT": "polkadot", "LINK": "chainlink", "MATIC": "matic-network", "UNI": "uniswap",
+    "ATOM": "cosmos", "LTC": "litecoin", "ETC": "ethereum-classic", "XLM": "stellar",
+    "NEAR": "near", "APT": "aptos", "ARB": "arbitrum", "OP": "optimism",
 }
 
-# Reverse mapping
-SYMBOL_FROM_ID = {v: k for k, v in COIN_ID_MAP.items()}
+# Granularity config: seconds per candle
+GRANULARITY = {"5m": 300, "1h": 3600, "daily": 86400}
 
 
-class RateLimiter:
-    """Simple rate limiter for API calls."""
+class CoinGeckoDB:
+    """Production SQLite database for CoinGecko price data."""
     
-    def __init__(self, max_requests: int = 250, per_seconds: int = 60):
-        self.max_requests = max_requests
-        self.per_seconds = per_seconds
-        self.requests = []
-        self.lock = Lock()
+    def __init__(self, db_path: Path = DB_PATH):
+        self.db = db_path
+        self.api_key = os.getenv("COINGECKO_API_KEY", "")
+        self._init_db()
+        self._last_call = 0
+        self._min_interval = 0.12  # 500 req/min
     
-    def wait_if_needed(self):
-        """Wait if we've exceeded the rate limit."""
-        with self.lock:
-            now = time.time()
-            # Remove old requests outside the window
-            self.requests = [r for r in self.requests if now - r < self.per_seconds]
-            
-            if len(self.requests) >= self.max_requests:
-                # Wait until the oldest request expires
-                sleep_time = self.per_seconds - (now - self.requests[0]) + 0.1
-                if sleep_time > 0:
-                    print(f"Rate limit reached. Waiting {sleep_time:.1f}s...")
-                    time.sleep(sleep_time)
-                    # Clear old requests after waiting
-                    now = time.time()
-                    self.requests = [r for r in self.requests if now - r < self.per_seconds]
-            
-            self.requests.append(time.time())
-
-
-class CoinGeckoClient:
-    """CoinGecko API client with SQLite caching."""
+    def _init_db(self):
+        with sqlite3.connect(self.db) as conn:
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS ohlc (
+                    coin TEXT, gran TEXT, ts INTEGER,
+                    o REAL, h REAL, l REAL, c REAL, v REAL,
+                    PRIMARY KEY (coin, gran, ts)
+                );
+                CREATE INDEX IF NOT EXISTS idx_ohlc ON ohlc(coin, gran, ts DESC);
+                CREATE TABLE IF NOT EXISTS sync (
+                    coin TEXT, gran TEXT, last_ts INTEGER, points INTEGER,
+                    PRIMARY KEY (coin, gran)
+                );
+            """)
     
-    def __init__(self, db_path: Optional[str] = None, api_key: Optional[str] = None):
-        """
-        Initialize the CoinGecko client.
-        
-        Args:
-            db_path: Path to SQLite database. Defaults to backend/coingecko_cache.db
-            api_key: CoinGecko API key. Defaults to COINGECKO_API_KEY env var.
-        """
-        self.api_key = api_key or os.getenv("COINGECKO_API_KEY")
-        
-        # Check for explicit API type override via COINGECKO_API_TYPE env var
-        # Values: "PRO" (default) or "DEMO"
-        api_type = os.getenv("COINGECKO_API_TYPE", "PRO").upper()
-        
-        if self.api_key:
-            if api_type == "DEMO":
-                # Demo API uses regular URL with demo header
-                self.base_url = "https://api.coingecko.com/api/v3"
-                self.header_name = "x-cg-demo-api-key"
-                print("CoinGecko: Using Demo API")
+    def _rate_limit(self):
+        elapsed = time.time() - self._last_call
+        if elapsed < self._min_interval:
+            time.sleep(self._min_interval - elapsed)
+        self._last_call = time.time()
+    
+    def _api(self, endpoint: str, params: dict = None) -> Any:
+        self._rate_limit()
+        headers = {"x-cg-pro-api-key": self.api_key} if self.api_key else {}
+        r = requests.get(f"{API_URL}{endpoint}", params=params or {}, headers=headers, timeout=30)
+        r.raise_for_status()
+        return r.json()
+    
+    # ─────────────────────────────────────────────────────────────────────────
+    # Data Fetching
+    # ─────────────────────────────────────────────────────────────────────────
+    
+    def fetch_data(self, coin: str, gran: str, from_ts: int, to_ts: int) -> pd.DataFrame:
+        """Fetch OHLC data using the correct endpoint for each granularity."""
+        coin = COINS.get(coin.upper(), coin.lower())
+
+        if gran in ("daily", "1h"):
+            # Use /ohlc/range for true OHLC (daily/hourly) - use ISO dates
+            from_date = datetime.fromtimestamp(from_ts, tz=timezone.utc).strftime("%Y-%m-%d")
+            to_date = datetime.fromtimestamp(to_ts, tz=timezone.utc).strftime("%Y-%m-%d")
+            interval = "daily" if gran == "daily" else "hourly"
+            data = self._api(f"/coins/{coin}/ohlc/range", {
+                "vs_currency": "usd", "from": from_date, "to": to_date, "interval": interval
+            })
+            if not data:
+                return pd.DataFrame()
+            df = pd.DataFrame(data, columns=["ts", "o", "h", "l", "c"])
+            df["ts"] = df["ts"] // 1000
+            df["v"] = 0.0  # /ohlc/range doesn't include volume
+        else:
+            # 5m via /market_chart with days=1 (auto-granularity gives ~5min candles)
+            data = self._api(f"/coins/{coin}/market_chart", {
+                "vs_currency": "usd", "days": "1"
+            })
+            if not data or "prices" not in data:
+                return pd.DataFrame()
+            df = pd.DataFrame(data["prices"], columns=["ts", "c"])
+            df["ts"] = df["ts"] // 1000
+            df["o"] = df["h"] = df["l"] = df["c"]
+            if "total_volumes" in data and data["total_volumes"]:
+                vols = pd.DataFrame(data["total_volumes"], columns=["ts", "v"])
+                vols["ts"] = vols["ts"] // 1000
+                df = df.merge(vols, on="ts", how="left")
             else:
-                # Pro API (default for paid plans)
-                self.base_url = PRO_BASE_URL
-                self.header_name = "x-cg-pro-api-key"
-                print(f"CoinGecko: Using Pro API (key: {self.api_key[:8]}...)")
-            
-            self.rate_limiter = RateLimiter(max_requests=250, per_seconds=60)
-        else:
-            # No API key - use free tier
-            self.base_url = FREE_BASE_URL
-            self.header_name = None
-            self.rate_limiter = RateLimiter(max_requests=10, per_seconds=60)
-            print("CoinGecko: Using Free API (no key provided)")
-        
-        self.db_path = Path(db_path) if db_path else DEFAULT_DB_PATH
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        
-        self._init_database()
+                df["v"] = 0.0
+            df["v"] = df["v"].fillna(0)
+
+        return df[["ts", "o", "h", "l", "c", "v"]]
     
-    def _init_database(self):
-        """Initialize SQLite database with required tables."""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS price_history (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    coin_id TEXT NOT NULL,
-                    timestamp INTEGER NOT NULL,
-                    price REAL NOT NULL,
-                    market_cap REAL,
-                    volume REAL,
-                    UNIQUE(coin_id, timestamp)
-                )
-            """)
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS ohlc_history (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    coin_id TEXT NOT NULL,
-                    timestamp INTEGER NOT NULL,
-                    open REAL NOT NULL,
-                    high REAL NOT NULL,
-                    low REAL NOT NULL,
-                    close REAL NOT NULL,
-                    UNIQUE(coin_id, timestamp)
-                )
-            """)
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS sync_status (
-                    coin_id TEXT PRIMARY KEY,
-                    last_synced_timestamp INTEGER NOT NULL,
-                    last_synced_date TEXT NOT NULL
-                )
-            """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_price_history_coin_timestamp ON price_history(coin_id, timestamp)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_ohlc_history_coin_timestamp ON ohlc_history(coin_id, timestamp)")
-            conn.commit()
+    # ─────────────────────────────────────────────────────────────────────────
+    # Database Operations
+    # ─────────────────────────────────────────────────────────────────────────
     
-    def _make_request(self, endpoint: str, params: Optional[Dict] = None) -> Any:
-        """Make a rate-limited request to the CoinGecko API."""
-        self.rate_limiter.wait_if_needed()
-        
-        url = f"{self.base_url}{endpoint}"
-        headers = {"Accept": "application/json"}
-        
-        # Add API key header with correct header name for Demo/Pro
-        if self.api_key and self.header_name:
-            headers[self.header_name] = self.api_key
-        
-        try:
-            response = requests.get(url, headers=headers, params=params, timeout=30)
-            response.raise_for_status()
-            return response.json()
-        except requests.exceptions.RequestException as e:
-            print(f"API request failed: {e}")
-            raise
-    
-    def get_coin_id(self, symbol: str) -> str:
-        """Convert a symbol (e.g., 'BTC') to CoinGecko ID (e.g., 'bitcoin')."""
-        return COIN_ID_MAP.get(symbol.upper(), symbol.lower())
-    
-    def get_symbol(self, coin_id: str) -> str:
-        """Convert a CoinGecko ID to symbol."""
-        return SYMBOL_FROM_ID.get(coin_id, coin_id.upper())
-    
-    def fetch_historical_prices(self, coin_id: str, start_date: str, end_date: str) -> pd.DataFrame:
-        """
-        Fetch historical price data from CoinGecko API.
-        
-        Args:
-            coin_id: CoinGecko coin ID (e.g., 'bitcoin')
-            start_date: Start date in 'YYYY-MM-DD' format
-            end_date: End date in 'YYYY-MM-DD' format
-            
-        Returns:
-            DataFrame with columns: timestamp, price, market_cap, volume
-        """
-        # Convert date strings to Unix timestamps (required by CoinGecko API)
-        start_dt = datetime.strptime(start_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-        end_dt = datetime.strptime(end_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-        
-        params = {
-            "vs_currency": "usd",
-            "from": int(start_dt.timestamp()),
-            "to": int(end_dt.timestamp()),
-        }
-        
-        print(f"  Fetching {coin_id} from {start_date} to {end_date}...")
-        data = self._make_request(f"/coins/{coin_id}/market_chart/range", params)
-        
-        if not data or "prices" not in data:
-            return pd.DataFrame()
-        
-        prices = data.get("prices", [])
-        market_caps = data.get("market_caps", [])
-        volumes = data.get("total_volumes", [])
-        
-        # Convert to DataFrame
-        df = pd.DataFrame(prices, columns=["timestamp", "price"])
-        df["timestamp"] = df["timestamp"] // 1000  # Convert ms to seconds
-        
-        # Add market cap and volume if available
-        if market_caps:
-            mc_df = pd.DataFrame(market_caps, columns=["ts", "market_cap"])
-            mc_df["ts"] = mc_df["ts"] // 1000
-            df = df.merge(mc_df, left_on="timestamp", right_on="ts", how="left").drop("ts", axis=1)
-        else:
-            df["market_cap"] = np.nan
-        
-        if volumes:
-            vol_df = pd.DataFrame(volumes, columns=["ts", "volume"])
-            vol_df["ts"] = vol_df["ts"] // 1000
-            df = df.merge(vol_df, left_on="timestamp", right_on="ts", how="left").drop("ts", axis=1)
-        else:
-            df["volume"] = np.nan
-        
-        return df
-    
-    def _save_prices_to_db(self, coin_id: str, df: pd.DataFrame):
-        """Save price data to SQLite database."""
+    def save_ohlc(self, coin: str, gran: str, df: pd.DataFrame) -> int:
         if df.empty:
-            return
-        
-        with sqlite3.connect(self.db_path) as conn:
-            for _, row in df.iterrows():
-                try:
-                    conn.execute("""
-                        INSERT OR REPLACE INTO price_history (coin_id, timestamp, price, market_cap, volume)
-                        VALUES (?, ?, ?, ?, ?)
-                    """, (coin_id, int(row["timestamp"]), row["price"], 
-                          row.get("market_cap"), row.get("volume")))
-                except sqlite3.Error as e:
-                    print(f"DB error: {e}")
-            
-            # Update sync status
-            latest_ts = int(df["timestamp"].max())
-            latest_date = datetime.fromtimestamp(latest_ts, tz=timezone.utc).strftime("%Y-%m-%d")
-            conn.execute("""
-                INSERT OR REPLACE INTO sync_status (coin_id, last_synced_timestamp, last_synced_date)
-                VALUES (?, ?, ?)
-            """, (coin_id, latest_ts, latest_date))
-            conn.commit()
+            return 0
+        coin = COINS.get(coin.upper(), coin.lower())
+        with sqlite3.connect(self.db) as conn:
+            rows = [(coin, gran, int(r.ts), r.o, r.h, r.l, r.c, r.v) for r in df.itertuples()]
+            conn.executemany("INSERT OR REPLACE INTO ohlc VALUES (?,?,?,?,?,?,?,?)", rows)
+            pts = conn.execute("SELECT COUNT(*) FROM ohlc WHERE coin=? AND gran=?", (coin, gran)).fetchone()[0]
+            conn.execute("INSERT OR REPLACE INTO sync VALUES (?,?,?,?)", (coin, gran, int(df.ts.max()), pts))
+        return len(rows)
     
-    def _get_prices_from_db(self, coin_id: str, start_ts: int, end_ts: int) -> pd.DataFrame:
-        """Get cached price data from SQLite database."""
-        with sqlite3.connect(self.db_path) as conn:
-            query = """
-                SELECT timestamp, price, market_cap, volume 
-                FROM price_history 
-                WHERE coin_id = ? AND timestamp >= ? AND timestamp <= ?
-                ORDER BY timestamp
-            """
-            df = pd.read_sql_query(query, conn, params=(coin_id, start_ts, end_ts))
-        return df
-    
-    def _get_last_sync_date(self, coin_id: str) -> Optional[str]:
-        """Get the last sync date for a coin."""
-        with sqlite3.connect(self.db_path) as conn:
-            result = conn.execute(
-                "SELECT last_synced_date FROM sync_status WHERE coin_id = ?",
-                (coin_id,)
-            ).fetchone()
-        return result[0] if result else None
-    
-    def get_historical_prices(self, coin_id: str, start_date: str, end_date: str, 
-                              force_refresh: bool = False) -> pd.DataFrame:
-        """
-        Get historical price data, using cache when available.
+    def get_ohlc(self, coin: str, gran: str, days: int = 365, end_ts: int = None) -> pd.DataFrame:
+        """Get OHLC from cache, fetch missing data automatically."""
+        coin = COINS.get(coin.upper(), coin.lower())
+        end_ts = end_ts or int(datetime.now(timezone.utc).timestamp())
+        start_ts = end_ts - days * 86400
         
-        Args:
-            coin_id: CoinGecko coin ID (e.g., 'bitcoin') or symbol (e.g., 'BTC')
-            start_date: Start date in 'YYYY-MM-DD' format
-            end_date: End date in 'YYYY-MM-DD' format
-            force_refresh: If True, ignore cache and fetch from API
-            
-        Returns:
-            DataFrame with columns: timestamp, price, market_cap, volume
-            Index is datetime
-        """
-        # Convert symbol to coin_id if needed
-        if coin_id.upper() in COIN_ID_MAP:
-            coin_id = COIN_ID_MAP[coin_id.upper()]
+        # Check cache
+        with sqlite3.connect(self.db) as conn:
+            df = pd.read_sql_query(
+                "SELECT ts, o, h, l, c, v FROM ohlc WHERE coin=? AND gran=? AND ts>=? AND ts<=? ORDER BY ts",
+                conn, params=(coin, gran, start_ts, end_ts)
+            )
         
-        start_dt = datetime.strptime(start_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-        end_dt = datetime.strptime(end_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-        start_ts = int(start_dt.timestamp())
-        end_ts = int(end_dt.timestamp())
-        
-        if not force_refresh:
-            # Try to get from cache first
-            cached_df = self._get_prices_from_db(coin_id, start_ts, end_ts)
-            
-            if not cached_df.empty:
-                # Check if we have enough data
-                cached_start = cached_df["timestamp"].min()
-                cached_end = cached_df["timestamp"].max()
-                
-                # If cache covers the requested range (with 1-day tolerance)
-                if cached_start <= start_ts + 86400 and cached_end >= end_ts - 86400:
-                    cached_df["date"] = pd.to_datetime(cached_df["timestamp"], unit="s", utc=True)
-                    cached_df.set_index("date", inplace=True)
-                    cached_df.index = cached_df.index.tz_localize(None)
-                    return cached_df
-        
-        # Fetch from API
-        df = self.fetch_historical_prices(coin_id, start_date, end_date)
-        
+        # If cache is recent enough, use it
         if not df.empty:
-            self._save_prices_to_db(coin_id, df)
-            df["date"] = pd.to_datetime(df["timestamp"], unit="s", utc=True)
-            df.set_index("date", inplace=True)
-            df.index = df.index.tz_localize(None)
+            latest = df.ts.max()
+            if end_ts - latest < 86400:
+                return self._to_df(df)
         
-        return df
+        # Fetch missing data
+        fetch_from = int(df.ts.max()) + 1 if not df.empty else start_ts
+        new_df = self.fetch_data(coin, gran, fetch_from, end_ts)
+        if not new_df.empty:
+            self.save_ohlc(coin, gran, new_df)
+            df = pd.concat([df, new_df]).drop_duplicates("ts").sort_values("ts")
+        
+        return self._to_df(df)
     
-    def get_ohlc_data(self, coin_id: str, days: int = 180) -> pd.DataFrame:
-        """
-        Get OHLC (candlestick) data for a coin.
-        
-        Args:
-            coin_id: CoinGecko coin ID or symbol
-            days: Number of days (max 180 for Basic plan)
-            
-        Returns:
-            DataFrame with columns: timestamp, open, high, low, close
-        """
-        if coin_id.upper() in COIN_ID_MAP:
-            coin_id = COIN_ID_MAP[coin_id.upper()]
-        
-        params = {
-            "vs_currency": "usd",
-            "days": min(days, 180)  # Basic plan limit
-        }
-        
-        print(f"  Fetching OHLC for {coin_id} ({days} days)...")
-        data = self._make_request(f"/coins/{coin_id}/ohlc", params)
-        
-        if not data:
-            return pd.DataFrame()
-        
-        # Data format: [[timestamp, open, high, low, close], ...]
-        df = pd.DataFrame(data, columns=["timestamp", "open", "high", "low", "close"])
-        df["timestamp"] = df["timestamp"] // 1000  # Convert ms to seconds
-        df["date"] = pd.to_datetime(df["timestamp"], unit="s", utc=True)
+    def _to_df(self, df: pd.DataFrame) -> pd.DataFrame:
+        if df.empty:
+            return df
+        df = df.copy()
+        df["date"] = pd.to_datetime(df["ts"], unit="s", utc=True)
         df.set_index("date", inplace=True)
         df.index = df.index.tz_localize(None)
-        
-        return df
+        df.rename(columns={"o": "open", "h": "high", "l": "low", "c": "close", "v": "volume"}, inplace=True)
+        return df[["open", "high", "low", "close", "volume", "ts"]]
     
-    def get_current_price(self, coin_ids: List[str]) -> Dict[str, float]:
-        """
-        Get current prices for multiple coins.
+    # ─────────────────────────────────────────────────────────────────────────
+    # Derived Granularities
+    # ─────────────────────────────────────────────────────────────────────────
+    
+    def get_ohlc_derived(self, coin: str, target_gran: str, days: int = 365) -> pd.DataFrame:
+        """Derive 15m from 3×5m, 4h from 4×1h."""
+        mapping = {"15m": ("5m", 3), "4h": ("1h", 4)}
+        if target_gran not in mapping:
+            return self.get_ohlc(coin, target_gran, days)
         
+        src_gran, mult = mapping[target_gran]
+        df = self.get_ohlc(coin, src_gran, days)
+        if df.empty:
+            return df
+        
+        src_secs = GRANULARITY[src_gran]
+        target_secs = src_secs * mult
+        df["bucket"] = (df["ts"] // target_secs) * target_secs
+        
+        agg = df.groupby("bucket").agg({
+            "open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum", "ts": "last"
+        }).reset_index(drop=True)
+        agg["date"] = pd.to_datetime(agg["ts"], unit="s", utc=True)
+        agg.set_index("date", inplace=True)
+        agg.index = agg.index.tz_localize(None)
+        return agg
+    
+    # ─────────────────────────────────────────────────────────────────────────
+    # Sync Operations
+    # ─────────────────────────────────────────────────────────────────────────
+
+    def _fetch_chunked(self, coin: str, gran: str, start_ts: int, end_ts: int, chunk_days: int = 180) -> int:
+        """Fetch data in chunks to handle API limits. Returns total rows saved."""
+        total_saved = 0
+        current_start = start_ts
+        chunk_secs = chunk_days * 86400
+
+        while current_start < end_ts:
+            current_end = min(current_start + chunk_secs, end_ts)
+            try:
+                df = self.fetch_data(coin, gran, current_start, current_end)
+                if not df.empty:
+                    saved = self.save_ohlc(coin, gran, df)
+                    total_saved += saved
+                    print(f"    chunk {datetime.fromtimestamp(current_start).date()} to {datetime.fromtimestamp(current_end).date()}: {saved} candles")
+            except Exception as e:
+                # If chunk fails, try smaller chunk or skip
+                if chunk_days > 30:
+                    # Try with smaller chunks
+                    smaller_saved = self._fetch_chunked(coin, gran, current_start, current_end, chunk_days // 2)
+                    total_saved += smaller_saved
+                else:
+                    print(f"    chunk failed: {e}")
+            current_start = current_end
+
+        return total_saved
+
+    def sync_coin(self, coin: str, granularities: List[str] = None, full_history: bool = True) -> Dict[str, int]:
+        """
+        Sync a coin's price data.
+
         Args:
-            coin_ids: List of CoinGecko coin IDs or symbols
-            
-        Returns:
-            Dict mapping coin_id to current USD price
+            coin: Coin ID or symbol
+            granularities: List of granularities to sync (default: daily, 1h)
+            full_history: If True, backfill full history. If False, only fetch new data.
         """
-        # Convert symbols to IDs
-        ids = [COIN_ID_MAP.get(c.upper(), c.lower()) for c in coin_ids]
-        
-        params = {
-            "ids": ",".join(ids),
-            "vs_currencies": "usd"
-        }
-        
-        data = self._make_request("/simple/price", params)
-        
-        return {k: v.get("usd", 0) for k, v in data.items()} if data else {}
+        coin = COINS.get(coin.upper(), coin.lower())
+        granularities = granularities or ["daily", "1h"]
+        now = int(datetime.now(timezone.utc).timestamp())
+        results = {}
+
+        for gran in granularities:
+            print(f"  {coin}/{gran}:")
+
+            # Get current sync state
+            with sqlite3.connect(self.db) as conn:
+                row = conn.execute(
+                    "SELECT MIN(ts), MAX(ts), COUNT(*) FROM ohlc WHERE coin=? AND gran=?",
+                    (coin, gran)
+                ).fetchone()
+
+            min_ts, max_ts, count = row if row[0] else (None, None, 0)
+            total_saved = 0
+
+            # Determine target history based on granularity
+            if gran == "5m":
+                target_start = now - 1 * 86400      # 1 day (API limit)
+                chunk_days = 1
+            elif gran == "1h":
+                target_start = now - 365 * 86400    # 1 year of hourly
+                chunk_days = 30                      # 30-day chunks for hourly
+            else:  # daily
+                target_start = now - 3650 * 86400   # 10 years
+                chunk_days = 180                     # 180-day chunks for daily
+
+            if full_history and (min_ts is None or min_ts > target_start + 86400):
+                # Backfill historical data
+                backfill_end = min_ts - 1 if min_ts else now
+                print(f"    backfilling from {datetime.fromtimestamp(target_start).date()}...")
+                total_saved += self._fetch_chunked(coin, gran, target_start, backfill_end, chunk_days)
+
+            # Fetch new data (incremental update)
+            if max_ts:
+                fetch_start = max_ts + 1
+                if fetch_start < now:
+                    print(f"    updating from {datetime.fromtimestamp(fetch_start).date()}...")
+                    try:
+                        df = self.fetch_data(coin, gran, fetch_start, now)
+                        if not df.empty:
+                            saved = self.save_ohlc(coin, gran, df)
+                            total_saved += saved
+                            print(f"    +{saved} new candles")
+                    except Exception as e:
+                        print(f"    update failed: {e}")
+            elif not full_history:
+                # No existing data and not doing full history - just get recent
+                recent_start = now - 30 * 86400
+                print(f"    fetching last 30 days...")
+                try:
+                    df = self.fetch_data(coin, gran, recent_start, now)
+                    if not df.empty:
+                        total_saved = self.save_ohlc(coin, gran, df)
+                        print(f"    saved {total_saved} candles")
+                except Exception as e:
+                    print(f"    failed: {e}")
+
+            results[gran] = total_saved
+
+        return results
+
+    def sync_all(self, coins: List[str] = None, full_history: bool = False):
+        """Sync all tracked coins. Use full_history=True for initial setup."""
+        coins = coins or list(COINS.values())
+        for coin in coins:
+            print(f"\n[{coin}]")
+            self.sync_coin(coin, full_history=full_history)
+
+    def update(self, coins: List[str] = None):
+        """Quick incremental update - fetch only new data since last sync."""
+        coins = coins or list(COINS.values())[:10]  # Top 10 by default
+        for coin in coins:
+            print(f"\n[{coin}]")
+            self.sync_coin(coin, full_history=False)
+    
+    def get_sync_stats(self) -> Dict[str, Any]:
+        with sqlite3.connect(self.db) as conn:
+            rows = conn.execute("SELECT coin, gran, last_ts, points FROM sync ORDER BY coin, gran").fetchall()
+        return {f"{r[0]}/{r[1]}": {"last": datetime.fromtimestamp(r[2]).isoformat(), "points": r[3]} for r in rows}
+    
+    # ─────────────────────────────────────────────────────────────────────────
+    # Utility
+    # ─────────────────────────────────────────────────────────────────────────
+    
+    def get_current_price(self, coins: List[str]) -> Dict[str, float]:
+        ids = ",".join(COINS.get(c.upper(), c.lower()) for c in coins)
+        data = self._api("/simple/price", {"ids": ids, "vs_currencies": "usd"})
+        return {c: data.get(COINS.get(c.upper(), c.lower()), {}).get("usd", 0) for c in coins}
     
     def get_top_coins(self, n: int = 50) -> List[Dict]:
-        """
-        Get top N coins by market cap.
-        
-        Args:
-            n: Number of coins to fetch
-            
-        Returns:
-            List of coin data dicts with id, symbol, name, current_price, market_cap
-        """
-        params = {
-            "vs_currency": "usd",
-            "order": "market_cap_desc",
-            "per_page": n,
-            "page": 1,
-            "sparkline": False
-        }
-        
-        print(f"Fetching top {n} coins by market cap...")
-        data = self._make_request("/coins/markets", params)
-        
-        return data if data else []
+        return self._api("/coins/markets", {"vs_currency": "usd", "order": "market_cap_desc", "per_page": n})
     
-    def sync_coin(self, coin_id: str, years_back: int = BASIC_PLAN_DAILY_YEARS) -> bool:
-        """
-        Sync historical data for a coin.
-        
-        Args:
-            coin_id: CoinGecko coin ID or symbol
-            years_back: Number of years of historical data to fetch
-            
-        Returns:
-            True if sync was successful
-        """
-        if coin_id.upper() in COIN_ID_MAP:
-            coin_id = COIN_ID_MAP[coin_id.upper()]
-        
-        # Check last sync date
-        last_sync = self._get_last_sync_date(coin_id)
-        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        
-        if last_sync:
-            # Only fetch new data since last sync
-            start_date = last_sync
-        else:
-            # Initial sync - fetch full history
-            start_date = (datetime.now(timezone.utc) - timedelta(days=365 * years_back)).strftime("%Y-%m-%d")
-        
-        if start_date >= today:
-            print(f"  {coin_id}: Already up to date")
-            return True
-        
-        try:
-            df = self.fetch_historical_prices(coin_id, start_date, today)
-            if not df.empty:
-                self._save_prices_to_db(coin_id, df)
-                print(f"  {coin_id}: Synced {len(df)} data points")
-            return True
-        except Exception as e:
-            print(f"  {coin_id}: Sync failed - {e}")
-            return False
-    
-    def sync_all_coins(self, coin_ids: Optional[List[str]] = None, years_back: int = BASIC_PLAN_DAILY_YEARS) -> Dict[str, bool]:
-        """
-        Sync historical data for all tracked coins.
-        
-        Args:
-            coin_ids: List of coin IDs to sync. If None, syncs all in COIN_ID_MAP
-            years_back: Number of years of historical data
-            
-        Returns:
-            Dict mapping coin_id to success status
-        """
-        if coin_ids is None:
-            coin_ids = list(COIN_ID_MAP.values())
-        else:
-            coin_ids = [COIN_ID_MAP.get(c.upper(), c.lower()) for c in coin_ids]
-        
-        print(f"Syncing {len(coin_ids)} coins...")
-        results = {}
-        
-        for coin_id in coin_ids:
-            results[coin_id] = self.sync_coin(coin_id, years_back)
-        
-        success = sum(results.values())
-        print(f"Sync complete: {success}/{len(coin_ids)} successful")
-        
-        return results
-    
-    def get_btc_price_history(self, days: int = 1500) -> pd.DataFrame:
-        """
-        Convenience method to get BTC price history.
-        
-        Args:
-            days: Number of days of history
-            
-        Returns:
-            DataFrame with OHLCV-like data (Close, Volume columns for compatibility)
-        """
-        end_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        start_date = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
-        
-        df = self.get_historical_prices("bitcoin", start_date, end_date)
-        
-        if not df.empty:
-            # Rename for compatibility with existing code
-            df = df.rename(columns={"price": "Close", "volume": "Volume"})
-        
-        return df
-    
-    def get_multi_coin_prices(self, coin_ids: List[str], start_date: str, end_date: str) -> pd.DataFrame:
-        """
-        Get historical prices for multiple coins, merged into a single DataFrame.
-        
-        Args:
-            coin_ids: List of CoinGecko coin IDs or symbols
-            start_date: Start date in 'YYYY-MM-DD' format
-            end_date: End date in 'YYYY-MM-DD' format
-            
-        Returns:
-            DataFrame with coin symbols as columns and dates as index
-        """
-        dfs = {}
-        
-        for coin_id in coin_ids:
-            symbol = self.get_symbol(COIN_ID_MAP.get(coin_id.upper(), coin_id))
-            df = self.get_historical_prices(coin_id, start_date, end_date)
-            if not df.empty:
-                dfs[symbol] = df["price"]
-        
-        if not dfs:
-            return pd.DataFrame()
-        
-        result = pd.DataFrame(dfs)
-        return result
+    def get_global_data(self) -> Dict:
+        return self._api("/global")
 
 
-# Singleton instance for convenience
-_client_instance = None
+# Singleton
+_db: Optional[CoinGeckoDB] = None
 
-def get_client() -> CoinGeckoClient:
-    """Get or create a singleton CoinGecko client instance."""
-    global _client_instance
-    if _client_instance is None:
-        _client_instance = CoinGeckoClient()
-    return _client_instance
-
-
-if __name__ == "__main__":
-    # Test the client
-    print("Testing CoinGecko Client...")
-    
-    try:
-        client = CoinGeckoClient()
-        
-        # Test fetching BTC price
-        print("\n1. Testing BTC price fetch...")
-        btc_df = client.get_btc_price_history(days=30)
-        print(f"   Got {len(btc_df)} days of BTC data")
-        print(f"   Latest price: ${btc_df['Close'].iloc[-1]:,.2f}")
-        
-        # Test current prices
-        print("\n2. Testing current prices...")
-        prices = client.get_current_price(["bitcoin", "ethereum"])
-        for coin, price in prices.items():
-            print(f"   {coin}: ${price:,.2f}")
-        
-        # Test top coins
-        print("\n3. Testing top coins...")
-        top = client.get_top_coins(10)
-        for i, coin in enumerate(top[:5], 1):
-            print(f"   {i}. {coin['symbol'].upper()}: ${coin['current_price']:,.2f}")
-        
-        print("\n✅ All tests passed!")
-        
-    except ValueError as e:
-        print(f"Error: {e}")
-        print("Make sure COINGECKO_API_KEY is set in your .env file")
+def get_db() -> CoinGeckoDB:
+    global _db
+    if _db is None:
+        _db = CoinGeckoDB()
+    return _db

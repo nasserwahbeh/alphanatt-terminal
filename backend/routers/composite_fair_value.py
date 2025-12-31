@@ -8,7 +8,7 @@ Data is updated daily via daily_update_composite_fv.py
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List
-from datetime import datetime
+from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
 import os
@@ -222,5 +222,5 @@ async def get_composite_fair_value_data():
         spx_chart_data=spx_chart_data,
         gold_chart_data=gold_chart_data,
         future_projections=future_projections,
-        last_updated=datetime.utcnow().isoformat(),
+        last_updated=datetime.now(timezone.utc).isoformat(),
     )

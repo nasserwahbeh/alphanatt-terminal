@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Coins, ArrowLeft, RefreshCw, TrendingDown, TrendingUp, Minus } from "lucide-react";
 import Link from "next/link";
 import ChartGate from "@/components/ChartGate";
+import { API_BASE_URL } from "@/config/api";
 import {
     ComposedChart,
     Line,
@@ -36,12 +37,11 @@ export default function DCAPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/dca/data`);
+            const res = await fetch(`${API_BASE_URL}/api/dca/data`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);

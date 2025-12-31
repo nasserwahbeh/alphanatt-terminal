@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Calendar, RefreshCw } from "lucide-react";
 import ChartGate from "@/components/ChartGate";
+import { API_BASE_URL } from "@/config/api";
 import {
     ComposedChart,
     Area,
@@ -64,12 +65,11 @@ export default function SeasonalityChart() {
     const [cumulativeLoading, setCumulativeLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/seasonality/data`);
+            const res = await fetch(`${API_BASE_URL}/api/seasonality/data`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);
@@ -88,7 +88,7 @@ export default function SeasonalityChart() {
     const fetchCumulativeData = async () => {
         setCumulativeLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/seasonality/cumulative`);
+            const res = await fetch(`${API_BASE_URL}/api/seasonality/cumulative`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setCumulativeData(json);

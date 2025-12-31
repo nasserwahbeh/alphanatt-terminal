@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { Activity, RefreshCw } from "lucide-react";
 import ChartGate from "@/components/ChartGate";
+import { API_BASE_URL } from "@/config/api";
 
 interface PricePoint {
     date: string;
@@ -39,13 +40,12 @@ export default function IVHeatmapChart() {
     const [chartKey, setChartKey] = useState(0);
     const plotContainerRef = useRef<HTMLDivElement>(null);
 
-    const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
     const fetchData = async () => {
         setLoading(true);
         setData(null);
         try {
-            const res = await fetch(`${API_URL}/api/iv-heatmap/data?maturity=${maturity}`);
+            const res = await fetch(`${API_BASE_URL}/api/iv-heatmap/data?maturity=${maturity}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);

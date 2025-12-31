@@ -1,7 +1,7 @@
 """
 Combined Daily Update Runner
 ============================
-Runs both EMRS and Composite Fair Value updates in sequence.
+Runs EMRS, Composite Fair Value, and OHLC sync updates in sequence.
 Deployed on Railway as a cron job running at 00:01 UTC daily.
 """
 
@@ -63,6 +63,25 @@ def run_composite_fv_update():
         return False
 
 
+def run_ohlc_sync():
+    """Run the OHLC data sync."""
+    print("\n" + "=" * 70, flush=True)
+    print("RUNNING OHLC DATA SYNC", flush=True)
+    print("=" * 70, flush=True)
+    
+    try:
+        print("  Importing daily_sync_ohlc...", flush=True)
+        from daily_sync_ohlc import main as sync_main
+        print("  Import successful, running sync...", flush=True)
+        sync_main()
+        print("\n✅ OHLC sync completed successfully!", flush=True)
+        return True
+    except Exception as e:
+        print(f"\n❌ OHLC sync failed: {e}", flush=True)
+        traceback.print_exc()
+        return False
+
+
 def main():
     """Run all daily updates."""
     start_time = datetime.now(timezone.utc)
@@ -77,6 +96,9 @@ def main():
     
     # Run Composite Fair Value update
     results['Composite_FV'] = run_composite_fv_update()
+    
+    # Run OHLC data sync
+    results['OHLC_Sync'] = run_ohlc_sync()
     
     # Summary
     end_time = datetime.now(timezone.utc)

@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { Flame, RefreshCw } from "lucide-react";
 import ChartGate from "@/components/ChartGate";
+import { API_BASE_URL } from "@/config/api";
 
 interface LiquidationZone {
     price: number;
@@ -53,12 +54,11 @@ export default function LiquidationChart() {
     const [timeframe, setTimeframe] = useState("7d");
     const plotContainerRef = useRef<HTMLDivElement>(null);
 
-    const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/liquidation/data?symbol=${symbol}&timeframe=${timeframe}`);
+            const res = await fetch(`${API_BASE_URL}/api/liquidation/data?symbol=${symbol}&timeframe=${timeframe}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);

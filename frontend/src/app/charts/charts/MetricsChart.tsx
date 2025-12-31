@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { API_BASE_URL } from "@/config/api";
 import { motion } from "framer-motion";
 import { BarChart3, RefreshCw, TrendingUp, TrendingDown, ZoomIn, ZoomOut } from "lucide-react";
 import {
@@ -92,12 +93,11 @@ export default function MetricsChart() {
 
     const ZOOM_LEVELS = [30, 90, 180, 365, 0];
 
-    const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/metrics/data`);
+            const res = await fetch(`${API_BASE_URL}/api/metrics/data`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);

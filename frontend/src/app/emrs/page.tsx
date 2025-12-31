@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { TrendingUp, ArrowLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import ChartGate from "@/components/ChartGate";
+import { API_BASE_URL } from "@/config/api";
 import {
     ComposedChart,
     Line,
@@ -61,13 +62,11 @@ export default function EMRSPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    // API URL - hardcoded for production
-    const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/emrs/data`);
+            const res = await fetch(`${API_BASE_URL}/api/emrs/data`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             // Add allocation classification to each point

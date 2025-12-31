@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { BarChart3, RefreshCw, TrendingUp, TrendingDown, Bitcoin } from "lucide-react";
 import ChartGate from "@/components/ChartGate";
+import { API_BASE_URL } from "@/config/api";
 import {
     Line,
     XAxis,
@@ -43,8 +44,6 @@ interface MetricChartProps {
     refLines?: number[];
 }
 
-const API_URL = "https://alphanatt-terminal-production.up.railway.app";
-
 const TIMEFRAMES = [
     { label: "All", value: "all" },
     { label: "1Y", value: "1y" },
@@ -63,7 +62,7 @@ export default function MetricChart({ metricId, color = "#22d3ee", refLines = []
     const fetchData = async (tf: string = timeframe) => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/metrics/${metricId}?timeframe=${tf}`);
+            const res = await fetch(`${API_BASE_URL}/api/metrics/${metricId}?timeframe=${tf}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);

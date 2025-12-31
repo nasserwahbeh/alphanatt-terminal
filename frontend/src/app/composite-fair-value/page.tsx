@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Layers, ArrowLeft, RefreshCw, TrendingUp, TrendingDown, Minus, Scale, Maximize2, Minimize2 } from "lucide-react";
 import Link from "next/link";
 import ChartGate from "@/components/ChartGate";
+import { API_BASE_URL } from "@/config/api";
 import {
     ComposedChart,
     Line,
@@ -57,12 +58,11 @@ export default function CompositeFairValuePage() {
     const [error, setError] = useState<string | null>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
 
-    const API_URL = "https://alphanatt-terminal-production.up.railway.app";
 
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/composite-fair-value/data`);
+            const res = await fetch(`${API_BASE_URL}/api/composite-fair-value/data`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);

@@ -7,7 +7,7 @@ Enhanced Momentum Rotation Strategy endpoints.
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional, List
-from datetime import datetime
+from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
 import requests
@@ -177,7 +177,7 @@ async def get_emrs_data():
         current_signal=current_signal,
         metrics=metrics,
         equity_curve=equity_curve,
-        last_updated=datetime.utcnow().isoformat(),
+        last_updated=datetime.now(timezone.utc).isoformat(),
     )
 
 

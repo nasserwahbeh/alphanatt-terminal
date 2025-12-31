@@ -17,7 +17,7 @@ Available metrics:
 import sqlite3
 import json
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional, Dict, List, Any
 import requests
@@ -60,7 +60,7 @@ def get_cached_data(metric_name: str) -> Optional[List[Dict]]:
         
         if row:
             data, expires_at = row
-            if datetime.fromisoformat(expires_at) > datetime.utcnow():
+            if datetime.fromisoformat(expires_at) > datetime.now(timezone.utc).replace(tzinfo=None):
                 return json.loads(data)
     except Exception as e:
         print(f"Cache read error for {metric_name}: {e}")
@@ -73,11 +73,11 @@ def set_cached_data(metric_name: str, data: List[Dict]):
         init_cache_db()
         conn = sqlite3.connect(str(CACHE_DB))
         cursor = conn.cursor()
-        expires_at = (datetime.utcnow() + timedelta(hours=CACHE_TTL_HOURS)).isoformat()
+        expires_at = (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=CACHE_TTL_HOURS)).isoformat()
         cursor.execute('''
             INSERT OR REPLACE INTO metric_cache (metric_name, data, fetched_at, expires_at)
             VALUES (?, ?, ?, ?)
-        ''', (metric_name, json.dumps(data), datetime.utcnow().isoformat(), expires_at))
+        ''', (metric_name, json.dumps(data), datetime.now(timezone.utc).isoformat(), expires_at))
         conn.commit()
         conn.close()
     except Exception as e:
