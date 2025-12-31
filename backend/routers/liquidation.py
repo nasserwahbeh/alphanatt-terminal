@@ -18,10 +18,10 @@ TIMEFRAMES = {
     "1d": ("5m", 1, 288, 1),       # 24h ÷ 5min = 288 bars
     "2d": ("5m", 2, 288, 2),       # 48h ÷ 10min = 288 bars (2×5m)
     "3d": ("5m", 3, 288, 3),       # 72h ÷ 15min = 288 bars (3×5m)
-    "7d": ("1h", 1, 168, 7),       # 168h ÷ 1h = 168 bars
-    "1m": ("1h", 2, 360, 30),      # 720h ÷ 2h = 360 bars (2×1h)
-    "3m": ("daily", 1, 90, 90),    # 90 daily bars
-    "6m": ("daily", 1, 180, 180),  # 180 daily bars
+    "7d": ("1h", 1, 168, 7),       # 168h ÷ 1h = 168 bars (can't get more from 7 days)
+    "1m": ("1h", 1, 300, 30),      # 720h ÷ 1h = use 300 bars
+    "3m": ("1h", 4, 300, 90),      # 2160h ÷ 4h ~= 540 → take 300 bars
+    "6m": ("1h", 8, 300, 180),     # 4320h ÷ 8h ~= 540 → take 300 bars
     "1y": ("daily", 1, 365, 365),  # 365 daily bars
     "2y": ("daily", 2, 365, 730),  # 730 ÷ 2 = 365 bars (2-day candles)
 }

@@ -49,6 +49,14 @@ export default function ChartsPage() {
 
             {/* Main Content - Landing View */}
             <main className="charts-content">
+                {/* Maintenance Banner */}
+                <div className="mx-4 mt-4 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center gap-3">
+                    <span className="text-amber-400 text-lg">⚠️</span>
+                    <p className="text-amber-300 text-sm">
+                        This page is in active maintenance and development. You may experience errors or inaccuracies.
+                    </p>
+                </div>
+
                 <div className="flex flex-col items-center justify-center min-h-[calc(100vh-120px)] px-6">
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}

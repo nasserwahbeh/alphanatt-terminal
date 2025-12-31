@@ -137,21 +137,7 @@ export default function LiquidationChart() {
                     },
                     hovertemplate: '<b>$%{y:,.0f}</b><br>Intensity: %{z:.1f}<extra></extra>',
                 },
-                // Price line (CoinGlass uses thin line overlaid on heatmap)
-                {
-                    type: 'scatter',
-                    mode: 'lines',
-                    x: xIndices,
-                    y: data.ohlc_data.map(d => d.close),
-                    line: {
-                        color: 'rgba(255, 255, 255, 0.9)',
-                        width: 1.5,
-                    },
-                    name: 'Price',
-                    showlegend: false,
-                    hovertemplate: '<b>$%{y:,.0f}</b><extra></extra>',
-                },
-                // Candlesticks (semi-transparent for visibility)
+                // Candlesticks (foreground layer)
                 {
                     type: 'candlestick',
                     x: xIndices,
@@ -167,7 +153,7 @@ export default function LiquidationChart() {
                         line: { color: '#ef4444', width: 1 },
                         fillcolor: 'rgba(239, 68, 68, 0.6)'
                     },
-                    name: 'OHLC',
+                    name: 'Price',
                     showlegend: false,
                     whiskerwidth: 0.5,
                 },
