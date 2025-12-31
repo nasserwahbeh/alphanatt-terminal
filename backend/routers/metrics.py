@@ -5,7 +5,7 @@ from typing import List, Optional, Dict
 from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
-from coingecko_client import get_db
+from coingecko_client import get_btc_ohlc
 
 router = APIRouter()
 
@@ -48,8 +48,10 @@ class SingleMetricResponse(BaseModel):
 
 
 def get_btc() -> pd.DataFrame:
-    df = get_db().get_ohlc("bitcoin", "daily", 730)
-    return df[["close"]].rename(columns={"close": "Close"}) if not df.empty else pd.DataFrame()
+    try:
+        return get_btc_ohlc(730, "close")
+    except ValueError:
+        return pd.DataFrame()
 
 
 def calc_proxy(metric_id: str, df: pd.DataFrame) -> pd.Series:

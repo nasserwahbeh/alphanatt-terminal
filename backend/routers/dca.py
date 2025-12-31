@@ -5,7 +5,7 @@ from typing import List
 from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
-from coingecko_client import get_db
+from coingecko_client import get_btc_ohlc, subsample_dataframe
 
 router = APIRouter()
 
@@ -25,10 +25,10 @@ class DCAResponse(BaseModel):
 
 def get_btc_data(days: int = 730) -> pd.DataFrame:
     """Fetch BTC daily data from CoinGecko database."""
-    df = get_db().get_ohlc("bitcoin", "daily", days)
-    if df.empty:
-        raise HTTPException(500, "No BTC data available")
-    return df[["close"]].rename(columns={"close": "Close"})
+    try:
+        return get_btc_ohlc(days, "close")
+    except ValueError as e:
+        raise HTTPException(500, str(e))
 
 
 def calc_zscore(df: pd.DataFrame) -> pd.Series:

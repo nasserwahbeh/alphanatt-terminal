@@ -5,7 +5,7 @@ from typing import List, Dict
 from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
-from coingecko_client import get_db
+from coingecko_client import get_btc_ohlc
 
 router = APIRouter()
 
@@ -20,10 +20,10 @@ class SeasonalityResponse(BaseModel):
 
 def get_btc_data() -> pd.DataFrame:
     """Get 10 years of BTC daily data (Analyst plan)."""
-    df = get_db().get_ohlc("bitcoin", "daily", 3650)  # 10 years
-    if df.empty:
-        raise HTTPException(500, "No BTC data")
-    return df[["close"]].rename(columns={"close": "Close"})
+    try:
+        return get_btc_ohlc(3650, "close")  # 10 years
+    except ValueError as e:
+        raise HTTPException(500, str(e))
 
 
 def calc_returns(df: pd.DataFrame) -> pd.DataFrame:

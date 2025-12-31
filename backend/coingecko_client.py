@@ -332,3 +332,53 @@ def get_db() -> CoinGeckoDB:
     if _db is None:
         _db = CoinGeckoDB()
     return _db
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# Shared BTC Data Utilities
+# ─────────────────────────────────────────────────────────────────────────
+
+def get_btc_ohlc(days: int = 730, columns: str = "close") -> pd.DataFrame:
+    """Fetch BTC daily OHLC data as a clean DataFrame.
+
+    Args:
+        days: Number of days of history (default 730 = 2 years, max 3650 = 10 years)
+        columns: Which columns to return - "close", "ohlc", or "all"
+
+    Returns:
+        DataFrame with datetime index and requested columns.
+        Column names are capitalized (Close, Open, High, Low, Volume).
+
+    Raises:
+        ValueError: If no BTC data is available
+    """
+    df = get_db().get_ohlc("bitcoin", "daily", days)
+    if df.empty:
+        raise ValueError("No BTC data available")
+
+    # Rename columns to Title Case for consistency
+    df = df.rename(columns={
+        "open": "Open", "high": "High", "low": "Low",
+        "close": "Close", "volume": "Volume"
+    })
+
+    if columns == "close":
+        return df[["Close"]]
+    elif columns == "ohlc":
+        return df[["Open", "High", "Low", "Close"]]
+    else:  # "all"
+        return df
+
+
+def subsample_dataframe(df: pd.DataFrame, max_points: int = 400) -> pd.DataFrame:
+    """Subsample a DataFrame for chart display.
+
+    Args:
+        df: DataFrame to subsample
+        max_points: Maximum number of data points to return
+
+    Returns:
+        Subsampled DataFrame with evenly spaced rows
+    """
+    step = max(1, len(df) // max_points)
+    return df.iloc[::step]
