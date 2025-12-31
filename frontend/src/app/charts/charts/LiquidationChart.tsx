@@ -88,19 +88,20 @@ export default function LiquidationChart() {
             const container = plotContainerRef.current;
             if (!container) return;
 
-            // CoinGlass-style colorscale
+            // CoinGlass-style colorscale: purple → cyan → green → yellow
             const colorscale = [
-                [0.00, 'rgb(2, 5, 15)'],
-                [0.10, 'rgb(5, 15, 40)'],
-                [0.20, 'rgb(10, 30, 70)'],
-                [0.30, 'rgb(20, 50, 100)'],
-                [0.40, 'rgb(30, 80, 140)'],
-                [0.50, 'rgb(40, 110, 180)'],
-                [0.60, 'rgb(50, 150, 210)'],
-                [0.70, 'rgb(70, 190, 230)'],
-                [0.80, 'rgb(120, 220, 240)'],
-                [0.90, 'rgb(200, 240, 250)'],
-                [1.00, 'rgb(255, 255, 255)'],
+                [0.00, 'rgb(15, 5, 30)'],      // Deep purple (background)
+                [0.05, 'rgb(30, 10, 60)'],     // Dark purple
+                [0.15, 'rgb(50, 20, 90)'],     // Purple
+                [0.25, 'rgb(60, 40, 120)'],    // Purple-blue
+                [0.35, 'rgb(40, 80, 140)'],    // Blue
+                [0.45, 'rgb(30, 130, 160)'],   // Cyan-blue
+                [0.55, 'rgb(40, 180, 170)'],   // Cyan
+                [0.65, 'rgb(80, 200, 140)'],   // Cyan-green
+                [0.75, 'rgb(140, 220, 100)'],  // Green
+                [0.85, 'rgb(200, 230, 80)'],   // Yellow-green
+                [0.95, 'rgb(255, 255, 100)'],  // Yellow (high intensity)
+                [1.00, 'rgb(255, 255, 200)'],  // Bright yellow-white
             ];
 
             // Create x indices for proper alignment
@@ -113,7 +114,7 @@ export default function LiquidationChart() {
             const ticktext = tickvals.map(i => data.ohlc_data[i]?.date?.slice(5, 10) || '');
 
             const traces = [
-                // Heatmap
+                // Heatmap (background layer)
                 {
                     type: 'heatmap',
                     z: data.heatmap,
@@ -121,20 +122,22 @@ export default function LiquidationChart() {
                     y: data.price_levels,
                     colorscale: colorscale,
                     showscale: true,
-                    zsmooth: false,
+                    zsmooth: 'best',  // Smooth interpolation for density cloud effect
+                    opacity: 0.95,
                     colorbar: {
                         title: { text: '' },
-                        thickness: 15,
-                        len: 0.8,
+                        thickness: 12,
+                        len: 0.6,
                         y: 0.5,
                         tickfont: { color: '#64748b', size: 9 },
                         borderwidth: 0,
-                        tickvals: [0, 0.5, 1],
+                        tickvals: [0, 50, 100],
                         ticktext: ['Low', 'Med', 'High'],
+                        outlinewidth: 0,
                     },
-                    hovertemplate: '<b>$%{y:,.0f}</b><br>Intensity: %{z:.2f}<extra></extra>',
+                    hovertemplate: '<b>$%{y:,.0f}</b><br>Intensity: %{z:.1f}<extra></extra>',
                 },
-                // Candlesticks
+                // Candlesticks (foreground layer)
                 {
                     type: 'candlestick',
                     x: xIndices,
@@ -142,10 +145,17 @@ export default function LiquidationChart() {
                     high: data.ohlc_data.map(d => d.high),
                     low: data.ohlc_data.map(d => d.low),
                     close: data.ohlc_data.map(d => d.close),
-                    increasing: { line: { color: '#22d3ee', width: 1 } },
-                    decreasing: { line: { color: '#ec4899', width: 1 } },
+                    increasing: {
+                        line: { color: '#22d3ee', width: 1.5 },
+                        fillcolor: 'rgba(34, 211, 238, 0.3)'
+                    },
+                    decreasing: {
+                        line: { color: '#ec4899', width: 1.5 },
+                        fillcolor: 'rgba(236, 72, 153, 0.3)'
+                    },
                     name: 'Price',
                     showlegend: false,
+                    whiskerwidth: 0.8,
                 },
             ];
 
