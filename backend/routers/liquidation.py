@@ -132,31 +132,51 @@ def get_ohlc(symbol: str, timeframe: str) -> pd.DataFrame:
 
 
 def calc_heatmap(df: pd.DataFrame, buckets: int = HEATMAP_PRICE_BUCKETS) -> tuple:
-    """Calculate liquidation heatmap from OHLC data."""
+    """Calculate liquidation heatmap with Gaussian smoothing for heat cloud effect."""
+    from scipy.ndimage import gaussian_filter
+    
     price_min = df["Low"].min() * HEATMAP_PRICE_BAND_LOW
     price_max = df["High"].max() * HEATMAP_PRICE_BAND_HIGH
     price_levels = np.linspace(price_min, price_max, buckets)
     heatmap = np.zeros((buckets, len(df)))
     
     price_range = price_max - price_min
+    bucket_size = price_range / buckets
+    
+    # Spread radius in buckets (creates thicker bands)
+    spread_radius = max(2, buckets // 40)  # ~5 buckets spread
     
     for bar_idx, (_, row) in enumerate(df.iterrows()):
         entry = (row["Open"] + row["Close"]) / 2
         
         for lev, weight in LEVERAGE:
+            intensity = weight * lev * 2  # Amplify intensity
+            
             # Long liquidation (below entry)
             long_liq = entry * (1 - 1/lev)
-            if long_liq >= price_min:
-                idx = int((long_liq - price_min) / price_range * (buckets - 1))
-                if 0 <= idx < buckets:
-                    heatmap[idx, bar_idx] += weight * lev
+            if price_min <= long_liq <= price_max:
+                center_idx = int((long_liq - price_min) / price_range * (buckets - 1))
+                # Spread intensity across multiple buckets (Gaussian-like falloff)
+                for offset in range(-spread_radius, spread_radius + 1):
+                    idx = center_idx + offset
+                    if 0 <= idx < buckets:
+                        # Gaussian falloff from center
+                        falloff = np.exp(-0.5 * (offset / (spread_radius / 2)) ** 2)
+                        heatmap[idx, bar_idx] += intensity * falloff
             
             # Short liquidation (above entry)
             short_liq = entry * (1 + 1/lev)
-            if short_liq <= price_max:
-                idx = int((short_liq - price_min) / price_range * (buckets - 1))
-                if 0 <= idx < buckets:
-                    heatmap[idx, bar_idx] += weight * lev
+            if price_min <= short_liq <= price_max:
+                center_idx = int((short_liq - price_min) / price_range * (buckets - 1))
+                for offset in range(-spread_radius, spread_radius + 1):
+                    idx = center_idx + offset
+                    if 0 <= idx < buckets:
+                        falloff = np.exp(-0.5 * (offset / (spread_radius / 2)) ** 2)
+                        heatmap[idx, bar_idx] += intensity * falloff
+    
+    # Apply Gaussian blur for smooth cloud effect
+    # sigma=(vertical_blur, horizontal_blur)
+    heatmap = gaussian_filter(heatmap, sigma=(3, 1))
     
     # Normalize to 0-100
     if heatmap.max() > 0:
