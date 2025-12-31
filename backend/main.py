@@ -14,14 +14,29 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from routers import emrs, dca, fair_value, composite_fair_value, liquidation, seasonality, metrics, iv_heatmap, vwap_momentum
+from logging_config import get_logger
+
+log = get_logger("main")
+
+# Environment configuration
+IS_PRODUCTION = os.getenv("RAILWAY_ENVIRONMENT") == "production" or os.getenv("ENV") == "production"
+
+# CORS allowed origins - restrict in production
+CORS_ORIGINS = [
+    "https://alphanatt.com",
+    "https://www.alphanatt.com",
+    "https://alphanatt-terminal.vercel.app",
+    "https://alphanatt-terminal-production.up.railway.app",
+] if IS_PRODUCTION else ["*"]
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup and shutdown events."""
-    print("🚀 AlphaNatt Backend starting...")
+    env = "production" if IS_PRODUCTION else "development"
+    log.info(f"AlphaNatt Backend starting in {env} mode...")
     yield
-    print("👋 AlphaNatt Backend shutting down...")
+    log.info("AlphaNatt Backend shutting down...")
 
 
 app = FastAPI(
@@ -31,12 +46,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS configuration - allow all origins for Railway
+# CORS configuration - environment-aware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allow all origins
-    allow_credentials=False,  # Must be False when using "*"
-    allow_methods=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=IS_PRODUCTION,  # Allow credentials in production with specific origins
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
 

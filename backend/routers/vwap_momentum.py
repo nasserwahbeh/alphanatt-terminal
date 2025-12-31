@@ -1,5 +1,5 @@
 """VWAP Momentum - Combined MVRV Z-Score across top coins."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 from typing import List, Optional, Dict
 from datetime import datetime, timezone
@@ -7,6 +7,9 @@ import pandas as pd
 import numpy as np
 from coingecko_client import get_db
 from constants import DAYS_ONE_YEAR, CHART_MAX_POINTS, VWAP_DEFAULT_PERIOD, VWAP_DEFAULT_COINS, CACHE_TTL_SECONDS
+from logging_config import get_logger
+
+log = get_logger("vwap_momentum")
 
 router = APIRouter()
 
@@ -68,7 +71,11 @@ def weighted_zscore(coin_zscores: Dict[str, pd.Series], caps: Dict[str, float]) 
 
 
 @router.get("/data", response_model=VWAPMomentumResponse)
-async def get_vwap_data(n_coins: int = VWAP_DEFAULT_COINS, vwap_period: int = VWAP_DEFAULT_PERIOD, days: int = DAYS_ONE_YEAR):
+async def get_vwap_data(
+    n_coins: int = Query(default=VWAP_DEFAULT_COINS, ge=10, le=100, description="Number of top coins to analyze"),
+    vwap_period: int = Query(default=VWAP_DEFAULT_PERIOD, ge=7, le=365, description="VWAP lookback period in days"),
+    days: int = Query(default=DAYS_ONE_YEAR, ge=30, le=730, description="Days of historical data"),
+):
     cache_key = f"{n_coins}_{vwap_period}_{days}"
     now = datetime.now(timezone.utc).timestamp()
     
@@ -101,7 +108,7 @@ async def get_vwap_data(n_coins: int = VWAP_DEFAULT_COINS, vwap_period: int = VW
             if coin_id == "bitcoin":
                 btc_prices = df["close"]
         except Exception as e:
-            print(f"[vwap_momentum] Skipping {coin_id}: {e}")
+            log.debug(f"Skipping {coin_id}: {e}")
             continue
     
     if not zscores:

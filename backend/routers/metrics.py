@@ -6,6 +6,10 @@ from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
 from coingecko_client import get_btc_ohlc
+from logging_config import get_logger
+from cache import cached
+
+log = get_logger("metrics")
 
 router = APIRouter()
 
@@ -107,6 +111,7 @@ async def list_metrics():
 
 
 @router.get("/{metric_id}", response_model=SingleMetricResponse)
+@cached(ttl=300, key_prefix="metric")
 async def get_metric(metric_id: str, days: int = 365):
     if metric_id not in METRICS:
         raise HTTPException(404, f"Unknown metric: {metric_id}")
@@ -122,7 +127,7 @@ async def get_metric(metric_id: str, days: int = 365):
         try:
             series = fetch_metric_as_series(metric_id, days)
         except Exception as e:
-            print(f"[metrics] BGeometrics fetch failed for {metric_id}: {e}, falling back to proxy")
+            log.warning(f"BGeometrics fetch failed for {metric_id}: {e}, falling back to proxy")
     
     # Fall back to proxy
     if series is None or series.empty:
@@ -145,6 +150,7 @@ async def get_metric(metric_id: str, days: int = 365):
 
 
 @router.get("/all/data")
+@cached(ttl=300, key_prefix="all_metrics")
 async def get_all_metrics():
     df = get_btc()
     results = {}
@@ -154,6 +160,6 @@ async def get_all_metrics():
             current = float(series.dropna().iloc[-1]) if not series.dropna().empty else 0
             results[metric_id] = {"name": meta["name"], "value": round(current, 4), "interpretation": interpret(metric_id, current)}
         except Exception as e:
-            print(f"[metrics] Failed to calculate {metric_id}: {e}")
+            log.error(f"Failed to calculate {metric_id}: {e}")
             results[metric_id] = {"name": meta["name"], "value": None, "interpretation": {"signal": "N/A"}}
     return {"metrics": results, "btc_price": round(float(df["Close"].iloc[-1]), 2), "last_updated": datetime.now(timezone.utc).isoformat()}

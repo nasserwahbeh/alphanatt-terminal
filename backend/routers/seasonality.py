@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
 from coingecko_client import get_btc_ohlc
+from cache import cached
 
 router = APIRouter()
 
@@ -52,6 +53,7 @@ def monthly_averages(df: pd.DataFrame) -> List[Dict]:
 
 
 @router.get("/data", response_model=SeasonalityResponse)
+@cached(ttl=3600, key_prefix="seasonality")  # Cache for 1 hour (data doesn't change often)
 async def get_seasonality_data():
     df = calc_returns(get_btc_data())
     years = df["year"].nunique()

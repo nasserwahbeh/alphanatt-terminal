@@ -17,8 +17,16 @@ Available metrics:
 import sqlite3
 import json
 import time
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+# Add parent to path for logging import
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from logging_config import get_logger
+
+log = get_logger("bgeometrics")
+
 from typing import Optional, Dict, List, Any
 import requests
 
@@ -63,7 +71,7 @@ def get_cached_data(metric_name: str) -> Optional[List[Dict]]:
             if datetime.fromisoformat(expires_at) > datetime.now(timezone.utc).replace(tzinfo=None):
                 return json.loads(data)
     except Exception as e:
-        print(f"Cache read error for {metric_name}: {e}")
+        log.warning(f"Cache read error for {metric_name}: {e}")
     return None
 
 
@@ -81,25 +89,25 @@ def set_cached_data(metric_name: str, data: List[Dict]):
         conn.commit()
         conn.close()
     except Exception as e:
-        print(f"Cache write error for {metric_name}: {e}")
+        log.warning(f"Cache write error for {metric_name}: {e}")
 
 
 def fetch_from_api(endpoint: str, timeout: int = 30) -> Optional[List[Dict]]:
     """Fetch data from BGeometrics API."""
     try:
         url = f"{API_BASE_URL}/{endpoint}"
-        print(f"Fetching from BGeometrics: {url}")
+        log.info(f"Fetching from BGeometrics: {url}")
         response = requests.get(url, timeout=timeout)
         if response.status_code == 200:
             return response.json()
         elif response.status_code == 429:
-            print(f"BGeometrics rate limit reached")
+            log.warning("BGeometrics rate limit reached")
             return None
         else:
-            print(f"BGeometrics API error: {response.status_code}")
+            log.error(f"BGeometrics API error: {response.status_code}")
             return None
     except Exception as e:
-        print(f"BGeometrics API error: {e}")
+        log.error(f"BGeometrics API error: {e}")
         return None
 
 
@@ -108,7 +116,7 @@ def get_metric_data(endpoint: str, metric_name: str, force_refresh: bool = False
     if not force_refresh:
         cached = get_cached_data(metric_name)
         if cached:
-            print(f"Using cached data for {metric_name}")
+            log.debug(f"Using cached data for {metric_name}")
             return cached
     
     data = fetch_from_api(endpoint)
@@ -150,7 +158,7 @@ def _fetch_metric(metric_name: str, days: int = 365) -> List[Dict]:
     """
     config = METRIC_CONFIG.get(metric_name)
     if not config:
-        print(f"[bgeometrics] Unknown metric: {metric_name}")
+        log.warning(f"Unknown metric: {metric_name}")
         return []
 
     endpoint, cache_name, value_key = config
@@ -222,7 +230,7 @@ def sync_all_metrics():
     """Sync all metrics from BGeometrics API (for daily cron)."""
     results = {}
     for metric_name, (endpoint, cache_name, _) in METRIC_CONFIG.items():
-        print(f"Syncing {metric_name}...")
+        log.info(f"Syncing {metric_name}...")
         data = fetch_from_api(endpoint)
         if data:
             set_cached_data(cache_name, data)
@@ -265,7 +273,7 @@ def fetch_metric_as_series(metric_id: str, days: int = 365):
 
     getter = METRIC_FUNCTIONS.get(metric_id)
     if not getter:
-        print(f"[bgeometrics] Unknown metric: {metric_id}")
+        log.warning(f"Unknown metric_id for Series fetch: {metric_id}")
         return pd.Series(dtype=float)
 
     data = getter(days)

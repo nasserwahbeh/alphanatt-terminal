@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
 from coingecko_client import get_db, COINS
+from cache import cached
 
 router = APIRouter()
 
@@ -147,11 +148,22 @@ def find_zones(heatmap: np.ndarray, prices: np.ndarray, current: float) -> tuple
     return long_zone, short_zone
 
 
+VALID_SYMBOLS = {"BTC", "ETH", "SOL", "XRP"}
+VALID_TIMEFRAMES = {"1d", "2d", "3d", "7d", "1m", "3m", "6m", "1y", "2y"}
+
+
 @router.get("/data", response_model=LiquidationResponse)
+@cached(ttl=300, key_prefix="liquidation")
 async def get_liquidation_data(
-    symbol: str = Query(default="BTC"),
-    timeframe: str = Query(default="7d"),
+    symbol: str = Query(default="BTC", description="Trading symbol (BTC, ETH, SOL, XRP)"),
+    timeframe: str = Query(default="7d", description="Timeframe (1d, 2d, 3d, 7d, 1m, 3m, 6m, 1y, 2y)"),
 ):
+    # Validate inputs
+    symbol = symbol.upper()
+    if symbol not in VALID_SYMBOLS:
+        raise HTTPException(400, f"Invalid symbol. Must be one of: {', '.join(VALID_SYMBOLS)}")
+    if timeframe not in VALID_TIMEFRAMES:
+        raise HTTPException(400, f"Invalid timeframe. Must be one of: {', '.join(VALID_TIMEFRAMES)}")
     df = get_ohlc(symbol, timeframe)
     current = float(df["Close"].iloc[-1])
     heatmap, prices = calc_heatmap(df)
