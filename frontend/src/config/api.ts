@@ -1,7 +1,9 @@
 // API configuration for connecting to the backend
-// In production, set NEXT_PUBLIC_API_URL to your Railway backend URL
+// Override with NEXT_PUBLIC_API_URL environment variable if needed
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://alphanatt-terminal-production.up.railway.app";
 
 export const API_ENDPOINTS = {
     emrs: `${API_BASE_URL}/api/emrs/data`,
