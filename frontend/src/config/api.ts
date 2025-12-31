@@ -13,6 +13,19 @@ export const API_ENDPOINTS = {
     liquidation: (symbol: string, timeframe: string) =>
         `${API_BASE_URL}/api/liquidation/data?symbol=${symbol}&timeframe=${timeframe}`,
     seasonality: `${API_BASE_URL}/api/seasonality/data`,
+    seasonalityMonth: (month: number) => `${API_BASE_URL}/api/seasonality/month/${month}`,
+    seasonalityCumulative: `${API_BASE_URL}/api/seasonality/cumulative`,
     metrics: `${API_BASE_URL}/api/metrics/data`,
+    metric: (metricId: string, days?: number) =>
+        `${API_BASE_URL}/api/metrics/${metricId}${days ? `?days=${days}` : ""}`,
+    ivHeatmap: (maturity?: string) =>
+        `${API_BASE_URL}/api/iv-heatmap/data${maturity ? `?maturity=${maturity}` : ""}`,
+    vwapMomentum: (nCoins?: number, vwapPeriod?: number, days?: number) => {
+        const params = new URLSearchParams();
+        if (nCoins) params.append("n_coins", nCoins.toString());
+        if (vwapPeriod) params.append("vwap_period", vwapPeriod.toString());
+        if (days) params.append("days", days.toString());
+        return `${API_BASE_URL}/api/vwap-momentum/data${params.toString() ? `?${params}` : ""}`;
+    },
     health: `${API_BASE_URL}/api/health`,
 };

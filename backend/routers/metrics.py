@@ -131,12 +131,12 @@ async def get_metric(metric_id: str, days: int = 365):
     # Normalize metric ID (convert dashes to underscores, resolve aliases)
     metric_id = normalize_metric_id(metric_id)
     if metric_id not in METRICS:
-        raise HTTPException(404, f"Unknown metric: {metric_id}")
-    
+        raise HTTPException(status_code=404, detail=f"Unknown metric: {metric_id}")
+
     meta = METRICS[metric_id]
     df = get_btc()
     if df.empty:
-        raise HTTPException(500, "No BTC data")
+        raise HTTPException(status_code=500, detail="No BTC data")
     
     # Try BGeometrics first
     series = None

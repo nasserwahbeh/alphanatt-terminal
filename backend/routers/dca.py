@@ -28,7 +28,7 @@ def get_btc_data(days: int = 730) -> pd.DataFrame:
     try:
         return get_btc_ohlc(days, "close")
     except ValueError as e:
-        raise HTTPException(500, str(e))
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 def calc_zscore(df: pd.DataFrame) -> pd.Series:
@@ -70,7 +70,10 @@ async def get_dca_data():
     df = get_btc_data(730)
     df["zscore"] = calc_zscore(df)
     df = df.dropna()
-    
+
+    if df.empty:
+        raise HTTPException(status_code=500, detail="No data available")
+
     latest = df.iloc[-1]
     signal = get_signal(float(latest["zscore"]))
     
@@ -95,5 +98,9 @@ async def get_current_signal():
     df = get_btc_data(730)
     df["zscore"] = calc_zscore(df)
     df = df.dropna()
+
+    if df.empty:
+        raise HTTPException(status_code=500, detail="No data available")
+
     z = float(df["zscore"].iloc[-1])
     return {"zscore": round(z, 2), "signal": get_signal(z).model_dump(), "price": round(float(df["Close"].iloc[-1]), 2)}

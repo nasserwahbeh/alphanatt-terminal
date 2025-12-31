@@ -2,6 +2,7 @@
 import sqlite3
 import os
 import time
+import logging
 import requests
 from constants import DAYS_TWO_YEARS, DAYS_TEN_YEARS, CHART_MAX_POINTS
 from datetime import datetime, timezone, timedelta
@@ -14,6 +15,8 @@ try:
     load_dotenv()
 except ImportError:
     pass
+
+log = logging.getLogger(__name__)
 
 API_URL = "https://pro-api.coingecko.com/api/v3"
 DB_PATH = Path(__file__).parent / "coingecko.db"
@@ -207,7 +210,7 @@ class CoinGeckoDB:
                 if not df.empty:
                     saved = self.save_ohlc(coin, gran, df)
                     total_saved += saved
-                    print(f"    chunk {datetime.fromtimestamp(current_start).date()} to {datetime.fromtimestamp(current_end).date()}: {saved} candles")
+                    log.info(f"    chunk {datetime.fromtimestamp(current_start).date()} to {datetime.fromtimestamp(current_end).date()}: {saved} candles")
             except Exception as e:
                 # If chunk fails, try smaller chunk or skip
                 if chunk_days > 30:
@@ -215,7 +218,7 @@ class CoinGeckoDB:
                     smaller_saved = self._fetch_chunked(coin, gran, current_start, current_end, chunk_days // 2)
                     total_saved += smaller_saved
                 else:
-                    print(f"    chunk failed: {e}")
+                    log.warning(f"    chunk failed: {e}")
             current_start = current_end
 
         return total_saved
@@ -235,7 +238,7 @@ class CoinGeckoDB:
         results = {}
 
         for gran in granularities:
-            print(f"  {coin}/{gran}:")
+            log.info(f"  {coin}/{gran}:")
 
             # Get current sync state
             with sqlite3.connect(self.db) as conn:
@@ -261,33 +264,33 @@ class CoinGeckoDB:
             if full_history and (min_ts is None or min_ts > target_start + 86400):
                 # Backfill historical data
                 backfill_end = min_ts - 1 if min_ts else now
-                print(f"    backfilling from {datetime.fromtimestamp(target_start).date()}...")
+                log.info(f"    backfilling from {datetime.fromtimestamp(target_start).date()}...")
                 total_saved += self._fetch_chunked(coin, gran, target_start, backfill_end, chunk_days)
 
             # Fetch new data (incremental update)
             if max_ts:
                 fetch_start = max_ts + 1
                 if fetch_start < now:
-                    print(f"    updating from {datetime.fromtimestamp(fetch_start).date()}...")
+                    log.info(f"    updating from {datetime.fromtimestamp(fetch_start).date()}...")
                     try:
                         df = self.fetch_data(coin, gran, fetch_start, now)
                         if not df.empty:
                             saved = self.save_ohlc(coin, gran, df)
                             total_saved += saved
-                            print(f"    +{saved} new candles")
+                            log.info(f"    +{saved} new candles")
                     except Exception as e:
-                        print(f"    update failed: {e}")
+                        log.warning(f"    update failed: {e}")
             elif not full_history:
                 # No existing data and not doing full history - just get recent
                 recent_start = now - 30 * 86400
-                print(f"    fetching last 30 days...")
+                log.info(f"    fetching last 30 days...")
                 try:
                     df = self.fetch_data(coin, gran, recent_start, now)
                     if not df.empty:
                         total_saved = self.save_ohlc(coin, gran, df)
-                        print(f"    saved {total_saved} candles")
+                        log.info(f"    saved {total_saved} candles")
                 except Exception as e:
-                    print(f"    failed: {e}")
+                    log.warning(f"    failed: {e}")
 
             results[gran] = total_saved
 
@@ -297,14 +300,14 @@ class CoinGeckoDB:
         """Sync all tracked coins. Use full_history=True for initial setup."""
         coins = coins or list(COINS.values())
         for coin in coins:
-            print(f"\n[{coin}]")
+            log.info(f"[{coin}]")
             self.sync_coin(coin, full_history=full_history)
 
     def update(self, coins: List[str] = None):
         """Quick incremental update - fetch only new data since last sync."""
         coins = coins or list(COINS.values())[:10]  # Top 10 by default
         for coin in coins:
-            print(f"\n[{coin}]")
+            log.info(f"[{coin}]")
             self.sync_coin(coin, full_history=False)
     
     def get_sync_stats(self) -> Dict[str, Any]:

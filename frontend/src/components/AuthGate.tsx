@@ -21,9 +21,9 @@ export default function AuthGate({ children, accessLevel }: AuthGateProps) {
     const { data: session, status } = useSession();
     const isLoading = status === "loading";
 
-    // For now, we'll use a simple check - in production you'd check for premium status in the user's database record
-    // Premium users would have a flag in their user record
-    const isPremium = session?.user?.email ? false : false; // TODO: Check actual premium status from database
+    // Check for premium status from the user's database record
+    // Premium users have isPremium flag set in their user record via the auth adapter
+    const isPremium = (session?.user as { isPremium?: boolean } | undefined)?.isPremium ?? false;
 
     // Determine if access should be granted
     const hasAccess = (() => {

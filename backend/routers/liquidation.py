@@ -79,7 +79,7 @@ def get_ohlc(symbol: str, timeframe: str) -> pd.DataFrame:
     df = db.fetch_data(coin, src_gran, start, now)
     
     if df.empty:
-        raise HTTPException(500, f"No data for {symbol}")
+        raise HTTPException(status_code=500, detail=f"No data for {symbol}")
     
     # Convert to standard OHLC format
     df = df.rename(columns={"o": "Open", "h": "High", "l": "Low", "c": "Close"})
@@ -161,9 +161,9 @@ async def get_liquidation_data(
     # Validate inputs
     symbol = symbol.upper()
     if symbol not in VALID_SYMBOLS:
-        raise HTTPException(400, f"Invalid symbol. Must be one of: {', '.join(VALID_SYMBOLS)}")
+        raise HTTPException(status_code=400, detail=f"Invalid symbol. Must be one of: {', '.join(VALID_SYMBOLS)}")
     if timeframe not in VALID_TIMEFRAMES:
-        raise HTTPException(400, f"Invalid timeframe. Must be one of: {', '.join(VALID_TIMEFRAMES)}")
+        raise HTTPException(status_code=400, detail=f"Invalid timeframe. Must be one of: {', '.join(VALID_TIMEFRAMES)}")
     df = get_ohlc(symbol, timeframe)
     current = float(df["Close"].iloc[-1])
     heatmap, prices = calc_heatmap(df)

@@ -158,9 +158,9 @@ async def get_iv_data(maturity: str = Query(default="3m")):
     try:
         return await build_heatmap(maturity)
     except httpx.HTTPStatusError as e:
-        raise HTTPException(502, f"Deribit error: {e}")
+        raise HTTPException(status_code=502, detail=f"Deribit error: {e}")
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/current-surface")
@@ -190,4 +190,4 @@ async def get_surface(maturity: str = Query(default="3m")):
         surface.sort(key=lambda x: x["moneyness"])
         return {"surface": surface, "current_price": price, "maturity": maturity, "maturity_label": label, "last_updated": datetime.now(timezone.utc).isoformat()}
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise HTTPException(status_code=500, detail=str(e))

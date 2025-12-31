@@ -24,7 +24,7 @@ def get_btc_data() -> pd.DataFrame:
     try:
         return get_btc_ohlc(3650, "close")  # 10 years
     except ValueError as e:
-        raise HTTPException(500, str(e))
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 def calc_returns(df: pd.DataFrame) -> pd.DataFrame:
@@ -72,7 +72,7 @@ async def get_seasonality_data():
 @router.get("/month/{month}")
 async def get_month_analysis(month: int):
     if not 1 <= month <= 12:
-        raise HTTPException(400, "Month must be 1-12")
+        raise HTTPException(status_code=400, detail="Month must be 1-12")
     
     df = calc_returns(get_btc_data())
     monthly = df.groupby(["year", "month"])["daily_return"].apply(lambda x: (1 + x).prod() - 1)
@@ -89,7 +89,7 @@ async def get_month_analysis(month: int):
 @router.get("/granular/{month}")
 async def get_granular_seasonality(month: int):
     if not 1 <= month <= 12:
-        raise HTTPException(400, "Month must be 1-12")
+        raise HTTPException(status_code=400, detail="Month must be 1-12")
     
     df = calc_returns(get_btc_data())
     month_df = df[df["month"] == month].copy()

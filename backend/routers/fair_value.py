@@ -27,7 +27,7 @@ def get_data() -> pd.DataFrame:
     # BTC from unified database (10 years available)
     btc = get_db().get_ohlc("bitcoin", "daily", 3650)
     if btc.empty:
-        raise HTTPException(500, "No BTC data")
+        raise HTTPException(status_code=500, detail="No BTC data")
     
     # M2 from Google Sheet
     try:
@@ -77,6 +77,10 @@ def run_model(df: pd.DataFrame) -> pd.DataFrame:
 @router.get("/data", response_model=FairValueResponse)
 async def get_fair_value_data():
     df = run_model(get_data())
+
+    if df.empty:
+        raise HTTPException(status_code=500, detail="No data available")
+
     latest = df.iloc[-1]
     z = float(latest["z_score"])
     valuation = "OVERVALUED" if z > 1.5 else "UNDERVALUED" if z < -1.5 else "FAIR"

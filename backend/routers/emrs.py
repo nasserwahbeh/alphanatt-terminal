@@ -60,7 +60,7 @@ def fetch_csv_from_github(url: str) -> pd.DataFrame:
             df = pd.read_csv(local_path)
             return df
         except Exception as e:
-            print(f"Local file error: {e}")
+            pass  # Fall through to try GitHub
     
     # Try GitHub
     try:
@@ -133,6 +133,9 @@ async def get_emrs_data():
     df['Date'] = pd.to_datetime(df['Date'])
     df = df.sort_values('Date').reset_index(drop=True)
     
+    if df.empty:
+        raise HTTPException(status_code=500, detail="No EMRS data available")
+
     # Get current signal
     last_row = df.iloc[-1]
     prev_row = df.iloc[-2] if len(df) > 1 else last_row
@@ -187,11 +190,14 @@ async def get_current_signal():
     df = fetch_csv_from_github(GITHUB_CSV_URL)
     df['Date'] = pd.to_datetime(df['Date'])
     df = df.sort_values('Date').reset_index(drop=True)
-    
+
+    if df.empty:
+        raise HTTPException(status_code=500, detail="No EMRS data available")
+
     last_row = df.iloc[-1]
     prev_row = df.iloc[-2] if len(df) > 1 else last_row
     is_pending = abs(last_row['System_Equity'] - prev_row['System_Equity']) < 0.01
-    
+
     return {
         "date": last_row['Date'].strftime('%Y-%m-%d'),
         "signal": str(last_row.get('State', 'UNKNOWN')),

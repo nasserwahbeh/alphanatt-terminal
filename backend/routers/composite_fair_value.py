@@ -12,6 +12,9 @@ from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
 import os
+import logging
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -61,7 +64,7 @@ def load_composite_data() -> pd.DataFrame:
     for path in paths_to_try:
         if os.path.exists(path):
             df = pd.read_csv(path, index_col=0, parse_dates=True)
-            print(f"Loaded composite data from: {path}")
+            log.info(f"Loaded composite data from: {path}")
             return df
     
     raise FileNotFoundError(f"Could not find {CSV_FILENAME}. Run daily_update_composite_fv.py first.")

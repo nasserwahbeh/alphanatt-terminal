@@ -205,3 +205,34 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+backend/nul
+
+# ======================
+# AlphaNatt Project Specific
+# ======================
+
+# Environment files (contains secrets)
+.env.local
+frontend/.env.local
+
+# SQLite databases
+*.db
+backend/*.db
+cron/*.db
+
+# Generated data files
+backtest_results.csv
+composite_fv_results.csv
+backend/backtest_results.csv
+backend/composite_fv_results.csv
+cron/backtest_results.csv
+
+# Cache files
+*_cache.json
+backend/data/*_cache.json
+
+# Windows artifacts
+nul
+
+# Claude Code
+.claude/
