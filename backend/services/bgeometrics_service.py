@@ -277,6 +277,59 @@ def sync_all_metrics():
     return results
 
 
+# ============================================
+# Public API for metrics.py
+# ============================================
+
+# Mapping from metrics.py metric_id to getter functions
+METRIC_FUNCTIONS = {
+    "mvrv_zscore": get_mvrv_zscore,
+    "sth_sopr": get_sopr,  # STH-SOPR uses same endpoint
+    "lth_sopr": get_sopr,  # LTH-SOPR uses same endpoint
+    "nupl": get_nupl,
+    "rhodl_ratio": get_rhodl_ratio,
+    "puell_multiple": get_puell_multiple,
+    "reserve_risk": get_reserve_risk,
+    "funding_rate": get_funding_rate,
+}
+
+
+def fetch_metric_as_series(metric_id: str, days: int = 365):
+    """Fetch metric data and return as pandas Series for metrics.py.
+
+    Args:
+        metric_id: The metric identifier from metrics.py
+        days: Number of days of data to return
+
+    Returns:
+        pandas.Series with date index and metric values, or empty Series if unavailable
+    """
+    import pandas as pd
+
+    getter = METRIC_FUNCTIONS.get(metric_id)
+    if not getter:
+        print(f"[bgeometrics] Unknown metric: {metric_id}")
+        return pd.Series(dtype=float)
+
+    data = getter(days)
+    if not data:
+        return pd.Series(dtype=float)
+
+    # Convert to pandas Series with date index
+    dates = [pd.to_datetime(item["date"]) for item in data if item.get("date")]
+    values = [item["value"] for item in data if item.get("value") is not None]
+
+    if not dates or not values:
+        return pd.Series(dtype=float)
+
+    return pd.Series(values, index=dates)
+
+
+def get_available_metrics() -> List[str]:
+    """Return list of available metric IDs."""
+    return list(METRIC_FUNCTIONS.keys())
+
+
 if __name__ == "__main__":
     # Test the service
     print("Testing BGeometrics Service...")

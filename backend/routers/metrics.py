@@ -10,7 +10,7 @@ from coingecko_client import get_db
 router = APIRouter()
 
 try:
-    from services.bgeometrics_service import get_metric_data, get_available_metrics
+    from services.bgeometrics_service import fetch_metric_as_series, get_available_metrics
     HAS_BGEOMETRICS = True
 except ImportError:
     HAS_BGEOMETRICS = False
@@ -118,9 +118,9 @@ async def get_metric(metric_id: str, days: int = 365):
     series = None
     if HAS_BGEOMETRICS and not meta["proxy"]:
         try:
-            series = get_metric_data(metric_id, days)
-        except Exception:
-            pass
+            series = fetch_metric_as_series(metric_id, days)
+        except Exception as e:
+            print(f"[metrics] BGeometrics fetch failed for {metric_id}: {e}, falling back to proxy")
     
     # Fall back to proxy
     if series is None or series.empty:
@@ -151,6 +151,7 @@ async def get_all_metrics():
             series = calc_proxy(metric_id, df)
             current = float(series.dropna().iloc[-1]) if not series.dropna().empty else 0
             results[metric_id] = {"name": meta["name"], "value": round(current, 4), "interpretation": interpret(metric_id, current)}
-        except Exception:
+        except Exception as e:
+            print(f"[metrics] Failed to calculate {metric_id}: {e}")
             results[metric_id] = {"name": meta["name"], "value": None, "interpretation": {"signal": "N/A"}}
     return {"metrics": results, "btc_price": round(float(df["Close"].iloc[-1]), 2), "last_updated": datetime.now(timezone.utc).isoformat()}

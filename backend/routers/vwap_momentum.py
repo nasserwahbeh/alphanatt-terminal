@@ -99,7 +99,8 @@ async def get_vwap_data(n_coins: int = 50, vwap_period: int = 155, days: int = 3
             
             if coin_id == "bitcoin":
                 btc_prices = df["close"]
-        except Exception:
+        except Exception as e:
+            print(f"[vwap_momentum] Skipping {coin_id}: {e}")
             continue
     
     if not zscores:
