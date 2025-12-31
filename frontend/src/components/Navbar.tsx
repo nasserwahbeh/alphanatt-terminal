@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -118,9 +119,11 @@ export default function Navbar() {
                                     whileTap={{ scale: 0.98 }}
                                 >
                                     {session.user.image ? (
-                                        <img
+                                        <Image
                                             src={session.user.image}
                                             alt={session.user.name || "User"}
+                                            width={28}
+                                            height={28}
                                             className="w-7 h-7 rounded-lg object-cover"
                                         />
                                     ) : (
@@ -235,9 +238,11 @@ export default function Navbar() {
                                         <div className="space-y-2">
                                             <div className="flex items-center gap-3 px-4 py-2">
                                                 {session.user.image ? (
-                                                    <img
+                                                    <Image
                                                         src={session.user.image}
                                                         alt={session.user.name || "User"}
+                                                        width={32}
+                                                        height={32}
                                                         className="w-8 h-8 rounded-lg object-cover"
                                                     />
                                                 ) : (

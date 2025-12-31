@@ -1,6 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -266,9 +267,11 @@ export default function AdminPage() {
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-3">
                                                 {user.image ? (
-                                                    <img
+                                                    <Image
                                                         src={user.image}
                                                         alt={user.name || "User"}
+                                                        width={32}
+                                                        height={32}
                                                         className="w-8 h-8 rounded-lg object-cover"
                                                     />
                                                 ) : (
