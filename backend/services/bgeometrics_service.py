@@ -122,128 +122,96 @@ def get_metric_data(endpoint: str, metric_name: str, force_refresh: bool = False
 
 
 # ============================================
-# Individual Metric Functions
+# Metric Configuration
+# ============================================
+
+# Map: metric_name -> (endpoint, cache_name, value_key)
+METRIC_CONFIG = {
+    "sopr": ("sopr", "sopr", "sopr"),
+    "mvrv_zscore": ("mvrv_zscore", "mvrv_zscore", "mvrv_zscore"),
+    "nupl": ("nupl", "nupl", "nupl"),
+    "rhodl": ("rhodl", "rhodl", "rhodl"),
+    "puell": ("puell", "puell", "puell"),
+    "cdd": ("cdd", "cdd", "cdd"),
+    "reserve_risk": ("reserve_risk", "reserve_risk", "reserveRisk"),
+    "funding_rate": ("funding_rate", "funding_rate", "fundingRate"),
+}
+
+
+def _fetch_metric(metric_name: str, days: int = 365) -> List[Dict]:
+    """Generic metric fetcher using configuration.
+
+    Args:
+        metric_name: Name of metric from METRIC_CONFIG
+        days: Number of days of data to return
+
+    Returns:
+        List of dicts with 'date' and 'value' keys
+    """
+    config = METRIC_CONFIG.get(metric_name)
+    if not config:
+        print(f"[bgeometrics] Unknown metric: {metric_name}")
+        return []
+
+    endpoint, cache_name, value_key = config
+    data = get_metric_data(endpoint, cache_name)
+
+    if not data:
+        return []
+
+    result = []
+    for item in data[-days:]:
+        value = item.get(value_key)
+        if value is not None:
+            result.append({
+                "date": item.get("d"),
+                "value": float(value)
+            })
+    return result
+
+
+# ============================================
+# Individual Metric Functions (thin wrappers for backwards compatibility)
 # ============================================
 
 def get_sopr(days: int = 365) -> List[Dict]:
     """Get SOPR (Spent Output Profit Ratio) data."""
-    data = get_metric_data("sopr", "sopr")
-    if data:
-        # Format: [{"d": "2024-01-01", "unixTs": "...", "sopr": 1.02}, ...]
-        result = []
-        for item in data[-days:]:
-            if item.get("sopr") is not None:
-                result.append({
-                    "date": item.get("d"),
-                    "value": float(item.get("sopr"))
-                })
-        return result
-    return []
+    return _fetch_metric("sopr", days)
 
 
 def get_mvrv_zscore(days: int = 365) -> List[Dict]:
     """Get MVRV Z-Score data."""
-    data = get_metric_data("mvrv_zscore", "mvrv_zscore")
-    if data:
-        result = []
-        for item in data[-days:]:
-            if item.get("mvrv_zscore") is not None:
-                result.append({
-                    "date": item.get("d"),
-                    "value": float(item.get("mvrv_zscore"))
-                })
-        return result
-    return []
+    return _fetch_metric("mvrv_zscore", days)
 
 
 def get_nupl(days: int = 365) -> List[Dict]:
     """Get NUPL (Net Unrealized Profit/Loss) data."""
-    data = get_metric_data("nupl", "nupl")
-    if data:
-        result = []
-        for item in data[-days:]:
-            if item.get("nupl") is not None:
-                result.append({
-                    "date": item.get("d"),
-                    "value": float(item.get("nupl"))
-                })
-        return result
-    return []
+    return _fetch_metric("nupl", days)
 
 
 def get_rhodl_ratio(days: int = 365) -> List[Dict]:
     """Get RHODL Ratio data."""
-    data = get_metric_data("rhodl", "rhodl")
-    if data:
-        result = []
-        for item in data[-days:]:
-            if item.get("rhodl") is not None:
-                result.append({
-                    "date": item.get("d"),
-                    "value": float(item.get("rhodl"))
-                })
-        return result
-    return []
+    return _fetch_metric("rhodl", days)
 
 
 def get_puell_multiple(days: int = 365) -> List[Dict]:
     """Get Puell Multiple data."""
-    data = get_metric_data("puell", "puell")
-    if data:
-        result = []
-        for item in data[-days:]:
-            if item.get("puell") is not None:
-                result.append({
-                    "date": item.get("d"),
-                    "value": float(item.get("puell"))
-                })
-        return result
-    return []
+    return _fetch_metric("puell", days)
 
 
 def get_cdd(days: int = 365) -> List[Dict]:
     """Get Coin Days Destroyed data."""
-    data = get_metric_data("cdd", "cdd")
-    if data:
-        result = []
-        for item in data[-days:]:
-            if item.get("cdd") is not None:
-                result.append({
-                    "date": item.get("d"),
-                    "value": float(item.get("cdd"))
-                })
-        return result
-    return []
+    return _fetch_metric("cdd", days)
 
 
 def get_reserve_risk(days: int = 365) -> List[Dict]:
     """Get Reserve Risk data."""
-    data = get_metric_data("reserve_risk", "reserve_risk")
-    if data:
-        result = []
-        for item in data[-days:]:
-            if item.get("reserveRisk") is not None:
-                result.append({
-                    "date": item.get("d"),
-                    "value": float(item.get("reserveRisk"))
-                })
-        return result
-    return []
+    return _fetch_metric("reserve_risk", days)
 
 
 def get_funding_rate(days: int = 365) -> List[Dict]:
     """Get Funding Rate data."""
-    data = get_metric_data("funding_rate", "funding_rate")
-    if data:
-        result = []
-        for item in data[-days:]:
-            if item.get("fundingRate") is not None:
-                result.append({
-                    "date": item.get("d"),
-                    "value": float(item.get("fundingRate"))
-                })
-        return result
-    return []
+    return _fetch_metric("funding_rate", days)
 
 
 # ============================================
@@ -252,28 +220,17 @@ def get_funding_rate(days: int = 365) -> List[Dict]:
 
 def sync_all_metrics():
     """Sync all metrics from BGeometrics API (for daily cron)."""
-    metrics = [
-        ("sopr", "sopr"),
-        ("mvrv_zscore", "mvrv_zscore"),
-        ("nupl", "nupl"),
-        ("rhodl", "rhodl"),
-        ("puell", "puell"),
-        ("cdd", "cdd"),
-        ("reserve_risk", "reserve_risk"),
-        ("funding_rate", "funding_rate"),
-    ]
-    
     results = {}
-    for endpoint, name in metrics:
-        print(f"Syncing {name}...")
+    for metric_name, (endpoint, cache_name, _) in METRIC_CONFIG.items():
+        print(f"Syncing {metric_name}...")
         data = fetch_from_api(endpoint)
         if data:
-            set_cached_data(name, data)
-            results[name] = len(data)
+            set_cached_data(cache_name, data)
+            results[metric_name] = len(data)
         else:
-            results[name] = 0
+            results[metric_name] = 0
         time.sleep(1)  # Rate limit protection
-    
+
     return results
 
 
