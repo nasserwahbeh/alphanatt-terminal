@@ -35,6 +35,21 @@ METRICS = {
     "funding_rate": {"name": "Funding Rate", "desc": "Perpetual swap funding", "proxy": True},
 }
 
+# Aliases for frontend compatibility (frontend uses different names)
+METRIC_ALIASES = {
+    "mvrv": "mvrv_zscore",
+    "rhodl": "rhodl_ratio",
+}
+
+
+def normalize_metric_id(metric_id: str) -> str:
+    """Normalize metric ID from frontend format to backend format.
+
+    Converts dashes to underscores and resolves aliases.
+    """
+    normalized = metric_id.replace("-", "_")
+    return METRIC_ALIASES.get(normalized, normalized)
+
 class MetricDataPoint(BaseModel):
     date: str
     value: float
@@ -113,6 +128,8 @@ async def list_metrics():
 @router.get("/{metric_id}", response_model=SingleMetricResponse)
 @cached(ttl=300, key_prefix="metric")
 async def get_metric(metric_id: str, days: int = 365):
+    # Normalize metric ID (convert dashes to underscores, resolve aliases)
+    metric_id = normalize_metric_id(metric_id)
     if metric_id not in METRICS:
         raise HTTPException(404, f"Unknown metric: {metric_id}")
     
