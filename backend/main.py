@@ -21,13 +21,9 @@ log = get_logger("main")
 # Environment configuration
 IS_PRODUCTION = os.getenv("RAILWAY_ENVIRONMENT") == "production" or os.getenv("ENV") == "production"
 
-# CORS allowed origins - restrict in production
-CORS_ORIGINS = [
-    "https://alphanatt.com",
-    "https://www.alphanatt.com",
-    "https://alphanatt-terminal.vercel.app",
-    "https://alphanatt-terminal-production.up.railway.app",
-] if IS_PRODUCTION else ["*"]
+# CORS - allow all origins since API is read-only
+# Can be restricted via CORS_ORIGINS env var if needed
+CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*").split(",") if os.getenv("CORS_ORIGINS") else ["*"]
 
 
 @asynccontextmanager
@@ -46,11 +42,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS configuration - environment-aware
+# CORS configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_credentials=IS_PRODUCTION,  # Allow credentials in production with specific origins
+    allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
