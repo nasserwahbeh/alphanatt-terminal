@@ -114,7 +114,7 @@ export default function LiquidationChart() {
             const ticktext = tickvals.map(i => data.ohlc_data[i]?.date?.slice(5, 10) || '');
 
             const traces = [
-                // Heatmap (background layer)
+                // Heatmap (background layer) - full coverage grid
                 {
                     type: 'heatmap',
                     z: data.heatmap,
@@ -122,8 +122,8 @@ export default function LiquidationChart() {
                     y: data.price_levels,
                     colorscale: colorscale,
                     showscale: true,
-                    zsmooth: 'best',  // Smooth interpolation for density cloud effect
-                    opacity: 0.95,
+                    zsmooth: false,  // Discrete grid cells like CoinGlass
+                    opacity: 1.0,
                     colorbar: {
                         title: { text: '' },
                         thickness: 12,
@@ -137,7 +137,21 @@ export default function LiquidationChart() {
                     },
                     hovertemplate: '<b>$%{y:,.0f}</b><br>Intensity: %{z:.1f}<extra></extra>',
                 },
-                // Candlesticks (foreground layer)
+                // Price line (CoinGlass uses thin line overlaid on heatmap)
+                {
+                    type: 'scatter',
+                    mode: 'lines',
+                    x: xIndices,
+                    y: data.ohlc_data.map(d => d.close),
+                    line: {
+                        color: 'rgba(255, 255, 255, 0.9)',
+                        width: 1.5,
+                    },
+                    name: 'Price',
+                    showlegend: false,
+                    hovertemplate: '<b>$%{y:,.0f}</b><extra></extra>',
+                },
+                // Candlesticks (semi-transparent for visibility)
                 {
                     type: 'candlestick',
                     x: xIndices,
@@ -146,16 +160,16 @@ export default function LiquidationChart() {
                     low: data.ohlc_data.map(d => d.low),
                     close: data.ohlc_data.map(d => d.close),
                     increasing: {
-                        line: { color: '#22d3ee', width: 1.5 },
-                        fillcolor: 'rgba(34, 211, 238, 0.3)'
+                        line: { color: '#10b981', width: 1 },
+                        fillcolor: 'rgba(16, 185, 129, 0.6)'
                     },
                     decreasing: {
-                        line: { color: '#ec4899', width: 1.5 },
-                        fillcolor: 'rgba(236, 72, 153, 0.3)'
+                        line: { color: '#ef4444', width: 1 },
+                        fillcolor: 'rgba(239, 68, 68, 0.6)'
                     },
-                    name: 'Price',
+                    name: 'OHLC',
                     showlegend: false,
-                    whiskerwidth: 0.8,
+                    whiskerwidth: 0.5,
                 },
             ];
 
