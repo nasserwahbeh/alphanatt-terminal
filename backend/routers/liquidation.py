@@ -10,20 +10,38 @@ from constants import HEATMAP_PRICE_BUCKETS, HEATMAP_PRICE_BAND_LOW, HEATMAP_PRI
 
 router = APIRouter()
 
-# Target ~300 bars for all timeframes
-# Timeframe → (api_granularity, aggregate_factor, target_bars, fetch_days)
-# api_granularity: 5m, 1h, or daily (what CoinGecko provides)
-# aggregate_factor: combine N candles (e.g., 3×5m = 15m)
+# Target ~300 bars for ALL timeframes
+# Strategy: Fetch enough data and aggregate to get ~300 bars
+# api_granularity: "5m" (1 day only), "1h" (up to 31 days), "daily" (years)
+# For each timeframe, we calculate what we need to fetch to get ~300 bars
 TIMEFRAMES = {
-    "1d": ("5m", 1, 288, 1),       # 24h ÷ 5min = 288 bars
-    "2d": ("5m", 2, 288, 2),       # 48h ÷ 10min = 288 bars (2×5m)
-    "3d": ("5m", 3, 288, 3),       # 72h ÷ 15min = 288 bars (3×5m)
-    "7d": ("1h", 1, 168, 7),       # 168h ÷ 1h = 168 bars (can't get more from 7 days)
-    "1m": ("1h", 1, 300, 30),      # 720h ÷ 1h = use 300 bars
-    "3m": ("1h", 4, 300, 90),      # 2160h ÷ 4h ~= 540 → take 300 bars
-    "6m": ("1h", 8, 300, 180),     # 4320h ÷ 8h ~= 540 → take 300 bars
-    "1y": ("daily", 1, 365, 365),  # 365 daily bars
-    "2y": ("daily", 2, 365, 730),  # 730 ÷ 2 = 365 bars (2-day candles)
+    # 1D: Use 5m data, 24h = 288 bars (close to 300) 
+    "1d": ("5m", 1, 288, 1),
+    
+    # 2D: Since we can't get 5m for 2 days, use 1h and fetch 13 days = 312 bars
+    # The "2D" label becomes more of a "short-term hourly" view
+    "2d": ("1h", 1, 300, 13),
+    
+    # 3D: Same as 2D - fetch 13 days hourly = 312 bars  
+    "3d": ("1h", 1, 300, 13),
+    
+    # 7D: Fetch 13 days hourly = 312 bars, trim to 300
+    "7d": ("1h", 1, 300, 13),
+    
+    # 1M: Fetch 31 days hourly = 744 bars, aggregate 2x (2-hour candles) = 372, trim to 300
+    "1m": ("1h", 2, 300, 31),
+    
+    # 3M: Fetch 300 days daily = 300 bars (actual coverage is ~10 months)
+    "3m": ("daily", 1, 300, 300),
+    
+    # 6M: Fetch 300 days daily = 300 bars 
+    "6m": ("daily", 1, 300, 300),
+    
+    # 1Y: Fetch 365 days daily = 365 bars (close to 300)
+    "1y": ("daily", 1, 365, 365),
+    
+    # 2Y: Fetch 600 days daily, aggregate 2x = 300 bars
+    "2y": ("daily", 2, 300, 600),
 }
 
 LEVERAGE = [
@@ -55,7 +73,7 @@ class LiquidationResponse(BaseModel):
 
 
 def aggregate_candles(df: pd.DataFrame, factor: int) -> pd.DataFrame:
-    """Aggregate candles: 3×5m→15m, 2×1h→2h, etc."""
+    """Aggregate candles: 2×daily→2-day candles, etc."""
     if factor <= 1 or df.empty:
         return df
     
@@ -77,21 +95,6 @@ def aggregate_candles(df: pd.DataFrame, factor: int) -> pd.DataFrame:
     return agg
 
 
-def fetch_ohlc_direct(coin_id: str, gran: str, days: int) -> pd.DataFrame:
-    """Fetch OHLC directly from CoinGecko API (no cache) for immediate loading."""
-    db = get_db()
-    now = int(datetime.now(timezone.utc).timestamp())
-    start = now - days * 86400
-    
-    df = db.fetch_data(coin_id, gran, start, now)
-    if df.empty:
-        return pd.DataFrame()
-    
-    # Standardize column names
-    df = df.rename(columns={"o": "Open", "h": "High", "l": "Low", "c": "Close", "v": "Volume"})
-    return df
-
-
 def get_ohlc(symbol: str, timeframe: str) -> pd.DataFrame:
     """Get OHLC data with smart granularity for ~300 bars."""
     cfg = TIMEFRAMES.get(timeframe)
@@ -101,12 +104,14 @@ def get_ohlc(symbol: str, timeframe: str) -> pd.DataFrame:
     api_gran, agg_factor, target_bars, fetch_days = cfg
     coin_id = COINS.get(symbol.upper(), symbol.lower())
     
-    # Fetch raw data
-    df = fetch_ohlc_direct(coin_id, api_gran, fetch_days)
+    # Use the specialized liquidation OHLC fetch method
+    db = get_db()
+    df = db.fetch_liquidation_ohlc(coin_id, api_gran, fetch_days)
+    
     if df.empty:
         raise HTTPException(status_code=500, detail=f"No data for {symbol}")
     
-    # Aggregate if needed
+    # Aggregate if needed (e.g., 2-day candles for 2Y timeframe)
     if agg_factor > 1:
         df = aggregate_candles(df, agg_factor)
     
@@ -232,11 +237,12 @@ def find_zones(heatmap: np.ndarray, prices: np.ndarray, current: float) -> tuple
     short_zone = None
     if current_idx < len(prices):
         above = intensity[current_idx:]
-        if above.max() > 0:
-            idx = above.argmax() + current_idx
+        if len(above) > 0 and above.max() > 0:
+            above_idx = above.argmax()  # Local index within 'above' slice
+            global_idx = above_idx + current_idx  # Global index in prices array
             short_zone = LiquidationZone(
-                price=round(float(prices[idx]), 2),
-                intensity=round(float(above[idx]), 2)
+                price=round(float(prices[global_idx]), 2),
+                intensity=round(float(above[above_idx]), 2)  # Use local index for above
             )
     
     return long_zone, short_zone
