@@ -1,5 +1,9 @@
 """CoinGecko Production Database - Multi-granularity OHLC with auto-sync."""
-import sqlite3, os, time, requests
+import sqlite3
+import os
+import time
+import requests
+from constants import DAYS_TWO_YEARS, DAYS_TEN_YEARS, CHART_MAX_POINTS
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Dict, List, Any
 from pathlib import Path
@@ -338,7 +342,7 @@ def get_db() -> CoinGeckoDB:
 # Shared BTC Data Utilities
 # ─────────────────────────────────────────────────────────────────────────
 
-def get_btc_ohlc(days: int = 730, columns: str = "close") -> pd.DataFrame:
+def get_btc_ohlc(days: int = DAYS_TWO_YEARS, columns: str = "close") -> pd.DataFrame:
     """Fetch BTC daily OHLC data as a clean DataFrame.
 
     Args:
@@ -370,7 +374,7 @@ def get_btc_ohlc(days: int = 730, columns: str = "close") -> pd.DataFrame:
         return df
 
 
-def subsample_dataframe(df: pd.DataFrame, max_points: int = 400) -> pd.DataFrame:
+def subsample_dataframe(df: pd.DataFrame, max_points: int = CHART_MAX_POINTS) -> pd.DataFrame:
     """Subsample a DataFrame for chart display.
 
     Args:

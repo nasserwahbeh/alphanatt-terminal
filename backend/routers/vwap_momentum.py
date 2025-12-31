@@ -6,12 +6,13 @@ from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
 from coingecko_client import get_db
+from constants import DAYS_ONE_YEAR, CHART_MAX_POINTS, VWAP_DEFAULT_PERIOD, VWAP_DEFAULT_COINS, CACHE_TTL_SECONDS
 
 router = APIRouter()
 
 # Cache
 _cache: Dict[str, dict] = {}
-_cache_ttl = 300
+_cache_ttl = CACHE_TTL_SECONDS
 
 
 class ZScoreDataPoint(BaseModel):
@@ -67,7 +68,7 @@ def weighted_zscore(coin_zscores: Dict[str, pd.Series], caps: Dict[str, float]) 
 
 
 @router.get("/data", response_model=VWAPMomentumResponse)
-async def get_vwap_data(n_coins: int = 50, vwap_period: int = 155, days: int = 365):
+async def get_vwap_data(n_coins: int = VWAP_DEFAULT_COINS, vwap_period: int = VWAP_DEFAULT_PERIOD, days: int = DAYS_ONE_YEAR):
     cache_key = f"{n_coins}_{vwap_period}_{days}"
     now = datetime.now(timezone.utc).timestamp()
     
@@ -114,7 +115,7 @@ async def get_vwap_data(n_coins: int = 50, vwap_period: int = 155, days: int = 3
     zone, color = get_zone(current_z)
     
     # Subsample
-    step = max(1, len(combined) // 400)
+    step = max(1, len(combined) // CHART_MAX_POINTS)
     data = []
     for idx, z in combined.iloc[::step].items():
         price = float(btc_prices.loc[idx]) if btc_prices is not None and idx in btc_prices.index else None
