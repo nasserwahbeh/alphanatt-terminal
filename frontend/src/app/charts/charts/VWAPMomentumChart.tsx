@@ -250,12 +250,12 @@ export default function VWAPMomentumChart() {
                     className="rounded-xl overflow-hidden border border-white/10 relative"
                     style={{ backgroundColor: "#0d0d0d", height: "calc(100vh - 220px)", minHeight: "500px" }}
                 >
-                    {/* Left Gradient Bar - ChartInspect style */}
+                    {/* Left Gradient Bar - ChartInspect style (right of labels) */}
                     <div
                         className="absolute top-[15px] bottom-[25px] w-[4px] z-20 rounded-sm"
                         style={{
-                            left: "36px",
-                            background: "linear-gradient(to bottom, #ff1744 0%, #ff3d00 15%, #ff6d00 25%, #ff9100 35%, #ffab00 45%, #c6ff00 55%, #76ff03 65%, #00e676 75%, #00c853 85%, #00897b 100%)"
+                            left: "56px",
+                            background: "linear-gradient(to bottom, #b71c1c 0%, #c62828 8%, #d32f2f 15%, #e53935 23%, #f44336 31%, #ff5722 38%, #ff6d00 46%, #ff9100 54%, #ffc107 62%, #c6ff00 70%, #76ff03 77%, #00e676 85%, #00c853 92%, #00897b 100%)"
                         }}
                     />
 
@@ -270,14 +270,17 @@ export default function VWAPMomentumChart() {
                         <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={chartData} margin={{ top: 15, right: 55, bottom: 25, left: 40 }}>
                                 <defs>
-                                    {/* ChartInspect gradient - rich saturated colors */}
+                                    {/* ChartInspect gradient - deep red at top, rich greens at bottom */}
                                     <linearGradient id="oscillatorGradient" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset={`${yToPercent(10)}%`} stopColor="#ff1744" stopOpacity={0.95} />
-                                        <stop offset={`${yToPercent(8)}%`} stopColor="#ff1744" stopOpacity={0.95} />
-                                        <stop offset={`${yToPercent(6)}%`} stopColor="#ff3d00" stopOpacity={0.95} />
+                                        <stop offset={`${yToPercent(10)}%`} stopColor="#b71c1c" stopOpacity={0.95} />
+                                        <stop offset={`${yToPercent(9)}%`} stopColor="#c62828" stopOpacity={0.95} />
+                                        <stop offset={`${yToPercent(8)}%`} stopColor="#d32f2f" stopOpacity={0.95} />
+                                        <stop offset={`${yToPercent(7)}%`} stopColor="#e53935" stopOpacity={0.95} />
+                                        <stop offset={`${yToPercent(6)}%`} stopColor="#f44336" stopOpacity={0.95} />
+                                        <stop offset={`${yToPercent(5)}%`} stopColor="#ff5722" stopOpacity={0.95} />
                                         <stop offset={`${yToPercent(4)}%`} stopColor="#ff6d00" stopOpacity={0.95} />
                                         <stop offset={`${yToPercent(3)}%`} stopColor="#ff9100" stopOpacity={0.95} />
-                                        <stop offset={`${yToPercent(2)}%`} stopColor="#ffab00" stopOpacity={0.95} />
+                                        <stop offset={`${yToPercent(2)}%`} stopColor="#ffc107" stopOpacity={0.95} />
                                         <stop offset={`${yToPercent(1)}%`} stopColor="#c6ff00" stopOpacity={0.95} />
                                         <stop offset={`${yToPercent(0)}%`} stopColor="#76ff03" stopOpacity={0.95} />
                                         <stop offset={`${yToPercent(-1)}%`} stopColor="#00e676" stopOpacity={0.95} />
@@ -286,12 +289,15 @@ export default function VWAPMomentumChart() {
                                     </linearGradient>
                                     {/* Stroke gradient for oscillator line */}
                                     <linearGradient id="oscillatorStroke" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset={`${yToPercent(10)}%`} stopColor="#ff1744" />
-                                        <stop offset={`${yToPercent(8)}%`} stopColor="#ff1744" />
-                                        <stop offset={`${yToPercent(6)}%`} stopColor="#ff3d00" />
+                                        <stop offset={`${yToPercent(10)}%`} stopColor="#b71c1c" />
+                                        <stop offset={`${yToPercent(9)}%`} stopColor="#c62828" />
+                                        <stop offset={`${yToPercent(8)}%`} stopColor="#d32f2f" />
+                                        <stop offset={`${yToPercent(7)}%`} stopColor="#e53935" />
+                                        <stop offset={`${yToPercent(6)}%`} stopColor="#f44336" />
+                                        <stop offset={`${yToPercent(5)}%`} stopColor="#ff5722" />
                                         <stop offset={`${yToPercent(4)}%`} stopColor="#ff6d00" />
                                         <stop offset={`${yToPercent(3)}%`} stopColor="#ff9100" />
-                                        <stop offset={`${yToPercent(2)}%`} stopColor="#ffab00" />
+                                        <stop offset={`${yToPercent(2)}%`} stopColor="#ffc107" />
                                         <stop offset={`${yToPercent(1)}%`} stopColor="#c6ff00" />
                                         <stop offset={`${yToPercent(0)}%`} stopColor="#76ff03" />
                                         <stop offset={`${yToPercent(-1)}%`} stopColor="#00e676" />
@@ -400,7 +406,7 @@ export default function VWAPMomentumChart() {
                                     type="monotone"
                                     dataKey="zScore"
                                     stroke="url(#oscillatorStroke)"
-                                    strokeWidth={2.5}
+                                    strokeWidth={3.5}
                                     fill="url(#oscillatorGradient)"
                                     fillOpacity={1}
                                     isAnimationActive={false}
