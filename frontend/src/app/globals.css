@@ -917,8 +917,10 @@ body {
 .charts-content {
   flex: 1;
   margin-left: 220px;
-  min-height: calc(100vh - 80px);
+  height: calc(100vh - 80px);
   background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
 }
 
 /* Sidebar Item Styling */

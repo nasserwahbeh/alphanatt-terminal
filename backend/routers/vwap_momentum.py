@@ -31,14 +31,14 @@ async def get_vwap_momentum_data(days: int = 730):
               The user requested "adjust the days parameter to be however many days... that begins it at 1 1 2018".
     """
     try:
-        # Calculate days from 2015-01-01 to today (like ChartInspect)
+        # Display from 2018-01-01, but fetch enough warmup data for valid z-scores
         # Need 565 days warmup (200 DMA + 365 rolling std) before first valid z-score
-        start_date = datetime(2015, 1, 1, tzinfo=timezone.utc)
+        display_start = datetime(2018, 1, 1, tzinfo=timezone.utc)
         now = datetime.now(timezone.utc)
-        days_since_2015 = (now - start_date).days
+        days_since_2018 = (now - display_start).days
 
-        # Fetch enough data: days since 2015 + 600 days warmup buffer
-        fetch_days = max(days, days_since_2015 + 600)
+        # Fetch data: days since 2018 + 600 days warmup buffer (for valid z-scores at 2018-01-01)
+        fetch_days = max(days, days_since_2018 + 600)
 
         df = get_btc_ohlc(fetch_days, "close")
 
@@ -53,15 +53,10 @@ async def get_vwap_momentum_data(days: int = 730):
         realized = c.rolling(200).mean()
         z_score = (c - realized) / realized.rolling(365).std()
 
-        # Drop NaN values (don't fill with 0 - that creates flat lines)
-        valid_mask = z_score.notna()
-        df_valid = df[valid_mask].copy()
-        z_score_valid = z_score[valid_mask].copy()
-
-        # Filter to start from 2015-01-01 for display (like ChartInspect)
-        display_mask = df_valid.index >= pd.Timestamp("2015-01-01")
-        df_trimmed = df_valid[display_mask].copy()
-        z_score_trimmed = z_score_valid[display_mask].copy()
+        # Filter to start from 2018-01-01 for display (warmup data is not shown)
+        display_mask = df.index >= pd.Timestamp("2018-01-01")
+        df_trimmed = df[display_mask].copy()
+        z_score_trimmed = z_score[display_mask].copy()
 
         # Construct response data
         chart_data = []
