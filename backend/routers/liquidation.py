@@ -147,9 +147,9 @@ def calc_heatmap(df: pd.DataFrame, buckets: int = HEATMAP_PRICE_BUCKETS) -> tupl
     active_long_liqs = np.zeros(buckets)  # Long liquidations (below price)
     active_short_liqs = np.zeros(buckets)  # Short liquidations (above price)
 
-    # Spread for each liquidation level (creates thicker, smoother bands)
-    # Higher sigma = thicker bands like CoinGlass
-    spread_sigma = max(3, buckets // 50)  # ~8 for 400 buckets
+    # Spread for each liquidation level (creates defined bands)
+    # Lower sigma = crisper bands like CoinGlass Model 2
+    spread_sigma = max(2, buckets // 80)  # ~5 for 400 buckets
 
     for bar_idx, (_, row) in enumerate(df.iterrows()):
         entry = (row["Open"] + row["Close"]) / 2
@@ -190,12 +190,11 @@ def calc_heatmap(df: pd.DataFrame, buckets: int = HEATMAP_PRICE_BUCKETS) -> tupl
         # Combine into heatmap column
         heatmap[:, bar_idx] = smoothed_longs + smoothed_shorts
 
-    # Apply 2D Gaussian smoothing for cloud-like appearance
-    # sigma=(vertical, horizontal) - more horizontal for band continuity
-    heatmap = gaussian_filter(heatmap, sigma=(2, 3))
+    # Light smoothing - horizontal only for band continuity (keeps vertical crisp)
+    heatmap = gaussian_filter1d(heatmap, sigma=1.5, axis=1)
 
-    # Apply power transform to enhance contrast (0.6 = more contrast)
-    heatmap = np.power(heatmap, 0.6)
+    # Apply power transform to enhance contrast
+    heatmap = np.power(heatmap, 0.65)
 
     # Normalize to 0-100
     if heatmap.max() > 0:

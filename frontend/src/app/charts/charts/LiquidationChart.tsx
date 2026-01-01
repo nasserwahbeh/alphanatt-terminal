@@ -113,7 +113,7 @@ export default function LiquidationChart() {
             const ticktext = tickvals.map(i => data.ohlc_data[i]?.date?.slice(5, 10) || '');
 
             const traces = [
-                // Heatmap (background layer) - smooth interpolated clouds
+                // Heatmap (background layer) - crisp discrete cells like CoinGlass
                 {
                     type: 'heatmap',
                     z: data.heatmap,
@@ -121,12 +121,12 @@ export default function LiquidationChart() {
                     y: data.price_levels,
                     colorscale: colorscale,
                     showscale: true,
-                    zsmooth: 'best',  // Smooth interpolation for cloud-like appearance
+                    zsmooth: false,  // Discrete cells - high resolution makes it look smooth
                     opacity: 1.0,
                     colorbar: {
                         title: { text: '' },
                         thickness: 15,
-                        len: 0.7,
+                        len: 0.5,
                         y: 0.5,
                         tickfont: { color: '#94a3b8', size: 10 },
                         borderwidth: 0,
@@ -159,10 +159,10 @@ export default function LiquidationChart() {
             ];
 
             const layout = {
-                height: 550,
+                autosize: true,
                 paper_bgcolor: 'rgb(8, 8, 15)',
                 plot_bgcolor: 'rgb(8, 8, 15)',
-                margin: { l: 10, r: 85, t: 10, b: 45 },
+                margin: { l: 10, r: 85, t: 15, b: 40 },
                 showlegend: false,
                 xaxis: {
                     showgrid: false,
@@ -193,7 +193,7 @@ export default function LiquidationChart() {
                 ],
             };
 
-            Plotly.newPlot(container, traces, layout, { displayModeBar: false });
+            Plotly.newPlot(container, traces, layout, { displayModeBar: false, responsive: true });
         });
 
         return () => {
@@ -295,62 +295,17 @@ export default function LiquidationChart() {
                 </div>
             )}
 
-            {/* Chart + Metrics - Wrapped in ChartGate */}
+            {/* Chart - Full Height */}
             {data && (
                 <ChartGate accessLevel="free" chartName="Liquidation Heatmap">
                     <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.3, delay: 0.1 }}
-                        className="space-y-3"
+                        className="rounded-xl overflow-hidden border border-white/10 relative"
+                        style={{ backgroundColor: 'rgb(8, 8, 15)', height: 'calc(100vh - 180px)', minHeight: '500px' }}
                     >
-                        {/* Metrics Row */}
-                        <div className="grid grid-cols-3 gap-3">
-                            <div className="glass-card p-4 border-l-2 border-l-rose-500">
-                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
-                                    🔻 Long Liquidation Zone
-                                </div>
-                                <div className="text-xl font-bold text-rose-400">
-                                    ${data.long_zone?.price.toLocaleString() || "—"}
-                                </div>
-                                {data.long_zone && (
-                                    <div className="text-[10px] text-rose-400/70 mt-0.5">
-                                        -{(((data.current_price - data.long_zone.price) / data.current_price) * 100).toFixed(1)}% below
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="glass-card p-4 text-center border-cyan-500/30" style={{ boxShadow: "0 0 20px rgba(34,211,238,0.1)" }}>
-                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
-                                    {data.symbol} Price
-                                </div>
-                                <div className="text-2xl font-bold text-cyan-400">
-                                    ${data.current_price.toLocaleString()}
-                                </div>
-                                <div className="text-[10px] text-slate-500 mt-0.5">
-                                    {data.n_bars} bars @ {data.interval}
-                                </div>
-                            </div>
-
-                            <div className="glass-card p-4 border-r-2 border-r-cyan-500">
-                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1 text-right">
-                                    🔺 Short Liquidation Zone
-                                </div>
-                                <div className="text-xl font-bold text-cyan-400 text-right">
-                                    ${data.short_zone?.price.toLocaleString() || "—"}
-                                </div>
-                                {data.short_zone && (
-                                    <div className="text-[10px] text-cyan-400/70 mt-0.5 text-right">
-                                        +{(((data.short_zone.price - data.current_price) / data.current_price) * 100).toFixed(1)}% above
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Plotly Chart */}
-                        <div className="glass-card p-4 relative overflow-hidden" style={{ backgroundColor: 'rgb(8, 8, 15)' }}>
-                            <div ref={plotContainerRef} style={{ width: '100%', height: 550 }} />
-                        </div>
+                        <div ref={plotContainerRef} style={{ width: '100%', height: '100%' }} />
                     </motion.div>
                 </ChartGate>
             )}
