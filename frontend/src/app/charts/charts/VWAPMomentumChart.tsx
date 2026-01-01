@@ -254,7 +254,7 @@ export default function VWAPMomentumChart() {
                     <div
                         className="absolute top-[15px] bottom-[25px] w-[4px] z-20 rounded-sm"
                         style={{
-                            left: "72px",
+                            left: "115px",
                             background: "linear-gradient(to bottom, #b71c1c 0%, #c62828 8%, #d32f2f 15%, #e53935 23%, #f44336 31%, #ff5722 38%, #ff6d00 46%, #ff9100 54%, #ffc107 62%, #c6ff00 70%, #76ff03 77%, #00e676 85%, #00c853 92%, #00897b 100%)"
                         }}
                     />
@@ -287,22 +287,22 @@ export default function VWAPMomentumChart() {
                                         <stop offset={`${yToPercent(-2)}%`} stopColor="#00c853" stopOpacity={0.95} />
                                         <stop offset={`${yToPercent(-3)}%`} stopColor="#00897b" stopOpacity={0.95} />
                                     </linearGradient>
-                                    {/* Stroke gradient for oscillator line */}
+                                    {/* Stroke gradient - MORE SATURATED/DARKER colors for contrast */}
                                     <linearGradient id="oscillatorStroke" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset={`${yToPercent(10)}%`} stopColor="#b71c1c" />
-                                        <stop offset={`${yToPercent(9)}%`} stopColor="#c62828" />
-                                        <stop offset={`${yToPercent(8)}%`} stopColor="#d32f2f" />
-                                        <stop offset={`${yToPercent(7)}%`} stopColor="#e53935" />
-                                        <stop offset={`${yToPercent(6)}%`} stopColor="#f44336" />
-                                        <stop offset={`${yToPercent(5)}%`} stopColor="#ff5722" />
-                                        <stop offset={`${yToPercent(4)}%`} stopColor="#ff6d00" />
-                                        <stop offset={`${yToPercent(3)}%`} stopColor="#ff9100" />
-                                        <stop offset={`${yToPercent(2)}%`} stopColor="#ffc107" />
-                                        <stop offset={`${yToPercent(1)}%`} stopColor="#c6ff00" />
-                                        <stop offset={`${yToPercent(0)}%`} stopColor="#76ff03" />
-                                        <stop offset={`${yToPercent(-1)}%`} stopColor="#00e676" />
-                                        <stop offset={`${yToPercent(-2)}%`} stopColor="#00c853" />
-                                        <stop offset={`${yToPercent(-3)}%`} stopColor="#00897b" />
+                                        <stop offset={`${yToPercent(10)}%`} stopColor="#7f0000" />
+                                        <stop offset={`${yToPercent(9)}%`} stopColor="#8b0000" />
+                                        <stop offset={`${yToPercent(8)}%`} stopColor="#a31515" />
+                                        <stop offset={`${yToPercent(7)}%`} stopColor="#bf1f1f" />
+                                        <stop offset={`${yToPercent(6)}%`} stopColor="#d32f2f" />
+                                        <stop offset={`${yToPercent(5)}%`} stopColor="#e64a19" />
+                                        <stop offset={`${yToPercent(4)}%`} stopColor="#ef6c00" />
+                                        <stop offset={`${yToPercent(3)}%`} stopColor="#f57c00" />
+                                        <stop offset={`${yToPercent(2)}%`} stopColor="#ff8f00" />
+                                        <stop offset={`${yToPercent(1)}%`} stopColor="#aeea00" />
+                                        <stop offset={`${yToPercent(0)}%`} stopColor="#64dd17" />
+                                        <stop offset={`${yToPercent(-1)}%`} stopColor="#00c853" />
+                                        <stop offset={`${yToPercent(-2)}%`} stopColor="#00a152" />
+                                        <stop offset={`${yToPercent(-3)}%`} stopColor="#006064" />
                                     </linearGradient>
                                 </defs>
 
@@ -401,13 +401,13 @@ export default function VWAPMomentumChart() {
                                 ))}
 
                                 {/* Z-Score Area - CENTERED around 0 (baseValue=0) */}
-                                {/* WHITE stroke creates crisp defined edge like ChartInspect */}
+                                {/* Stroke gradient uses MORE SATURATED colors than fill for contrast */}
                                 <Area
                                     yAxisId="left"
                                     type="monotone"
                                     dataKey="zScore"
-                                    stroke="#ffffff"
-                                    strokeWidth={2}
+                                    stroke="url(#oscillatorStroke)"
+                                    strokeWidth={2.5}
                                     fill="url(#oscillatorGradient)"
                                     fillOpacity={1}
                                     isAnimationActive={false}
