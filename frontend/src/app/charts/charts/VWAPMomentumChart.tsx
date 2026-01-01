@@ -250,11 +250,11 @@ export default function VWAPMomentumChart() {
                     className="rounded-xl overflow-hidden border border-white/10 relative"
                     style={{ backgroundColor: "#0d0d0d", height: "calc(100vh - 220px)", minHeight: "500px" }}
                 >
-                    {/* Left Gradient Bar - ChartInspect style (right of labels) */}
+                    {/* Left Gradient Bar - positioned RIGHT of the y-axis labels */}
                     <div
                         className="absolute top-[15px] bottom-[25px] w-[4px] z-20 rounded-sm"
                         style={{
-                            left: "56px",
+                            left: "72px",
                             background: "linear-gradient(to bottom, #b71c1c 0%, #c62828 8%, #d32f2f 15%, #e53935 23%, #f44336 31%, #ff5722 38%, #ff6d00 46%, #ff9100 54%, #ffc107 62%, #c6ff00 70%, #76ff03 77%, #00e676 85%, #00c853 92%, #00897b 100%)"
                         }}
                     />
@@ -401,12 +401,13 @@ export default function VWAPMomentumChart() {
                                 ))}
 
                                 {/* Z-Score Area - CENTERED around 0 (baseValue=0) */}
+                                {/* WHITE stroke creates crisp defined edge like ChartInspect */}
                                 <Area
                                     yAxisId="left"
                                     type="monotone"
                                     dataKey="zScore"
-                                    stroke="url(#oscillatorStroke)"
-                                    strokeWidth={3.5}
+                                    stroke="#ffffff"
+                                    strokeWidth={2}
                                     fill="url(#oscillatorGradient)"
                                     fillOpacity={1}
                                     isAnimationActive={false}
