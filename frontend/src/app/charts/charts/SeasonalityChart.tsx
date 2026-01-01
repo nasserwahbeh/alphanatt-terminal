@@ -134,7 +134,7 @@ export default function SeasonalityChart() {
                                 <span className="text-green-400">Bitcoin Seasonality</span>{" "}
                                 <span className="text-white">Analysis</span>
                             </h1>
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-[10px] text-white/60">
                                 Historical monthly return patterns for Bitcoin
                             </p>
                         </div>
@@ -194,7 +194,7 @@ export default function SeasonalityChart() {
                                                     }}
                                                 />
                                             </div>
-                                            <div className={`text-[9px] mt-1 ${isCurrentMonth ? "text-green-400 font-bold" : "text-slate-500"}`}>
+                                            <div className={`text-[9px] mt-1 ${isCurrentMonth ? "text-green-400 font-bold" : "text-white/60"}`}>
                                                 {m.month_name}
                                             </div>
                                             <div className={`text-[10px] font-semibold ${m.avg_return >= 0 ? "text-green-400" : "text-red-400"}`}>
@@ -211,7 +211,7 @@ export default function SeasonalityChart() {
                             <div className="flex items-center justify-between mb-3">
                                 <div>
                                     <h3 className="text-sm font-semibold text-white">Cumulative Seasonality Chart</h3>
-                                    <p className="text-[10px] text-slate-500">Average daily % change cumulated across the year ({cumulativeData?.years_analyzed || 10}-year average)</p>
+                                    <p className="text-[10px] text-white/60">Average daily % change cumulated across the year ({cumulativeData?.years_analyzed || 10}-year average)</p>
                                 </div>
                             </div>
 
@@ -292,7 +292,7 @@ export default function SeasonalityChart() {
                                                 <span className="text-slate-400">Cumulative Return</span>
                                             </div>
                                         </div>
-                                        <div className="text-slate-500">
+                                        <div className="text-white/60">
                                             Year-End: <span className={cumulativeData.data[cumulativeData.data.length - 1]?.cumulative_return >= 0 ? 'text-green-400' : 'text-red-400'}>
                                                 {cumulativeData.data[cumulativeData.data.length - 1]?.cumulative_return >= 0 ? '+' : ''}{cumulativeData.data[cumulativeData.data.length - 1]?.cumulative_return.toFixed(2)}%
                                             </span>
@@ -315,7 +315,7 @@ export default function SeasonalityChart() {
                                 {MONTHS.map((m, idx) => (
                                     <div
                                         key={m}
-                                        className={`text-[10px] text-center ${idx === currentMonth ? "text-green-400 font-bold" : "text-slate-500"}`}
+                                        className={`text-[10px] text-center ${idx === currentMonth ? "text-green-400 font-bold" : "text-white/60"}`}
                                     >
                                         {m}
                                     </div>

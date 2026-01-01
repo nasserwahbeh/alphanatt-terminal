@@ -197,7 +197,7 @@ export default function MetricsChart() {
                                 <span className="text-blue-400">BTC</span>{" "}
                                 <span className="text-white">Metrics</span>
                             </h1>
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-[10px] text-white/60">
                                 On-chain proxy indicators and market sentiment analysis
                             </p>
                         </div>
@@ -219,7 +219,7 @@ export default function MetricsChart() {
                 transition={{ duration: 0.3 }}
                 className="flex items-center justify-end gap-2 mb-3"
             >
-                <span className="text-[10px] text-slate-500 uppercase tracking-wider">Chart Range:</span>
+                <span className="text-[10px] text-white/60 uppercase tracking-wider">Chart Range:</span>
                 <div className="flex items-center gap-1 bg-white/5 rounded-lg p-0.5 border border-white/10">
                     <button
                         onClick={handleZoomIn}
@@ -248,7 +248,7 @@ export default function MetricsChart() {
                             onClick={() => setZoomLevel(level)}
                             className={`px-2 py-1 text-[10px] rounded transition-all ${zoomLevel === level
                                 ? "bg-blue-500/30 text-blue-400 border border-blue-500/50"
-                                : "bg-white/5 text-slate-500 border border-white/10 hover:bg-white/10"
+                                : "bg-white/5 text-white/60 border border-white/10 hover:bg-white/10"
                                 }`}
                         >
                             {level === 0 ? "All" : `${level}D`}
@@ -283,7 +283,7 @@ export default function MetricsChart() {
                     <div className="glass-card p-4 text-center border-white/10">
                         <div className="flex items-center justify-center gap-6">
                             <div>
-                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-0.5">BTC Price</div>
+                                <div className="text-[10px] uppercase tracking-wider text-white/60 mb-0.5">BTC Price</div>
                                 <div className="text-2xl font-bold text-white">
                                     ${data.current_values.price?.toLocaleString()}
                                 </div>

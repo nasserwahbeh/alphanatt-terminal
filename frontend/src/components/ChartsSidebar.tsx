@@ -105,7 +105,7 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                                 </div>
                                 <div>
                                     <h2 className="text-sm font-bold text-white">Charts</h2>
-                                    <p className="text-[10px] text-[#52525b]">Analytics & Visualizations</p>
+                                    <p className="text-[10px] text-white/60">Analytics & Visualizations</p>
                                 </div>
                             </div>
                         </div>
@@ -124,18 +124,18 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                                             className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-[rgba(78,205,196,0.04)] transition-colors group"
                                         >
                                             <div className="flex items-center gap-2">
-                                                <CategoryIcon className="w-3.5 h-3.5 text-[#52525b] group-hover:text-[#4ecdc4] transition-colors" />
-                                                <span className="text-[10px] font-semibold tracking-[0.15em] text-[#52525b] group-hover:text-[#4ecdc4] transition-colors">
+                                                <CategoryIcon className="w-3.5 h-3.5 text-white/60 group-hover:text-[#4ecdc4] transition-colors" />
+                                                <span className="text-[10px] font-semibold tracking-[0.15em] text-white/60 group-hover:text-[#4ecdc4] transition-colors">
                                                     {category.name}
                                                 </span>
-                                                <span className="text-[9px] text-[#3f3f46] ml-1">
+                                                <span className="text-[9px] text-white/40 ml-1">
                                                     ({category.items.length})
                                                 </span>
                                             </div>
                                             {isExpanded ? (
-                                                <ChevronDown className="w-3 h-3 text-[#52525b]" />
+                                                <ChevronDown className="w-3 h-3 text-white/60" />
                                             ) : (
-                                                <ChevronRight className="w-3 h-3 text-[#52525b]" />
+                                                <ChevronRight className="w-3 h-3 text-white/60" />
                                             )}
                                         </button>
 
@@ -160,8 +160,8 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                                                                     href={`/charts/${item.id}`}
                                                                     className={`chart-sidebar-item ${isActive ? "chart-sidebar-item-active" : ""}`}
                                                                 >
-                                                                    <ItemIcon className={`w-3.5 h-3.5 ${isActive ? item.color : "text-[#52525b]"}`} />
-                                                                    <span className={`text-[11px] font-medium ${isActive ? "text-white" : "text-[#a1a1aa]"}`}>
+                                                                    <ItemIcon className={`w-3.5 h-3.5 ${isActive ? item.color : "text-white/50"}`} />
+                                                                    <span className={`text-[11px] font-medium ${isActive ? "text-white" : "text-white/70"}`}>
                                                                         {item.name}
                                                                     </span>
                                                                 </Link>
@@ -179,7 +179,7 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                         {/* Sidebar Footer */}
                         <div className="p-3 border-t border-[rgba(255,255,255,0.04)]">
                             <div className="px-3 py-2 rounded-lg bg-[rgba(78,205,196,0.04)] border border-[rgba(78,205,196,0.1)]">
-                                <div className="text-[10px] text-[#52525b] mb-1">Total Charts</div>
+                                <div className="text-[10px] text-white/60 mb-1">Total Charts</div>
                                 <div className="text-lg font-bold text-[#4ecdc4]">{totalCharts}</div>
                             </div>
                         </div>

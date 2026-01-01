@@ -257,7 +257,7 @@ export default function IVHeatmapChart() {
                                 <span className="text-cyan-400">Implied Volatility</span>{" "}
                                 <span className="text-white">Heatmap</span>
                             </h1>
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-[10px] text-white/60">
                                 BTC Options IV by Moneyness • Powered by Deribit
                             </p>
                         </div>
@@ -286,7 +286,7 @@ export default function IVHeatmapChart() {
                 className="flex flex-wrap gap-2 mb-4"
             >
                 <div className="flex gap-1">
-                    <span className="text-xs text-slate-500 flex items-center px-2">Maturity:</span>
+                    <span className="text-xs text-white/60 flex items-center px-2">Maturity:</span>
                     {MATURITIES.map((m) => (
                         <button
                             key={m.key}
@@ -302,7 +302,7 @@ export default function IVHeatmapChart() {
                 </div>
 
                 <div className="flex items-center gap-3 ml-4 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg">
-                    <span className="text-xs text-slate-500">Contrast:</span>
+                    <span className="text-xs text-white/60">Contrast:</span>
                     <input
                         type="range"
                         min="0.5"
@@ -342,49 +342,49 @@ export default function IVHeatmapChart() {
                         {/* Metrics Row */}
                         <div className="grid grid-cols-4 gap-3">
                             <div className="glass-card p-4 border-l-2 border-l-cyan-500">
-                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                                <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">
                                     Current ATM IV
                                 </div>
                                 <div className="text-xl font-bold text-cyan-400">
                                     {data.current_atm_iv ? `${data.current_atm_iv.toFixed(1)}%` : "—"}
                                 </div>
-                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                <div className="text-[10px] text-white/60 mt-0.5">
                                     {data.maturity_label} Maturity
                                 </div>
                             </div>
 
                             <div className="glass-card p-4 text-center border-cyan-500/30" style={{ boxShadow: "0 0 20px rgba(34,211,238,0.1)" }}>
-                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                                <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">
                                     BTC Price
                                 </div>
                                 <div className="text-2xl font-bold text-cyan-400">
                                     ${data.current_price.toLocaleString()}
                                 </div>
-                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                <div className="text-[10px] text-white/60 mt-0.5">
                                     Index Price
                                 </div>
                             </div>
 
                             <div className="glass-card p-4">
-                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                                <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">
                                     🔻 ITM Puts
                                 </div>
                                 <div className="text-lg font-bold text-rose-400">
                                     Higher IV
                                 </div>
-                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                <div className="text-[10px] text-white/60 mt-0.5">
                                     Below ATM
                                 </div>
                             </div>
 
                             <div className="glass-card p-4">
-                                <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                                <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">
                                     🔺 ITM Calls
                                 </div>
                                 <div className="text-lg font-bold text-emerald-400">
                                     Lower IV
                                 </div>
-                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                <div className="text-[10px] text-white/60 mt-0.5">
                                     Above ATM
                                 </div>
                             </div>

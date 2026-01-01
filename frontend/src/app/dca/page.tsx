@@ -119,7 +119,7 @@ export default function DCAPage() {
                 >
                     <Link
                         href="/"
-                        className="inline-flex items-center gap-2 text-slate-500 hover:text-white transition-colors text-sm mb-3"
+                        className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors text-sm mb-3"
                     >
                         <ArrowLeft className="w-3 h-3" />
                         <span>Back to Terminal</span>
@@ -135,7 +135,7 @@ export default function DCAPage() {
                                     <span className="text-amber-400">Bitcoin</span>{" "}
                                     <span className="text-white">DCA Engine</span>
                                 </h1>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-white/60">
                                     Multi-system valuation with ML-optimized DCA periods
                                 </p>
                             </div>
@@ -212,13 +212,13 @@ export default function DCAPage() {
                                         </span>
                                     </div>
                                     <div>
-                                        <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-0.5">
+                                        <div className="text-[10px] uppercase tracking-wider text-white/60 mb-0.5">
                                             Signal
                                         </div>
                                         <div className="text-xl font-bold" style={{ color: data.signal.color }}>
                                             {data.signal.label}
                                         </div>
-                                        <div className="text-xs text-slate-500">
+                                        <div className="text-xs text-white/60">
                                             {data.signal.signal_type === "BUY" ? "Accumulate BTC" :
                                                 data.signal.signal_type === "SELL" ? "Consider reducing" : "Hold position"}
                                         </div>
@@ -232,22 +232,22 @@ export default function DCAPage() {
                                         borderColor: data.signal.color,
                                     }}
                                 >
-                                    <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Composite Z-Score</div>
+                                    <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">Composite Z-Score</div>
                                     <div className="text-3xl font-bold" style={{ color: data.signal.color }}>
                                         {currentZScore.toFixed(2)}
                                     </div>
-                                    <div className="text-[10px] text-slate-500 mt-0.5">
+                                    <div className="text-[10px] text-white/60 mt-0.5">
                                         Confirmed {data.confirmed_date}
                                     </div>
                                 </div>
 
                                 {/* BTC Price */}
                                 <div className="col-span-4 glass-card p-4 text-center">
-                                    <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">BTC Price</div>
+                                    <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">BTC Price</div>
                                     <div className="text-2xl font-bold text-white">
                                         ${data.current_price.toLocaleString()}
                                     </div>
-                                    <div className="text-[10px] text-slate-500 mt-0.5">Confirmed Close</div>
+                                    <div className="text-[10px] text-white/60 mt-0.5">Confirmed Close</div>
                                 </div>
                             </div>
 
@@ -363,7 +363,7 @@ export default function DCAPage() {
                                         <TrendingDown className="w-4 h-4 text-cyan-400" />
                                         <span className="text-sm font-medium text-cyan-400">Undervalued</span>
                                     </div>
-                                    <div className="text-[10px] text-slate-500">
+                                    <div className="text-[10px] text-white/60">
                                         Z-Score &lt; -1.5 • Statistically cheap • Optimal DCA zone
                                     </div>
                                 </div>
@@ -372,7 +372,7 @@ export default function DCAPage() {
                                         <Minus className="w-4 h-4 text-slate-400" />
                                         <span className="text-sm font-medium text-slate-400">Fair Value</span>
                                     </div>
-                                    <div className="text-[10px] text-slate-500">
+                                    <div className="text-[10px] text-white/60">
                                         -1.5 &lt; Z &lt; 1.5 • Normal range • Hold or regular DCA
                                     </div>
                                 </div>
@@ -381,7 +381,7 @@ export default function DCAPage() {
                                         <TrendingUp className="w-4 h-4 text-orange-400" />
                                         <span className="text-sm font-medium text-orange-400">Overvalued</span>
                                     </div>
-                                    <div className="text-[10px] text-slate-500">
+                                    <div className="text-[10px] text-white/60">
                                         Z-Score &gt; 1.5 • Statistically expensive • Consider taking profits
                                     </div>
                                 </div>

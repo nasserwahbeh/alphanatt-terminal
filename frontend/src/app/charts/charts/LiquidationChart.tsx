@@ -222,7 +222,7 @@ export default function LiquidationChart() {
                                 <span className="text-red-400">Liquidation</span>{" "}
                                 <span className="text-white">Heatmap</span>
                             </h1>
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-[10px] text-white/60">
                                 Price levels where leveraged positions are likely liquidated
                             </p>
                         </div>
@@ -303,11 +303,50 @@ export default function LiquidationChart() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.3, delay: 0.1 }}
                         className="rounded-xl overflow-hidden border border-white/10 relative"
-                        style={{ backgroundColor: 'rgb(8, 8, 15)', height: 'calc(100vh - 180px)', minHeight: '500px' }}
+                        style={{ backgroundColor: 'rgb(8, 8, 15)', height: 'calc(100vh - 280px)', minHeight: '450px' }}
                     >
                         <div ref={plotContainerRef} style={{ width: '100%', height: '100%' }} />
                     </motion.div>
                 </ChartGate>
+            )}
+
+            {/* Description Section */}
+            {data && (
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.2 }}
+                    className="mt-4 p-4 rounded-xl border border-white/10 bg-black/30"
+                >
+                    <h3 className="text-sm font-semibold text-white mb-2">Liquidation Heatmap Explained</h3>
+                    <p className="text-xs text-slate-400 mb-3">
+                        This heatmap visualizes estimated liquidation levels for leveraged positions. Brighter areas (yellow/green) indicate
+                        higher concentrations of potential liquidations, while darker areas (purple/blue) show lower density.
+                    </p>
+
+                    <h4 className="text-xs font-semibold text-white/80 mb-1">How It Works:</h4>
+                    <ul className="text-[11px] text-slate-400 space-y-1 mb-3">
+                        <li><span className="text-white/70">Long Liquidations:</span> Triggered when price drops below entry - shown below current price</li>
+                        <li><span className="text-white/70">Short Liquidations:</span> Triggered when price rises above entry - shown above current price</li>
+                        <li><span className="text-white/70">Leverage Levels:</span> 2x, 3x, 5x, 10x, 25x, 50x, 100x positions modeled</li>
+                    </ul>
+
+                    <h4 className="text-xs font-semibold text-white/80 mb-1">Color Scale:</h4>
+                    <ul className="text-[11px] space-y-1 mb-3">
+                        <li><span className="text-purple-400">Purple:</span> <span className="text-slate-400">Low liquidation density</span></li>
+                        <li><span className="text-cyan-400">Cyan/Teal:</span> <span className="text-slate-400">Moderate liquidation density</span></li>
+                        <li><span className="text-green-400">Green:</span> <span className="text-slate-400">High liquidation density</span></li>
+                        <li><span className="text-yellow-400">Yellow:</span> <span className="text-slate-400">Extreme liquidation density - key levels</span></li>
+                    </ul>
+
+                    <h4 className="text-xs font-semibold text-white/80 mb-1">Current View:</h4>
+                    <ul className="text-[11px] text-slate-400 space-y-0.5">
+                        <li>Symbol: {data.symbol}</li>
+                        <li>Timeframe: {data.interval}</li>
+                        <li>Data Points: {data.n_bars} bars</li>
+                        <li>Current Price: ${data.current_price.toLocaleString()}</li>
+                    </ul>
+                </motion.div>
             )}
         </div>
     );

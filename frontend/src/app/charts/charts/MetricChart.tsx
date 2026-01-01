@@ -169,7 +169,7 @@ export default function MetricChart({ metricId, color = "#22d3ee", refLines = []
                             <h1 className="text-xl font-bold">
                                 <span style={{ color }}>{data.metric_name}</span>
                             </h1>
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-[10px] text-white/60">
                                 {data.description}
                             </p>
                         </div>
@@ -213,7 +213,7 @@ export default function MetricChart({ metricId, color = "#22d3ee", refLines = []
                         className="glass-card p-4 border-l-2"
                         style={{ borderColor: color }}
                     >
-                        <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+                        <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">
                             Current Value
                         </div>
                         <div className="text-2xl font-bold" style={{ color }}>
@@ -222,7 +222,7 @@ export default function MetricChart({ metricId, color = "#22d3ee", refLines = []
                     </div>
 
                     <div className="glass-card p-4 border-l-2 border-amber-500">
-                        <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1 flex items-center gap-1">
+                        <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1 flex items-center gap-1">
                             <Bitcoin className="w-3 h-3 text-amber-400" />
                             BTC Price
                         </div>
@@ -232,7 +232,7 @@ export default function MetricChart({ metricId, color = "#22d3ee", refLines = []
                     </div>
 
                     <div className="glass-card p-4">
-                        <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1 flex items-center gap-1">
+                        <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1 flex items-center gap-1">
                             <TrendingUp className="w-3 h-3 text-cyan-400" />
                             Bullish Signal
                         </div>
@@ -242,7 +242,7 @@ export default function MetricChart({ metricId, color = "#22d3ee", refLines = []
                     </div>
 
                     <div className="glass-card p-4">
-                        <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1 flex items-center gap-1">
+                        <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1 flex items-center gap-1">
                             <TrendingDown className="w-3 h-3 text-pink-400" />
                             Bearish Signal
                         </div>
@@ -378,7 +378,7 @@ export default function MetricChart({ metricId, color = "#22d3ee", refLines = []
                     </div>
 
                     {/* Data Info */}
-                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/5 text-[10px] text-slate-500">
+                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/5 text-[10px] text-white/60">
                         <span>{chartData.length} data points</span>
                         <span>Last updated: {new Date(data.last_updated).toLocaleString()}</span>
                     </div>

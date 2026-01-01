@@ -80,7 +80,7 @@ export default function Navbar() {
                             <div className="text-sm font-bold tracking-widest text-white group-hover:text-[#4ecdc4] transition-colors duration-300">
                                 ALPHANATT
                             </div>
-                            <div className="text-[9px] font-medium tracking-[0.3em] text-[#52525b]">
+                            <div className="text-[9px] font-medium tracking-[0.3em] text-white/60">
                                 TERMINAL
                             </div>
                         </div>
@@ -131,7 +131,7 @@ export default function Navbar() {
                                             <User className="w-4 h-4 text-white" />
                                         </div>
                                     )}
-                                    <ChevronDown className={`w-3 h-3 text-[#71717a] transition-transform duration-200 ${userMenuOpen ? "rotate-180" : ""}`} />
+                                    <ChevronDown className={`w-3 h-3 text-white/60 transition-transform duration-200 ${userMenuOpen ? "rotate-180" : ""}`} />
                                 </motion.button>
 
                                 {/* Dropdown Menu */}
@@ -148,7 +148,7 @@ export default function Navbar() {
                                                 <p className="text-sm font-medium text-white truncate">
                                                     {session.user.name}
                                                 </p>
-                                                <p className="text-xs text-[#71717a] truncate">
+                                                <p className="text-xs text-white/60 truncate">
                                                     {session.user.email}
                                                 </p>
                                             </div>
@@ -183,7 +183,7 @@ export default function Navbar() {
 
                     {/* Mobile Menu Button */}
                     <motion.button
-                        className="md:hidden p-2 text-[#52525b] hover:text-[#4ecdc4] transition-colors duration-200"
+                        className="md:hidden p-2 text-white/60 hover:text-[#4ecdc4] transition-colors duration-200"
                         onClick={() => setMobileOpen(!mobileOpen)}
                         whileTap={{ scale: 0.9 }}
                     >
@@ -217,7 +217,7 @@ export default function Navbar() {
                                                 onClick={() => setMobileOpen(false)}
                                                 className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-300 ${isActive
                                                     ? "bg-[rgba(78,205,196,0.08)] text-[#4ecdc4] border border-[rgba(78,205,196,0.2)] shadow-[0_0_20px_rgba(78,205,196,0.1)]"
-                                                    : "text-[#52525b] hover:text-[#4ecdc4] hover:bg-[rgba(78,205,196,0.04)]"
+                                                    : "text-white/60 hover:text-[#4ecdc4] hover:bg-[rgba(78,205,196,0.04)]"
                                                     }`}
                                             >
                                                 <Icon className="w-4 h-4" />
@@ -252,7 +252,7 @@ export default function Navbar() {
                                                 )}
                                                 <div>
                                                     <p className="text-sm font-medium text-white">{session.user.name}</p>
-                                                    <p className="text-xs text-[#71717a]">{session.user.email}</p>
+                                                    <p className="text-xs text-white/60">{session.user.email}</p>
                                                 </div>
                                             </div>
                                             <button

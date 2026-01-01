@@ -109,7 +109,7 @@ export default function CompositeFairValuePage() {
                         Fair Value: ${point?.fair_value?.toLocaleString()}
                     </p>
                     {point?.z_score !== undefined && (
-                        <p className="text-[10px] text-slate-500 mt-1">
+                        <p className="text-[10px] text-white/60 mt-1">
                             Z-Score: {point?.z_score?.toFixed(2)}
                         </p>
                     )}
@@ -149,7 +149,7 @@ export default function CompositeFairValuePage() {
                 >
                     <Link
                         href="/"
-                        className="inline-flex items-center gap-2 text-slate-500 hover:text-white transition-colors text-sm mb-3"
+                        className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors text-sm mb-3"
                     >
                         <ArrowLeft className="w-3 h-3" />
                         <span>Back to Terminal</span>
@@ -165,7 +165,7 @@ export default function CompositeFairValuePage() {
                                     <span className="text-purple-400">Bitcoin</span>{" "}
                                     <span className="text-white">Fair Value Model</span>
                                 </h1>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-white/60">
                                     Composite model combining M2, S&P 500, and Gold indicators
                                 </p>
                             </div>
@@ -241,13 +241,13 @@ export default function CompositeFairValuePage() {
                                         </span>
                                     </div>
                                     <div>
-                                        <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-0.5">
+                                        <div className="text-[10px] uppercase tracking-wider text-white/60 mb-0.5">
                                             Valuation Status
                                         </div>
                                         <div className="text-xl font-bold" style={{ color: getValuationColor(data.valuation) }}>
                                             {data.valuation}
                                         </div>
-                                        <div className="text-xs text-slate-500">
+                                        <div className="text-xs text-white/60">
                                             {deviation > 0 ? "+" : ""}{deviation.toFixed(1)}% from fair value
                                         </div>
                                     </div>
@@ -255,7 +255,7 @@ export default function CompositeFairValuePage() {
 
                                 {/* Price */}
                                 <div className="col-span-2 glass-card p-4 text-center">
-                                    <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">BTC Price</div>
+                                    <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">BTC Price</div>
                                     <div className="text-lg font-bold text-white">
                                         ${data.current_price.toLocaleString()}
                                     </div>
@@ -263,7 +263,7 @@ export default function CompositeFairValuePage() {
 
                                 {/* Composite Fair Value */}
                                 <div className="col-span-2 glass-card p-4 text-center border-purple-500/20">
-                                    <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Fair Value</div>
+                                    <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">Fair Value</div>
                                     <div className="text-lg font-bold text-purple-400">
                                         ${data.composite_fair_value.toLocaleString()}
                                     </div>
@@ -271,7 +271,7 @@ export default function CompositeFairValuePage() {
 
                                 {/* Z-Score */}
                                 <div className="col-span-2 glass-card p-4 text-center">
-                                    <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Z-Score</div>
+                                    <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">Z-Score</div>
                                     <div className="text-lg font-bold" style={{ color: getValuationColor(data.valuation) }}>
                                         {data.z_score >= 0 ? "+" : ""}{data.z_score.toFixed(2)}
                                     </div>
@@ -279,10 +279,10 @@ export default function CompositeFairValuePage() {
 
                                 {/* Bands */}
                                 <div className="col-span-2 glass-card p-4 text-center">
-                                    <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">2σ Range</div>
+                                    <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">2σ Range</div>
                                     <div className="text-xs">
                                         <span className="text-cyan-400">${(data.lower_band / 1000).toFixed(0)}k</span>
-                                        <span className="text-slate-500 mx-1">—</span>
+                                        <span className="text-white/60 mx-1">—</span>
                                         <span className="text-pink-400">${(data.upper_band / 1000).toFixed(0)}k</span>
                                     </div>
                                 </div>
@@ -654,24 +654,24 @@ export default function CompositeFairValuePage() {
                                                     <div className="w-2 h-2 rounded-full bg-purple-500" />
                                                     <span className="text-xs font-medium text-purple-400">M2 Money Supply Model</span>
                                                 </div>
-                                                <span className="text-xs text-slate-500">Lead: 0 days (Coincident)</span>
+                                                <span className="text-xs text-white/60">Lead: 0 days (Coincident)</span>
                                             </div>
                                             {/* Model metrics row */}
                                             <div className="grid grid-cols-4 gap-2 mb-3">
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">Fair Value</div>
+                                                    <div className="text-[9px] uppercase text-white/60">Fair Value</div>
                                                     <div className="text-xs font-bold text-purple-400">${(data.model_weights[0].fair_value / 1000).toFixed(0)}k</div>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">Z-Score</div>
+                                                    <div className="text-[9px] uppercase text-white/60">Z-Score</div>
                                                     <div className="text-xs font-bold text-white">{data.model_weights[0].z_score >= 0 ? "+" : ""}{data.model_weights[0].z_score.toFixed(2)}</div>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">±1σ Range</div>
+                                                    <div className="text-[9px] uppercase text-white/60">±1σ Range</div>
                                                     <div className="text-[10px] text-slate-400">${(data.model_weights[0].lower_1 / 1000).toFixed(0)}k-${(data.model_weights[0].upper_1 / 1000).toFixed(0)}k</div>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">±2σ Range</div>
+                                                    <div className="text-[9px] uppercase text-white/60">±2σ Range</div>
                                                     <div className="text-[10px] text-slate-400">${(data.model_weights[0].lower_2 / 1000).toFixed(0)}k-${(data.model_weights[0].upper_2 / 1000).toFixed(0)}k</div>
                                                 </div>
                                             </div>
@@ -701,24 +701,24 @@ export default function CompositeFairValuePage() {
                                                     <div className="w-2 h-2 rounded-full bg-blue-500" />
                                                     <span className="text-xs font-medium text-blue-400">S&P 500 Model</span>
                                                 </div>
-                                                <span className="text-xs text-slate-500">Lead: 80 days (Projects Future)</span>
+                                                <span className="text-xs text-white/60">Lead: 80 days (Projects Future)</span>
                                             </div>
                                             {/* Model metrics row */}
                                             <div className="grid grid-cols-4 gap-2 mb-3">
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">Fair Value</div>
+                                                    <div className="text-[9px] uppercase text-white/60">Fair Value</div>
                                                     <div className="text-xs font-bold text-blue-400">${(data.model_weights[1].fair_value / 1000).toFixed(0)}k</div>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">Z-Score</div>
+                                                    <div className="text-[9px] uppercase text-white/60">Z-Score</div>
                                                     <div className="text-xs font-bold text-white">{data.model_weights[1].z_score >= 0 ? "+" : ""}{data.model_weights[1].z_score.toFixed(2)}</div>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">±1σ Range</div>
+                                                    <div className="text-[9px] uppercase text-white/60">±1σ Range</div>
                                                     <div className="text-[10px] text-slate-400">${(data.model_weights[1].lower_1 / 1000).toFixed(0)}k-${(data.model_weights[1].upper_1 / 1000).toFixed(0)}k</div>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">±2σ Range</div>
+                                                    <div className="text-[9px] uppercase text-white/60">±2σ Range</div>
                                                     <div className="text-[10px] text-slate-400">${(data.model_weights[1].lower_2 / 1000).toFixed(0)}k-${(data.model_weights[1].upper_2 / 1000).toFixed(0)}k</div>
                                                 </div>
                                             </div>
@@ -748,24 +748,24 @@ export default function CompositeFairValuePage() {
                                                     <div className="w-2 h-2 rounded-full bg-yellow-500" />
                                                     <span className="text-xs font-medium text-yellow-400">Gold (GLD) Model</span>
                                                 </div>
-                                                <span className="text-xs text-slate-500">Lead: 0 days (Coincident)</span>
+                                                <span className="text-xs text-white/60">Lead: 0 days (Coincident)</span>
                                             </div>
                                             {/* Model metrics row */}
                                             <div className="grid grid-cols-4 gap-2 mb-3">
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">Fair Value</div>
+                                                    <div className="text-[9px] uppercase text-white/60">Fair Value</div>
                                                     <div className="text-xs font-bold text-yellow-400">${(data.model_weights[2].fair_value / 1000).toFixed(0)}k</div>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">Z-Score</div>
+                                                    <div className="text-[9px] uppercase text-white/60">Z-Score</div>
                                                     <div className="text-xs font-bold text-white">{data.model_weights[2].z_score >= 0 ? "+" : ""}{data.model_weights[2].z_score.toFixed(2)}</div>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">±1σ Range</div>
+                                                    <div className="text-[9px] uppercase text-white/60">±1σ Range</div>
                                                     <div className="text-[10px] text-slate-400">${(data.model_weights[2].lower_1 / 1000).toFixed(0)}k-${(data.model_weights[2].upper_1 / 1000).toFixed(0)}k</div>
                                                 </div>
                                                 <div className="p-2 rounded-lg bg-white/5 text-center">
-                                                    <div className="text-[9px] uppercase text-slate-500">±2σ Range</div>
+                                                    <div className="text-[9px] uppercase text-white/60">±2σ Range</div>
                                                     <div className="text-[10px] text-slate-400">${(data.model_weights[2].lower_2 / 1000).toFixed(0)}k-${(data.model_weights[2].upper_2 / 1000).toFixed(0)}k</div>
                                                 </div>
                                             </div>
@@ -796,7 +796,7 @@ export default function CompositeFairValuePage() {
                                         <TrendingDown className="w-4 h-4 text-cyan-400" />
                                         <span className="text-sm font-medium text-cyan-400">Undervalued</span>
                                     </div>
-                                    <div className="text-[10px] text-slate-500">
+                                    <div className="text-[10px] text-white/60">
                                         Price below lower band • Historically rare • Accumulation opportunity
                                     </div>
                                 </div>
@@ -805,7 +805,7 @@ export default function CompositeFairValuePage() {
                                         <Minus className="w-4 h-4 text-purple-400" />
                                         <span className="text-sm font-medium text-purple-400">Fair Value</span>
                                     </div>
-                                    <div className="text-[10px] text-slate-500">
+                                    <div className="text-[10px] text-white/60">
                                         Within bands • Matches model prediction • Normal conditions
                                     </div>
                                 </div>
@@ -814,7 +814,7 @@ export default function CompositeFairValuePage() {
                                         <TrendingUp className="w-4 h-4 text-pink-400" />
                                         <span className="text-sm font-medium text-pink-400">Overvalued</span>
                                     </div>
-                                    <div className="text-[10px] text-slate-500">
+                                    <div className="text-[10px] text-white/60">
                                         Price above upper band • Euphoria zone • Consider profit-taking
                                     </div>
                                 </div>

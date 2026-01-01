@@ -159,7 +159,7 @@ export default function EMRSPage() {
                     <p className="text-sm font-semibold" style={{ color }}>
                         System: {point?.equity?.toFixed(2)}
                     </p>
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-white/60">
                         BTC B&H: {point?.benchmark?.toFixed(2)}
                     </p>
                     <div className="mt-1.5 pt-1.5 border-t border-white/10">
@@ -188,7 +188,7 @@ export default function EMRSPage() {
                 >
                     <Link
                         href="/"
-                        className="inline-flex items-center gap-2 text-slate-500 hover:text-white transition-colors text-sm mb-3"
+                        className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors text-sm mb-3"
                     >
                         <ArrowLeft className="w-3 h-3" />
                         <span>Back to Terminal</span>
@@ -204,10 +204,10 @@ export default function EMRSPage() {
                                     <span className="gradient-text">Extended Majors</span>{" "}
                                     <span className="text-white">Rotation System</span>
                                 </h1>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-white/60">
                                     Multi-layered relative strength analysis with adaptive filtering • Cross-validated for out-of-sample performance
                                 </p>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-white/60">
                                     Asset pool: BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, HYPE, SUI, GOLD (XAUT)
                                 </p>
                             </div>
@@ -338,7 +338,7 @@ export default function EMRSPage() {
                                     </ResponsiveContainer>
                                 </div>
 
-                                <div className="text-center text-xs text-slate-500 mt-1">Date</div>
+                                <div className="text-center text-xs text-white/60 mt-1">Date</div>
                             </div>
 
                             {/* Bottom Section - Metrics + Signal */}
@@ -347,7 +347,7 @@ export default function EMRSPage() {
                                 <div className="col-span-8 grid grid-cols-5 gap-2">
                                     {/* Net Profit */}
                                     <div className="glass-card p-3 text-center border-cyan-500/20" style={{ boxShadow: "0 0 20px rgba(34, 211, 238, 0.1)" }}>
-                                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Net Profit</div>
+                                        <div className="text-[9px] uppercase tracking-wider text-white/60 mb-0.5">Net Profit</div>
                                         <div className="text-lg font-bold text-cyan-400">
                                             +{data.metrics.net_profit.toLocaleString(undefined, { maximumFractionDigits: 1 })}%
                                         </div>
@@ -356,7 +356,7 @@ export default function EMRSPage() {
 
                                     {/* Max Drawdown */}
                                     <div className="glass-card p-3 text-center">
-                                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Max DD</div>
+                                        <div className="text-[9px] uppercase tracking-wider text-white/60 mb-0.5">Max DD</div>
                                         <div className="text-lg font-bold text-rose-400">
                                             -{data.metrics.max_drawdown.toFixed(1)}%
                                         </div>
@@ -365,19 +365,19 @@ export default function EMRSPage() {
 
                                     {/* Omega */}
                                     <div className="glass-card p-3 text-center">
-                                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Omega</div>
+                                        <div className="text-[9px] uppercase tracking-wider text-white/60 mb-0.5">Omega</div>
                                         <div className="text-lg font-bold text-white">{(data.metrics.omega_ratio || 1.82).toFixed(2)}</div>
                                     </div>
 
                                     {/* Sortino */}
                                     <div className="glass-card p-3 text-center">
-                                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Sortino</div>
+                                        <div className="text-[9px] uppercase tracking-wider text-white/60 mb-0.5">Sortino</div>
                                         <div className="text-lg font-bold text-white">{data.metrics.sortino_ratio.toFixed(2)}</div>
                                     </div>
 
                                     {/* Sharpe */}
                                     <div className="glass-card p-3 text-center">
-                                        <div className="text-[9px] uppercase tracking-wider text-slate-500 mb-0.5">Sharpe</div>
+                                        <div className="text-[9px] uppercase tracking-wider text-white/60 mb-0.5">Sharpe</div>
                                         <div className="text-lg font-bold text-white">{data.metrics.sharpe_ratio.toFixed(2)}</div>
                                     </div>
                                 </div>
@@ -391,7 +391,7 @@ export default function EMRSPage() {
                                             style={getSignalStyle(currentAllocation)}
                                         >
                                             <div className="flex items-center justify-between mb-2">
-                                                <span className="text-[9px] uppercase tracking-wider text-slate-500">
+                                                <span className="text-[9px] uppercase tracking-wider text-white/60">
                                                     Today&apos;s Allocation
                                                 </span>
                                                 <span
@@ -422,7 +422,7 @@ export default function EMRSPage() {
                                                 <span style={{ color: getAllocationColor(currentAllocation) }} className="text-sm font-bold">
                                                     {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "").toUpperCase()} 100%
                                                 </span>
-                                                <span className="text-[10px] text-slate-500">
+                                                <span className="text-[10px] text-white/60">
                                                     {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "")}
                                                 </span>
                                             </div>

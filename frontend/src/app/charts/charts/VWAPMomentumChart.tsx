@@ -170,7 +170,7 @@ export default function VWAPMomentumChart() {
                                 <span className="text-green-400">VWAP</span>{" "}
                                 <span className="text-white">Momentum</span>
                             </h1>
-                            <p className="text-[9px] text-slate-500">
+                            <p className="text-[9px] text-white/60">
                                 Combined MVRV Z-Score
                             </p>
                         </div>
