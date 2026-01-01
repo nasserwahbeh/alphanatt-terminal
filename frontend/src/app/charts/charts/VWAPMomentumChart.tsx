@@ -152,13 +152,13 @@ export default function VWAPMomentumChart() {
     };
 
     return (
-        <div className="p-3 lg:p-4 h-full flex flex-col">
+        <div className="p-3 lg:p-4 min-h-full">
             {/* Compact Header */}
             <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
-                className="mb-2 flex-shrink-0"
+                className="mb-2"
             >
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -191,7 +191,7 @@ export default function VWAPMomentumChart() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: 0.1 }}
-                    className="glass-card p-2 mb-2 flex-shrink-0"
+                    className="glass-card p-2 mb-2"
                 >
                     <div className="flex items-center justify-between">
                         <div>
@@ -226,7 +226,7 @@ export default function VWAPMomentumChart() {
 
             {/* Loading */}
             {loading && !data && (
-                <div className="glass-card p-8 text-center flex-1 flex items-center justify-center">
+                <div className="glass-card p-8 text-center flex items-center justify-center" style={{ height: "calc(100vh - 220px)", minHeight: "500px" }}>
                     <div>
                         <div className="animate-pulse text-2xl mb-2">📊</div>
                         <p className="text-slate-400 text-sm">Loading VWAP Momentum data...</p>
@@ -236,7 +236,7 @@ export default function VWAPMomentumChart() {
 
             {/* Error */}
             {error && (
-                <div className="glass-card p-3 border-red-500/30 mb-2 text-sm flex-shrink-0">
+                <div className="glass-card p-3 border-red-500/30 mb-2 text-sm">
                     <p className="text-red-400">Error: {error}</p>
                 </div>
             )}
@@ -247,8 +247,8 @@ export default function VWAPMomentumChart() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: 0.2 }}
-                    className="rounded-xl overflow-hidden border border-white/10 relative flex-1 min-h-0"
-                    style={{ backgroundColor: "#0d0d0d" }}
+                    className="rounded-xl overflow-hidden border border-white/10 relative"
+                    style={{ backgroundColor: "#0d0d0d", height: "calc(100vh - 220px)", minHeight: "500px" }}
                 >
                     {/* AlphaNatt Watermark */}
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
@@ -439,7 +439,7 @@ export default function VWAPMomentumChart() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: 0.3 }}
-                    className="mt-4 p-4 rounded-xl border border-white/10 bg-black/30 flex-shrink-0"
+                    className="mt-4 p-4 rounded-xl border border-white/10 bg-black/30"
                 >
                     <h3 className="text-sm font-semibold text-white mb-2">VWAP Momentum Z-Score Explained</h3>
                     <p className="text-xs text-slate-400 mb-3">
