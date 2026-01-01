@@ -130,11 +130,9 @@ def calc_heatmap(df: pd.DataFrame, buckets: int = HEATMAP_PRICE_BUCKETS) -> tupl
     """
     CoinGlass Model 2 style: Cumulative liquidation density heatmap.
     - Liquidation levels persist forward until price triggers them
-    - Creates smooth cloud-like bands with Gaussian spreading
+    - NO smoothing - crisp discrete cells at high resolution
     - Accumulates density over time for positions that remain open
     """
-    from scipy.ndimage import gaussian_filter, gaussian_filter1d
-
     price_min = df["Low"].min() * HEATMAP_PRICE_BAND_LOW
     price_max = df["High"].max() * HEATMAP_PRICE_BAND_HIGH
     price_levels = np.linspace(price_min, price_max, buckets)
@@ -147,9 +145,8 @@ def calc_heatmap(df: pd.DataFrame, buckets: int = HEATMAP_PRICE_BUCKETS) -> tupl
     active_long_liqs = np.zeros(buckets)  # Long liquidations (below price)
     active_short_liqs = np.zeros(buckets)  # Short liquidations (above price)
 
-    # Spread for each liquidation level (creates defined bands)
-    # Lower sigma = crisper bands like CoinGlass Model 2
-    spread_sigma = max(2, buckets // 80)  # ~5 for 400 buckets
+    # Band thickness in buckets (how many adjacent buckets get intensity)
+    band_width = max(2, buckets // 100)  # ~4 buckets for 400 total
 
     for bar_idx, (_, row) in enumerate(df.iterrows()):
         entry = (row["Open"] + row["Close"]) / 2
@@ -160,41 +157,41 @@ def calc_heatmap(df: pd.DataFrame, buckets: int = HEATMAP_PRICE_BUCKETS) -> tupl
         for bucket_idx in range(buckets):
             level_price = price_levels[bucket_idx]
             if bar_low <= level_price:
-                active_long_liqs[bucket_idx] *= 0.2  # Faster decay when triggered
+                active_long_liqs[bucket_idx] *= 0.15
             if bar_high >= level_price:
-                active_short_liqs[bucket_idx] *= 0.2
+                active_short_liqs[bucket_idx] *= 0.15
 
         # Add new liquidation levels from positions opened at this candle
         for lev, weight in LEVERAGE:
-            # Intensity based on leverage and weight
-            intensity = weight * np.sqrt(lev) * 4  # Increased intensity
+            intensity = weight * np.sqrt(lev) * 5
 
             # Long liquidation price (below entry)
             long_liq = entry * (1 - 1/lev)
             if price_min <= long_liq <= price_max:
-                bucket_idx = int((long_liq - price_min) / price_range * (buckets - 1))
-                bucket_idx = max(0, min(buckets - 1, bucket_idx))
-                active_long_liqs[bucket_idx] += intensity
+                center_idx = int((long_liq - price_min) / price_range * (buckets - 1))
+                # Add intensity to band of adjacent buckets (creates thickness)
+                for offset in range(-band_width, band_width + 1):
+                    idx = center_idx + offset
+                    if 0 <= idx < buckets:
+                        # Intensity falls off from center
+                        falloff = 1.0 - abs(offset) / (band_width + 1) * 0.5
+                        active_long_liqs[idx] += intensity * falloff
 
             # Short liquidation price (above entry)
             short_liq = entry * (1 + 1/lev)
             if price_min <= short_liq <= price_max:
-                bucket_idx = int((short_liq - price_min) / price_range * (buckets - 1))
-                bucket_idx = max(0, min(buckets - 1, bucket_idx))
-                active_short_liqs[bucket_idx] += intensity
+                center_idx = int((short_liq - price_min) / price_range * (buckets - 1))
+                for offset in range(-band_width, band_width + 1):
+                    idx = center_idx + offset
+                    if 0 <= idx < buckets:
+                        falloff = 1.0 - abs(offset) / (band_width + 1) * 0.5
+                        active_short_liqs[idx] += intensity * falloff
 
-        # Apply Gaussian blur to spread liquidation levels vertically
-        smoothed_longs = gaussian_filter1d(active_long_liqs, sigma=spread_sigma)
-        smoothed_shorts = gaussian_filter1d(active_short_liqs, sigma=spread_sigma)
+        # NO smoothing - direct copy to heatmap
+        heatmap[:, bar_idx] = active_long_liqs + active_short_liqs
 
-        # Combine into heatmap column
-        heatmap[:, bar_idx] = smoothed_longs + smoothed_shorts
-
-    # Light smoothing - horizontal only for band continuity (keeps vertical crisp)
-    heatmap = gaussian_filter1d(heatmap, sigma=1.5, axis=1)
-
-    # Apply power transform to enhance contrast
-    heatmap = np.power(heatmap, 0.65)
+    # Apply power transform to enhance contrast (makes hot spots pop)
+    heatmap = np.power(heatmap, 0.55)
 
     # Normalize to 0-100
     if heatmap.max() > 0:

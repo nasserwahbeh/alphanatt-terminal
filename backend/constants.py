@@ -23,7 +23,7 @@ MA_WINDOW_LONG = 365
 # ─────────────────────────────────────────────────────────────────────────
 # Liquidation Heatmap
 # ─────────────────────────────────────────────────────────────────────────
-HEATMAP_PRICE_BUCKETS = 400     # High resolution for smooth clouds
+HEATMAP_PRICE_BUCKETS = 500     # High resolution for crisp bands
 HEATMAP_PRICE_BAND_LOW = 0.80   # Price range lower bound multiplier
 HEATMAP_PRICE_BAND_HIGH = 1.20  # Price range upper bound multiplier
 
