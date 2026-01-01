@@ -13,6 +13,7 @@ router = APIRouter()
 class SeasonalityResponse(BaseModel):
     heatmap: List[Dict]
     monthly_averages: List[Dict]
+    monthly_medians: List[Dict]
     years_analyzed: int
     current_month: int
     current_month_avg: float
@@ -52,6 +53,13 @@ def monthly_averages(df: pd.DataFrame) -> List[Dict]:
     return [{"month": int(m), "avg_return": round(float(avgs.get(m, 0)), 2), "month_name": datetime(2000, m, 1).strftime("%b")} for m in range(1, 13)]
 
 
+def monthly_medians(df: pd.DataFrame) -> List[Dict]:
+    """Median return per month across all years."""
+    monthly = df.groupby(["year", "month"])["daily_return"].apply(lambda x: (1 + x).prod() - 1)
+    meds = monthly.groupby("month").median() * 100
+    return [{"month": int(m), "median_return": round(float(meds.get(m, 0)), 2), "month_name": datetime(2000, m, 1).strftime("%b")} for m in range(1, 13)]
+
+
 @router.get("/data", response_model=SeasonalityResponse)
 @cached(ttl=3600, key_prefix="seasonality")  # Cache for 1 hour (data doesn't change often)
 async def get_seasonality_data():
@@ -64,6 +72,7 @@ async def get_seasonality_data():
     
     return SeasonalityResponse(
         heatmap=monthly_heatmap(df), monthly_averages=monthly_averages(df),
+        monthly_medians=monthly_medians(df),
         years_analyzed=years, current_month=current_month, current_month_avg=round(avg_current, 2),
         last_updated=datetime.now(timezone.utc).isoformat(),
     )

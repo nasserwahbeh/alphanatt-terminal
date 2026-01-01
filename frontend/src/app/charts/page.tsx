@@ -43,6 +43,12 @@ const chartInfo: Record<string, { name: string; description: string; color: stri
         color: "text-green-400",
         icon: Users,
     },
+    "market-regime": {
+        name: "Market Regime",
+        description: "Detect trending vs mean-reverting market conditions",
+        color: "text-purple-400",
+        icon: Activity,
+    },
 };
 
 export default function ChartsPage() {

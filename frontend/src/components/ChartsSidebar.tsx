@@ -41,6 +41,7 @@ const chartCategories = [
         items: [
             { id: "seasonality", name: "Seasonality Analysis", icon: Calendar, color: "text-emerald-400" },
             { id: "crypto-breadth", name: "Crypto Breadth", icon: Users, color: "text-green-400" },
+            { id: "market-regime", name: "Market Regime", icon: Activity, color: "text-purple-400" },
         ],
     },
     {

@@ -395,6 +395,37 @@ export default function IVHeatmapChart() {
                             <div key={chartKey} ref={plotContainerRef} style={{ width: '100%', height: 500 }} />
                         </div>
                     </motion.div>
+
+                    {/* Description */}
+                    <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, delay: 0.2 }}
+                        className="mt-4 p-4 rounded-xl border border-white/10 bg-black/30"
+                    >
+                        <h3 className="text-sm font-semibold text-white mb-2">Implied Volatility Heatmap Explained</h3>
+                        <p className="text-xs text-slate-400 mb-3">
+                            Implied Volatility (IV) represents the market&apos;s expectation of future price movement, derived from option prices.
+                            Higher IV means the market expects larger price swings. This heatmap visualizes IV across different strike prices
+                            (moneyness levels) over time.
+                        </p>
+
+                        <h4 className="text-xs font-semibold text-white/80 mb-1">Key Concepts:</h4>
+                        <ul className="text-[11px] text-slate-400 space-y-1 mb-3">
+                            <li><span className="text-cyan-400">Moneyness:</span> Measures how far a strike price is from the current BTC price. 0% = At-The-Money (ATM), negative = In-The-Money puts, positive = Out-Of-Money calls.</li>
+                            <li><span className="text-cyan-400">ATM IV:</span> Implied volatility at the current price level - the baseline market expectation.</li>
+                            <li><span className="text-cyan-400">Volatility Smile:</span> IV typically increases for strikes further from ATM, creating a &quot;smile&quot; pattern.</li>
+                            <li><span className="text-cyan-400">Volatility Skew:</span> In crypto, put options (downside protection) often have higher IV than calls, creating asymmetry.</li>
+                        </ul>
+
+                        <h4 className="text-xs font-semibold text-white/80 mb-1">Reading the Heatmap:</h4>
+                        <ul className="text-[11px] space-y-1">
+                            <li><span className="text-white">Brighter colors:</span> <span className="text-slate-400">Higher implied volatility - market expects more movement</span></li>
+                            <li><span className="text-white">Darker colors:</span> <span className="text-slate-400">Lower implied volatility - market expects less movement</span></li>
+                            <li><span className="text-white">White price line:</span> <span className="text-slate-400">Actual BTC price movement overlaid on the IV surface</span></li>
+                            <li><span className="text-white">High IV at low moneyness:</span> <span className="text-slate-400">Elevated fear/demand for downside protection</span></li>
+                        </ul>
+                    </motion.div>
                 </ChartGate>
             )}
         </div>

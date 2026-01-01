@@ -37,6 +37,11 @@ interface SeasonalityData {
         month_name: string;
         avg_return: number;
     }>;
+    monthly_medians: Array<{
+        month: number;
+        month_name: string;
+        median_return: number;
+    }>;
     years_analyzed: number;
     current_month: number;
     current_month_avg: number;
@@ -178,6 +183,8 @@ export default function SeasonalityChart() {
                             <div className="grid grid-cols-12 gap-2">
                                 {data.monthly_averages.map((m, idx) => {
                                     const isCurrentMonth = idx === currentMonth;
+                                    const medianData = data.monthly_medians?.[idx];
+                                    const medianReturn = medianData?.median_return ?? 0;
                                     return (
                                         <div
                                             key={m.month}
@@ -199,6 +206,9 @@ export default function SeasonalityChart() {
                                             </div>
                                             <div className={`text-[10px] font-semibold ${m.avg_return >= 0 ? "text-green-400" : "text-red-400"}`}>
                                                 {m.avg_return >= 0 ? "+" : ""}{m.avg_return.toFixed(2)}%
+                                            </div>
+                                            <div className={`text-[9px] ${medianReturn >= 0 ? "text-cyan-400/80" : "text-orange-400/80"}`}>
+                                                Med: {medianReturn >= 0 ? "+" : ""}{medianReturn.toFixed(1)}%
                                             </div>
                                         </div>
                                     );
@@ -365,6 +375,24 @@ export default function SeasonalityChart() {
                                     </div>
                                 ))}
                             </div>
+
+                            {/* Median Row */}
+                            {data.monthly_medians && (
+                                <div
+                                    className="grid gap-1 mt-1"
+                                    style={{ gridTemplateColumns: "50px repeat(12, 1fr)" }}
+                                >
+                                    <div className="text-[10px] text-slate-400 text-center py-1 font-medium">MED</div>
+                                    {data.monthly_medians.map((m, idx) => (
+                                        <div
+                                            key={idx}
+                                            className={`h-7 rounded flex items-center justify-center text-[9px] font-bold ${getReturnColor(m.median_return)}`}
+                                        >
+                                            {m.median_return > 0 ? "+" : ""}{m.median_return.toFixed(2)}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </motion.div>
                 </ChartGate>

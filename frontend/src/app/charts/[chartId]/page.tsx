@@ -14,6 +14,7 @@ import SeasonalityChart from "../charts/SeasonalityChart";
 import MetricChart from "../charts/MetricChart";
 import VWAPMomentumChart from "../charts/VWAPMomentumChart";
 import CryptoBreadthChart from "../charts/CryptoBreadthChart";
+import MarketRegimeChart from "../charts/MarketRegimeChart";
 
 // Static chart components (heatmaps and analysis)
 const staticCharts: Record<string, React.ComponentType> = {
@@ -22,6 +23,7 @@ const staticCharts: Record<string, React.ComponentType> = {
     "seasonality": SeasonalityChart,
     "vwap-momentum": VWAPMomentumChart,
     "crypto-breadth": CryptoBreadthChart,
+    "market-regime": MarketRegimeChart,
 };
 
 // Charts that require premium access
@@ -71,6 +73,7 @@ export default function ChartPage({ params }: PageProps) {
         "seasonality": "Seasonality Analysis",
         "vwap-momentum": "VWAP Momentum",
         "crypto-breadth": "Crypto Breadth",
+        "market-regime": "Market Regime",
     };
 
     return (
