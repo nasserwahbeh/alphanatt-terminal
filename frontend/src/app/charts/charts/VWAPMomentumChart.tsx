@@ -254,7 +254,7 @@ export default function VWAPMomentumChart() {
                     <div
                         className="absolute top-[15px] bottom-[25px] w-[2px] z-20 rounded-sm"
                         style={{
-                            left: "95px",
+                            left: "96px",
                             background: "linear-gradient(to bottom, #b71c1c 0%, #c62828 8%, #d32f2f 15%, #e53935 23%, #f44336 31%, #ff5722 38%, #ff6d00 46%, #ff9100 54%, #ffc107 62%, #c6ff00 70%, #76ff03 77%, #00e676 85%, #00c853 92%, #00897b 100%)"
                         }}
                     />
@@ -270,39 +270,39 @@ export default function VWAPMomentumChart() {
                         <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={chartData} margin={{ top: 15, right: 55, bottom: 25, left: 40 }}>
                                 <defs>
-                                    {/* Fill gradient - DIMMER colors for background */}
+                                    {/* Fill gradient - TRUE zone colors, dimmed */}
                                     <linearGradient id="oscillatorGradient" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset={`${yToPercent(10)}%`} stopColor="#7a1515" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(9)}%`} stopColor="#8a1c1c" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(8)}%`} stopColor="#9a2222" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(7)}%`} stopColor="#aa2828" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(6)}%`} stopColor="#bb3030" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(5)}%`} stopColor="#c44018" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(4)}%`} stopColor="#cc5500" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(3)}%`} stopColor="#cc7000" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(2)}%`} stopColor="#cc9900" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(1)}%`} stopColor="#99cc00" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(0)}%`} stopColor="#55bb00" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(-1)}%`} stopColor="#00aa55" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(-2)}%`} stopColor="#009944" stopOpacity={0.6} />
-                                        <stop offset={`${yToPercent(-3)}%`} stopColor="#006655" stopOpacity={0.6} />
+                                        <stop offset={`${yToPercent(10)}%`} stopColor="#991515" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(9)}%`} stopColor="#aa1818" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(8)}%`} stopColor="#bb2020" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(7)}%`} stopColor="#cc2810" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(6)}%`} stopColor="#cc3508" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(5)}%`} stopColor="#cc4400" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(4)}%`} stopColor="#cc5500" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(3)}%`} stopColor="#cc6600" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(2)}%`} stopColor="#aa8800" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(1)}%`} stopColor="#77aa00" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(0)}%`} stopColor="#33aa00" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(-1)}%`} stopColor="#00aa33" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(-2)}%`} stopColor="#009944" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(-3)}%`} stopColor="#008866" stopOpacity={0.55} />
                                     </linearGradient>
-                                    {/* Stroke gradient - BRIGHTER colors for definition */}
+                                    {/* Stroke gradient - TRUE colors per zone */}
                                     <linearGradient id="oscillatorStroke" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset={`${yToPercent(10)}%`} stopColor="#ff3333" />
-                                        <stop offset={`${yToPercent(9)}%`} stopColor="#ff4444" />
-                                        <stop offset={`${yToPercent(8)}%`} stopColor="#ff5555" />
-                                        <stop offset={`${yToPercent(7)}%`} stopColor="#ff6655" />
-                                        <stop offset={`${yToPercent(6)}%`} stopColor="#ff7744" />
-                                        <stop offset={`${yToPercent(5)}%`} stopColor="#ff8822" />
-                                        <stop offset={`${yToPercent(4)}%`} stopColor="#ffaa00" />
-                                        <stop offset={`${yToPercent(3)}%`} stopColor="#ffcc00" />
-                                        <stop offset={`${yToPercent(2)}%`} stopColor="#ffee00" />
-                                        <stop offset={`${yToPercent(1)}%`} stopColor="#ddff00" />
-                                        <stop offset={`${yToPercent(0)}%`} stopColor="#99ff00" />
-                                        <stop offset={`${yToPercent(-1)}%`} stopColor="#00ff77" />
-                                        <stop offset={`${yToPercent(-2)}%`} stopColor="#00ffaa" />
-                                        <stop offset={`${yToPercent(-3)}%`} stopColor="#00ffcc" />
+                                        <stop offset={`${yToPercent(10)}%`} stopColor="#ff2020" />
+                                        <stop offset={`${yToPercent(9)}%`} stopColor="#ff2525" />
+                                        <stop offset={`${yToPercent(8)}%`} stopColor="#ff3030" />
+                                        <stop offset={`${yToPercent(7)}%`} stopColor="#ff4020" />
+                                        <stop offset={`${yToPercent(6)}%`} stopColor="#ff5010" />
+                                        <stop offset={`${yToPercent(5)}%`} stopColor="#ff6600" />
+                                        <stop offset={`${yToPercent(4)}%`} stopColor="#ff7700" />
+                                        <stop offset={`${yToPercent(3)}%`} stopColor="#ff8800" />
+                                        <stop offset={`${yToPercent(2)}%`} stopColor="#ddbb00" />
+                                        <stop offset={`${yToPercent(1)}%`} stopColor="#aadd00" />
+                                        <stop offset={`${yToPercent(0)}%`} stopColor="#44dd00" />
+                                        <stop offset={`${yToPercent(-1)}%`} stopColor="#00dd44" />
+                                        <stop offset={`${yToPercent(-2)}%`} stopColor="#00cc66" />
+                                        <stop offset={`${yToPercent(-3)}%`} stopColor="#00bb88" />
                                     </linearGradient>
                                 </defs>
 
