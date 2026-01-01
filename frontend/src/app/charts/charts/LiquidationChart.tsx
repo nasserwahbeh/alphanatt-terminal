@@ -35,15 +35,12 @@ interface LiquidationData {
 
 const SYMBOLS = ["BTC", "ETH", "SOL", "XRP"];
 const TIMEFRAMES = [
-    { key: "1d", label: "1D" },
-    { key: "2d", label: "2D" },
-    { key: "3d", label: "3D" },
     { key: "7d", label: "1W" },
+    { key: "14d", label: "2W" },
     { key: "1m", label: "1M" },
     { key: "3m", label: "3M" },
     { key: "6m", label: "6M" },
     { key: "1y", label: "1Y" },
-    { key: "2y", label: "2Y" },
 ];
 
 export default function LiquidationChart() {

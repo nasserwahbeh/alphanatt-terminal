@@ -10,38 +10,30 @@ from constants import HEATMAP_PRICE_BUCKETS, HEATMAP_PRICE_BAND_LOW, HEATMAP_PRI
 
 router = APIRouter()
 
-# Target ~300 bars for ALL timeframes
-# Strategy: Fetch enough data and aggregate to get ~300 bars
-# api_granularity: "5m" (1 day only), "1h" (up to 31 days), "daily" (years)
-# For each timeframe, we calculate what we need to fetch to get ~300 bars
+# TIMEFRAME CONFIGURATION
+# (interval, aggregate_factor, target_bars, api_days)
+# interval: "hourly" or "daily" - passed to /coins/{id}/ohlc endpoint
+# aggregate_factor: combine N candles (e.g., 2 to make 2h from 1h, 6 to make 6h from 1h)
+# target_bars: final number of bars after aggregation
+# api_days: days parameter for the API call
 TIMEFRAMES = {
-    # 1D: Use 5m data, 24h = 288 bars (close to 300) 
-    "1d": ("5m", 1, 288, 1),
+    # 7D: Use 1h data (days=90 gives hourly), take last 168 bars (7 days)
+    "7d": ("hourly", 1, 168, 90),
     
-    # 2D: Since we can't get 5m for 2 days, use 1h and fetch 13 days = 312 bars
-    # The "2D" label becomes more of a "short-term hourly" view
-    "2d": ("1h", 1, 300, 13),
+    # 14D: Use 1h data (days=14, interval=hourly) = 336 hourly bars
+    "14d": ("hourly", 1, 336, 14),
     
-    # 3D: Same as 2D - fetch 13 days hourly = 312 bars  
-    "3d": ("1h", 1, 300, 13),
+    # 1M: Use 2h data (days=30 → hourly → aggregate 2×1h → 2h = 360 bars)
+    "1m": ("hourly", 2, 360, 30),
     
-    # 7D: Fetch 13 days hourly = 312 bars, trim to 300
-    "7d": ("1h", 1, 300, 13),
+    # 3M: Use 6h data (days=90 → hourly → aggregate 6×1h → 6h = 360 bars)
+    "3m": ("hourly", 6, 360, 90),
     
-    # 1M: Fetch 31 days hourly = 744 bars, aggregate 2x (2-hour candles) = 372, trim to 300
-    "1m": ("1h", 2, 300, 31),
+    # 6M: Use daily data, 180 bars
+    "6m": ("daily", 1, 180, 180),
     
-    # 3M: Fetch 300 days daily = 300 bars (actual coverage is ~10 months)
-    "3m": ("daily", 1, 300, 300),
-    
-    # 6M: Fetch 300 days daily = 300 bars 
-    "6m": ("daily", 1, 300, 300),
-    
-    # 1Y: Fetch 365 days daily = 365 bars (close to 300)
+    # 1Y: Use daily data, 365 bars
     "1y": ("daily", 1, 365, 365),
-    
-    # 2Y: Fetch 600 days daily, aggregate 2x = 300 bars
-    "2y": ("daily", 2, 300, 600),
 }
 
 LEVERAGE = [
@@ -73,7 +65,7 @@ class LiquidationResponse(BaseModel):
 
 
 def aggregate_candles(df: pd.DataFrame, factor: int) -> pd.DataFrame:
-    """Aggregate candles: 2×daily→2-day candles, etc."""
+    """Aggregate candles: 2×1h→2h, 6×1h→6h, etc."""
     if factor <= 1 or df.empty:
         return df
     
@@ -96,22 +88,22 @@ def aggregate_candles(df: pd.DataFrame, factor: int) -> pd.DataFrame:
 
 
 def get_ohlc(symbol: str, timeframe: str) -> pd.DataFrame:
-    """Get OHLC data with smart granularity for ~300 bars."""
+    """Get OHLC data for the liquidation heatmap."""
     cfg = TIMEFRAMES.get(timeframe)
     if not cfg:
         raise HTTPException(status_code=400, detail=f"Invalid timeframe: {timeframe}")
     
-    api_gran, agg_factor, target_bars, fetch_days = cfg
+    interval, agg_factor, target_bars, api_days = cfg
     coin_id = COINS.get(symbol.upper(), symbol.lower())
     
-    # Use the specialized liquidation OHLC fetch method
+    # Fetch data using /coins/{id}/ohlc with interval and days parameters
     db = get_db()
-    df = db.fetch_liquidation_ohlc(coin_id, api_gran, fetch_days)
+    df = db.fetch_liquidation_ohlc(coin_id, interval, api_days)
     
     if df.empty:
         raise HTTPException(status_code=500, detail=f"No data for {symbol}")
     
-    # Aggregate if needed (e.g., 2-day candles for 2Y timeframe)
+    # Aggregate if needed (e.g., 2×1h → 2h for 1M, 6×1h → 6h for 3M)
     if agg_factor > 1:
         df = aggregate_candles(df, agg_factor)
     
@@ -119,9 +111,7 @@ def get_ohlc(symbol: str, timeframe: str) -> pd.DataFrame:
     df = df.tail(target_bars).reset_index(drop=True)
     
     # Create proper timestamps
-    if api_gran == "5m":
-        freq = f"{5 * agg_factor}min"
-    elif api_gran == "1h":
+    if interval == "hourly":
         freq = f"{agg_factor}h"
     else:  # daily
         freq = f"{agg_factor}D"

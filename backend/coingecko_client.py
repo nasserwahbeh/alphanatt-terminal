@@ -113,62 +113,45 @@ class CoinGeckoDB:
 
         return df[["ts", "o", "h", "l", "c", "v"]]
     
-    def fetch_liquidation_ohlc(self, coin: str, gran: str, days: int) -> pd.DataFrame:
+    def fetch_liquidation_ohlc(self, coin: str, interval: str, days: int) -> pd.DataFrame:
         """
-        Fetch OHLC data specifically for the liquidation heatmap.
+        Fetch OHLC data for the liquidation heatmap.
+        
+        For hourly: Uses /coins/{id}/ohlc with days parameter
+        For daily: Uses /coins/{id}/ohlc/range with from/to dates (chunked for >180 days)
         
         Args:
             coin: Coin ID or symbol (e.g., "BTC", "bitcoin")
-            gran: Granularity - "5m", "1h", or "daily"
-            days: Number of days to fetch
+            interval: "hourly" or "daily"
+            days: Number of days of data to fetch
             
         Returns:
             DataFrame with columns: ts, Open, High, Low, Close
         """
         coin = COINS.get(coin.upper(), coin.lower())
         
-        if gran == "5m":
-            # 5m data is only available via /market_chart with days=1
-            # CoinGecko auto-adjusts granularity: days=1 gives ~5min candles
-            data = self._api(f"/coins/{coin}/market_chart", {
-                "vs_currency": "usd", "days": "1"
+        if interval == "hourly":
+            # Use /coins/{id}/ohlc for hourly data
+            data = self._api(f"/coins/{coin}/ohlc", {
+                "vs_currency": "usd",
+                "days": str(days),
+                "interval": "hourly",
+                "precision": "1"
             })
-            if not data or "prices" not in data:
-                return pd.DataFrame()
             
-            df = pd.DataFrame(data["prices"], columns=["ts", "c"])
-            df["ts"] = df["ts"] // 1000
-            df["Open"] = df["High"] = df["Low"] = df["Close"] = df["c"]
-            df = df.drop(columns=["c"])
-            return df[["ts", "Open", "High", "Low", "Close"]]
-        
-        elif gran == "1h":
-            # Hourly data via /ohlc/range with "hourly" interval
-            # CoinGecko limits hourly data to ~31 days
-            actual_days = min(days, 31)
-            now = datetime.now(timezone.utc)
-            from_date = (now - timedelta(days=actual_days)).strftime("%Y-%m-%d")
-            to_date = now.strftime("%Y-%m-%d")
-            
-            data = self._api(f"/coins/{coin}/ohlc/range", {
-                "vs_currency": "usd", 
-                "from": from_date, 
-                "to": to_date, 
-                "interval": "hourly"
-            })
             if not data:
                 return pd.DataFrame()
             
             df = pd.DataFrame(data, columns=["ts", "Open", "High", "Low", "Close"])
             df["ts"] = df["ts"] // 1000
-            return df
+            return df.drop_duplicates(subset=["ts"]).sort_values("ts").reset_index(drop=True)
         
         else:  # daily
-            # Daily data via /ohlc/range with "daily" interval
-            # CoinGecko may limit the range per request, so chunk for large requests
+            # Use /coins/{id}/ohlc/range for daily data
+            # Max 180 days per request, so chunk for 1Y (365 days)
             now = datetime.now(timezone.utc)
             all_data = []
-            chunk_size = 180  # 180 days per chunk
+            chunk_size = 180
             
             remaining_days = days
             end_date = now
@@ -179,9 +162,9 @@ class CoinGeckoDB:
                 
                 try:
                     data = self._api(f"/coins/{coin}/ohlc/range", {
-                        "vs_currency": "usd", 
-                        "from": start_date.strftime("%Y-%m-%d"), 
-                        "to": end_date.strftime("%Y-%m-%d"), 
+                        "vs_currency": "usd",
+                        "from": start_date.strftime("%Y-%m-%d"),
+                        "to": end_date.strftime("%Y-%m-%d"),
                         "interval": "daily"
                     })
                     if data:
@@ -189,6 +172,7 @@ class CoinGeckoDB:
                 except Exception as e:
                     log.warning(f"Failed to fetch daily OHLC for {coin}: {e}")
                 
+                # Move window back
                 end_date = start_date - timedelta(days=1)
                 remaining_days -= chunk_days
             
@@ -197,8 +181,7 @@ class CoinGeckoDB:
             
             df = pd.DataFrame(all_data, columns=["ts", "Open", "High", "Low", "Close"])
             df["ts"] = df["ts"] // 1000
-            df = df.drop_duplicates(subset=["ts"]).sort_values("ts").reset_index(drop=True)
-            return df
+            return df.drop_duplicates(subset=["ts"]).sort_values("ts").reset_index(drop=True)
     
     # ─────────────────────────────────────────────────────────────────────────
     # Database Operations
