@@ -48,7 +48,7 @@ export default function CryptoBreadthChart() {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_BASE_URL}/api/crypto-breadth/data?days=730`);
+            const res = await fetch(`${API_BASE_URL}/api/crypto-breadth/data?days=365`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);

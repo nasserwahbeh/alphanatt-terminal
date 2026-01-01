@@ -33,7 +33,7 @@ class BreadthResponse(BaseModel):
     last_updated: str
 
 
-def calculate_breadth(days: int = 730) -> Tuple[pd.DataFrame, int]:
+def calculate_breadth(days: int = 365) -> Tuple[pd.DataFrame, int]:
     """
     Calculate crypto breadth for all tracked altcoins.
 
@@ -45,52 +45,73 @@ def calculate_breadth(days: int = 730) -> Tuple[pd.DataFrame, int]:
     db = get_db()
 
     # Get BTC price for reference
-    btc_df = db.get_ohlc("BTC", "daily", days + 200)  # Extra for MA calculation
+    btc_df = db.get_ohlc("BTC", "daily", days + 50)
     if btc_df.empty:
         raise ValueError("No BTC data available")
 
     # Collect all coins' above/below MA status into DataFrames
     all_above_50 = []
     all_above_200 = []
-    coin_names = []
+    coins_with_50 = []
+    coins_with_200 = []
+
+    log.info(f"Processing {len(ALTCOINS)} altcoins for breadth calculation...")
 
     for coin in ALTCOINS:
         try:
             df = db.get_ohlc(coin, "daily", days + 200)
-            if df.empty or len(df) < 200:
-                log.debug(f"Skipping {coin}: insufficient data ({len(df)} rows)")
+
+            if df.empty:
+                log.info(f"Skipping {coin}: no data available")
+                continue
+
+            if len(df) < 50:
+                log.info(f"Skipping {coin}: only {len(df)} rows (need 50+ for 50-day MA)")
                 continue
 
             close = df["close"]
+
+            # Always calculate 50-day MA if we have enough data
             ma_50 = close.rolling(50).mean()
-            ma_200 = close.rolling(200).mean()
-
-            # Boolean series: True if price > MA
             above_50 = (close > ma_50).rename(coin)
-            above_200 = (close > ma_200).rename(coin)
-
             all_above_50.append(above_50)
-            all_above_200.append(above_200)
-            coin_names.append(coin)
-            log.debug(f"Processed {coin}")
+            coins_with_50.append(coin)
+
+            # Only calculate 200-day MA if we have enough data
+            if len(df) >= 200:
+                ma_200 = close.rolling(200).mean()
+                above_200 = (close > ma_200).rename(coin)
+                all_above_200.append(above_200)
+                coins_with_200.append(coin)
+            else:
+                log.info(f"{coin}: only {len(df)} rows, using for 50-day only")
+
+            log.debug(f"Processed {coin}: {len(df)} rows")
 
         except Exception as e:
             log.warning(f"Failed to process {coin}: {e}")
             continue
 
-    if len(coin_names) == 0:
-        raise ValueError("No altcoin data available")
+    if len(coins_with_50) == 0:
+        raise ValueError(f"No altcoin data available. Tried {len(ALTCOINS)} coins but none had sufficient data.")
 
-    log.info(f"Successfully processed {len(coin_names)} coins: {coin_names}")
+    log.info(f"Breadth 50: {len(coins_with_50)} coins - {coins_with_50}")
+    log.info(f"Breadth 200: {len(coins_with_200)} coins - {coins_with_200}")
 
     # Combine into DataFrames - each column is a coin, each row is a date
     df_above_50 = pd.concat(all_above_50, axis=1)
-    df_above_200 = pd.concat(all_above_200, axis=1)
 
     # Calculate breadth: mean across columns (coins) for each date
-    # This naturally handles missing data (NaN doesn't count)
     breadth_50 = df_above_50.mean(axis=1)
-    breadth_200 = df_above_200.mean(axis=1)
+
+    # Handle Breadth 200 separately - may have fewer coins
+    if len(all_above_200) > 0:
+        df_above_200 = pd.concat(all_above_200, axis=1)
+        breadth_200 = df_above_200.mean(axis=1)
+    else:
+        # No coins have 200-day data, use NaN
+        breadth_200 = pd.Series(np.nan, index=breadth_50.index)
+        log.warning("No coins have enough data for 200-day MA, breadth_200 will be NaN")
 
     # Combine into result DataFrame
     result_df = pd.DataFrame({
@@ -101,13 +122,16 @@ def calculate_breadth(days: int = 730) -> Tuple[pd.DataFrame, int]:
     # Add BTC price, aligned to the result index
     result_df["btc_price"] = btc_df["close"].reindex(result_df.index, method="ffill")
 
-    # Drop any rows with NaN (mainly at the start due to MA warmup)
-    result_df = result_df.dropna()
+    # Drop rows where breadth_50 is NaN (MA warmup period)
+    result_df = result_df.dropna(subset=["breadth_50", "btc_price"])
+
+    # Fill NaN in breadth_200 with breadth_50 as fallback
+    result_df["breadth_200"] = result_df["breadth_200"].fillna(result_df["breadth_50"])
 
     # Trim to requested days
     result_df = result_df.tail(days)
 
-    return result_df, len(coin_names)
+    return result_df, len(coins_with_50)
 
 
 @router.get("/data", response_model=BreadthResponse)
