@@ -31,51 +31,37 @@ async def get_vwap_momentum_data(days: int = 730):
               The user requested "adjust the days parameter to be however many days... that begins it at 1 1 2018".
     """
     try:
-        # Calculate days from 2018-01-01 to today to ensure we cover the requested range
-        start_date = datetime(2018, 1, 1, tzinfo=timezone.utc)
+        # Calculate days from 2015-01-01 to today (like ChartInspect)
+        # Need 565 days warmup (200 DMA + 365 rolling std) before first valid z-score
+        start_date = datetime(2015, 1, 1, tzinfo=timezone.utc)
         now = datetime.now(timezone.utc)
-        days_since_2018 = (now - start_date).days
+        days_since_2015 = (now - start_date).days
 
-        # If the requested days is less than the full history (e.g. default),
-        # we still might want to fetch enough to calculate the indicators,
-        # but strictly returning 2018+ for the chart.
-        # However, user explicit instruction: "adjust the 'days' paramater to be however many days... that begins it at 1 1 2018"
-        # So we force 'days' to be at least days_since_2018 if the request implies "All" or similar.
-        # But usually 'days' in get_btc_ohlc is the lookback.
-
-        fetch_days = max(days, days_since_2018 + 200) # +200 for moving average warming
+        # Fetch enough data: days since 2015 + 600 days warmup buffer
+        fetch_days = max(days, days_since_2015 + 600)
 
         df = get_btc_ohlc(fetch_days, "close")
 
         if df.empty:
             raise HTTPException(status_code=500, detail="Empty dataset")
 
-        # Filter to start from 2018-01-01 for the final output
-        # But first calculate indicators on the full dataset to have accurate values at the start
-
-        # MVRV Z-Score Proxy Calculation (from metrics.py)
+        # MVRV Z-Score Proxy Calculation
         # Market Value = Price
         # Realized Value Proxy = 200 DMA
-        # Z-Score = (Market - Realized) / StdDev(Market)
-        # (Metrics.py uses realized.rolling(365).std() or similar)
-
+        # Z-Score = (Price - 200DMA) / rolling_std(200DMA, 365 days)
         c = df["Close"]
         realized = c.rolling(200).mean()
-        # Using specific formula to match 'metrics.py' style or standard z-score
-        # Standard MVRV Z-Score uses on-chain Realized Cap.
-        # Proxy: (Price - 200SMA) / STD(Price)
-        # Metrics.py used: ((c - realized) / realized.rolling(365).std())
-        # We will use that to be consistent with "Combined MVRV Z-Score" title if it comes from there.
+        z_score = (c - realized) / realized.rolling(365).std()
 
-        z_score = ((c - realized) / realized.rolling(365).std()).fillna(0)
+        # Drop NaN values (don't fill with 0 - that creates flat lines)
+        valid_mask = z_score.notna()
+        df_valid = df[valid_mask].copy()
+        z_score_valid = z_score[valid_mask].copy()
 
-        # Trim to 2018-01-01
-        # coingecko_client.py: df.index = df.index.tz_localize(None) -> It is naive.
-        # So we compare with naive timestamp
-        mask = df.index >= pd.Timestamp("2018-01-01")
-
-        df_trimmed = df[mask].copy()
-        z_score_trimmed = z_score[mask].copy()
+        # Filter to start from 2015-01-01 for display (like ChartInspect)
+        display_mask = df_valid.index >= pd.Timestamp("2015-01-01")
+        df_trimmed = df_valid[display_mask].copy()
+        z_score_trimmed = z_score_valid[display_mask].copy()
 
         # Construct response data
         chart_data = []

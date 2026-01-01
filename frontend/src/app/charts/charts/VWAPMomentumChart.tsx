@@ -148,14 +148,43 @@ export default function VWAPMomentumChart() {
         return null;
     };
 
-    // Fixed Y-axis domain like ChartInspect: -3 to 10
+    // Fixed Y-axis domain like ChartInspect: -3 to max+1
     const zScoreDomain: [number, number] = useMemo(() => {
-        if (!chartData.length) return [-3, 4];
+        if (!chartData.length) return [-3, 10];
         const values = chartData.map(d => d.zScore).filter(v => v != null);
         const max = Math.max(...values, 3);
         // ChartInspect shows -3 at bottom, and extends up as needed
         return [-3, Math.ceil(max) + 1];
     }, [chartData]);
+
+    // Calculate gradient stops mapped to y-axis values (ChartInspect style)
+    // The gradient goes from top (0%) to bottom (100%) of the chart
+    // We need to map z-score values to percentages based on the domain
+    const gradientStops = useMemo(() => {
+        const [yMin, yMax] = zScoreDomain;
+        const range = yMax - yMin;
+
+        // Convert y-value to percentage (0% = top = yMax, 100% = bottom = yMin)
+        const yToPercent = (y: number) => ((yMax - y) / range) * 100;
+
+        // ChartInspect color zones with their z-score thresholds
+        const zones = [
+            { z: yMax, color: "#dc3545" },      // Top - extreme overbought (red)
+            { z: 3, color: "#dc3545" },         // Extreme overbought threshold
+            { z: 2, color: "#fd7e14" },         // Overbought (orange)
+            { z: 1, color: "#ffc107" },         // Upper neutral (yellow)
+            { z: 0, color: "#c4a000" },         // Neutral center (olive/yellow)
+            { z: -0.5, color: "#28a745" },      // Lower neutral (light green)
+            { z: -1, color: "#198754" },        // Oversold (green)
+            { z: -2, color: "#0f5132" },        // Extreme oversold (dark green)
+            { z: yMin, color: "#064e3b" },      // Bottom - extreme oversold (dark teal)
+        ];
+
+        return zones.map(({ z, color }) => ({
+            offset: `${Math.max(0, Math.min(100, yToPercent(z)))}%`,
+            color,
+        }));
+    }, [zScoreDomain]);
 
     // Format date like ChartInspect: "Jun", "Dec" with year
     const formatXAxisDate = (dateStr: string) => {
@@ -277,33 +306,62 @@ export default function VWAPMomentumChart() {
                         <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={chartData} margin={{ top: 20, right: 70, bottom: 30, left: 50 }}>
                                 <defs>
-                                    {/* Gradient for the oscillator area - matches ChartInspect exactly */}
+                                    {/* Dynamic gradient mapped to y-axis z-score values */}
                                     <linearGradient id="oscillatorGradient" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stopColor="#dc3545" stopOpacity={0.95} />
-                                        <stop offset="20%" stopColor="#fd7e14" stopOpacity={0.9} />
-                                        <stop offset="40%" stopColor="#ffc107" stopOpacity={0.85} />
-                                        <stop offset="60%" stopColor="#28a745" stopOpacity={0.85} />
-                                        <stop offset="80%" stopColor="#198754" stopOpacity={0.9} />
-                                        <stop offset="100%" stopColor="#0f5132" stopOpacity={0.95} />
+                                        {gradientStops.map((stop, i) => (
+                                            <stop key={i} offset={stop.offset} stopColor={stop.color} stopOpacity={0.9} />
+                                        ))}
                                     </linearGradient>
                                 </defs>
 
-                                {/* Subtle zone indicator bands - ChartInspect style (not full coverage) */}
-                                {/* Extreme Overbought label zone */}
+                                {/* Zone bands in background - ChartInspect style */}
+                                {/* Extreme Overbought zone (z > 3) - dark red band */}
                                 <ReferenceArea
                                     yAxisId="left"
                                     y1={3}
-                                    y2={3.5}
-                                    fill="#dc354520"
-                                    fillOpacity={1}
+                                    y2={zScoreDomain[1]}
+                                    fill="#dc3545"
+                                    fillOpacity={0.15}
                                 />
-                                {/* Oversold label zone at bottom */}
+                                {/* Overbought zone (2 < z < 3) - orange band */}
                                 <ReferenceArea
                                     yAxisId="left"
-                                    y1={-2.5}
-                                    y2={-3}
-                                    fill="#0f513220"
-                                    fillOpacity={1}
+                                    y1={2}
+                                    y2={3}
+                                    fill="#fd7e14"
+                                    fillOpacity={0.1}
+                                />
+                                {/* Upper Neutral zone (0 < z < 2) - yellow band */}
+                                <ReferenceArea
+                                    yAxisId="left"
+                                    y1={0}
+                                    y2={2}
+                                    fill="#ffc107"
+                                    fillOpacity={0.08}
+                                />
+                                {/* Lower Neutral zone (-1 < z < 0) - light green band */}
+                                <ReferenceArea
+                                    yAxisId="left"
+                                    y1={-1}
+                                    y2={0}
+                                    fill="#28a745"
+                                    fillOpacity={0.1}
+                                />
+                                {/* Oversold zone (-2 < z < -1) - green band */}
+                                <ReferenceArea
+                                    yAxisId="left"
+                                    y1={-2}
+                                    y2={-1}
+                                    fill="#198754"
+                                    fillOpacity={0.12}
+                                />
+                                {/* Extreme Oversold zone (z < -2) - dark teal band */}
+                                <ReferenceArea
+                                    yAxisId="left"
+                                    y1={zScoreDomain[0]}
+                                    y2={-2}
+                                    fill="#064e3b"
+                                    fillOpacity={0.15}
                                 />
 
                                 {/* X-Axis - ChartInspect style dates */}
@@ -350,10 +408,11 @@ export default function VWAPMomentumChart() {
 
                                 <Tooltip content={<CustomTooltip />} />
 
-                                {/* Horizontal reference lines at key levels */}
-                                <ReferenceLine yAxisId="left" y={0} stroke="#444444" strokeWidth={1} />
-                                <ReferenceLine yAxisId="left" y={3} stroke="#dc354550" strokeWidth={1} label={{ value: "Extreme Overbought", position: "left", fill: "#dc3545", fontSize: 9 }} />
-                                <ReferenceLine yAxisId="left" y={-1} stroke="#19875450" strokeWidth={1} label={{ value: "Oversold", position: "left", fill: "#198754", fontSize: 9 }} />
+                                {/* Horizontal reference lines at key levels - ChartInspect style */}
+                                <ReferenceLine yAxisId="left" y={0} stroke="#555555" strokeWidth={1} strokeDasharray="3 3" />
+                                <ReferenceLine yAxisId="left" y={3} stroke="#dc354580" strokeWidth={1} label={{ value: "Extreme Overbought", position: "insideTopLeft", fill: "#dc3545", fontSize: 9 }} />
+                                <ReferenceLine yAxisId="left" y={-1} stroke="#19875480" strokeWidth={1} label={{ value: "Oversold", position: "insideBottomLeft", fill: "#198754", fontSize: 9 }} />
+                                <ReferenceLine yAxisId="left" y={-2} stroke="#0f513280" strokeWidth={1} label={{ value: "Extreme Oversold", position: "insideBottomLeft", fill: "#0f5132", fontSize: 9 }} />
 
                                 {/* Z-Score Oscillator - Gradient filled area (THE MAIN VISUAL) */}
                                 <Area
