@@ -80,7 +80,7 @@ export default function Navbar() {
                             <div className="text-sm font-bold tracking-widest text-white group-hover:text-[#4ecdc4] transition-colors duration-300">
                                 ALPHANATT
                             </div>
-                            <div className="text-[9px] font-medium tracking-[0.3em] text-white/60">
+                            <div className="text-[9px] font-medium tracking-[0.3em] text-white">
                                 TERMINAL
                             </div>
                         </div>

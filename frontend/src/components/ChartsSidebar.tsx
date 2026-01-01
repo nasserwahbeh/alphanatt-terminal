@@ -124,18 +124,18 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                                             className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-[rgba(78,205,196,0.04)] transition-colors group"
                                         >
                                             <div className="flex items-center gap-2">
-                                                <CategoryIcon className="w-3.5 h-3.5 text-white/60 group-hover:text-[#4ecdc4] transition-colors" />
-                                                <span className="text-[10px] font-semibold tracking-[0.15em] text-white/60 group-hover:text-[#4ecdc4] transition-colors">
+                                                <CategoryIcon className="w-3.5 h-3.5 text-white group-hover:text-[#4ecdc4] transition-colors" />
+                                                <span className="text-[10px] font-semibold tracking-[0.15em] text-white group-hover:text-[#4ecdc4] transition-colors">
                                                     {category.name}
                                                 </span>
-                                                <span className="text-[9px] text-white/40 ml-1">
+                                                <span className="text-[9px] text-white/60 ml-1">
                                                     ({category.items.length})
                                                 </span>
                                             </div>
                                             {isExpanded ? (
-                                                <ChevronDown className="w-3 h-3 text-white/60" />
+                                                <ChevronDown className="w-3 h-3 text-white" />
                                             ) : (
-                                                <ChevronRight className="w-3 h-3 text-white/60" />
+                                                <ChevronRight className="w-3 h-3 text-white" />
                                             )}
                                         </button>
 
@@ -160,8 +160,8 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                                                                     href={`/charts/${item.id}`}
                                                                     className={`chart-sidebar-item ${isActive ? "chart-sidebar-item-active" : ""}`}
                                                                 >
-                                                                    <ItemIcon className={`w-3.5 h-3.5 ${isActive ? item.color : "text-white/50"}`} />
-                                                                    <span className={`text-[11px] font-medium ${isActive ? "text-white" : "text-white/70"}`}>
+                                                                    <ItemIcon className={`w-3.5 h-3.5 ${isActive ? item.color : "text-white/70"}`} />
+                                                                    <span className={`text-[11px] font-medium ${isActive ? "text-white" : "text-white"}`}>
                                                                         {item.name}
                                                                     </span>
                                                                 </Link>

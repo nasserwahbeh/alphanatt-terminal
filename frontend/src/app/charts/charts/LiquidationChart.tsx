@@ -85,22 +85,19 @@ export default function LiquidationChart() {
             const container = plotContainerRef.current;
             if (!container) return;
 
-            // CoinGlass Model 2 colorscale: purple → cyan → green → yellow
+            // Ice theme colorscale (matches IV heatmap)
             const colorscale = [
-                [0.00, 'rgb(20, 5, 40)'],      // Deep purple (background)
-                [0.08, 'rgb(35, 10, 70)'],     // Dark purple
-                [0.16, 'rgb(50, 15, 100)'],    // Purple
-                [0.24, 'rgb(45, 40, 130)'],    // Purple-blue
-                [0.32, 'rgb(30, 70, 145)'],    // Blue
-                [0.40, 'rgb(20, 110, 155)'],   // Cyan-blue
-                [0.48, 'rgb(25, 150, 160)'],   // Cyan
-                [0.56, 'rgb(40, 175, 145)'],   // Cyan-green
-                [0.64, 'rgb(70, 195, 120)'],   // Green
-                [0.72, 'rgb(120, 210, 90)'],   // Light green
-                [0.80, 'rgb(180, 225, 60)'],   // Yellow-green
-                [0.88, 'rgb(230, 240, 50)'],   // Yellow
-                [0.94, 'rgb(255, 250, 80)'],   // Bright yellow
-                [1.00, 'rgb(255, 255, 180)'],  // Yellow-white (hottest)
+                [0.00, 'rgb(2, 5, 15)'],       // Deep dark blue
+                [0.10, 'rgb(5, 15, 40)'],      // Dark blue
+                [0.20, 'rgb(10, 30, 70)'],     // Navy
+                [0.30, 'rgb(20, 50, 100)'],    // Blue
+                [0.40, 'rgb(30, 80, 140)'],    // Medium blue
+                [0.50, 'rgb(40, 110, 180)'],   // Bright blue
+                [0.60, 'rgb(50, 150, 210)'],   // Cyan-blue
+                [0.70, 'rgb(70, 190, 230)'],   // Cyan
+                [0.80, 'rgb(120, 220, 240)'],  // Light cyan
+                [0.90, 'rgb(200, 240, 250)'],  // Very light cyan
+                [1.00, 'rgb(255, 255, 255)'],  // White (hottest)
             ];
 
             // Create x indices for proper alignment
