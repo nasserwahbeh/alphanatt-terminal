@@ -141,12 +141,11 @@ export default function VWAPMomentumChart() {
     // Y-axis ticks: -3 to 10 in increments of 1
     const yAxisTicks = [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-    // Custom left y-axis tick with gradient coloring
+    // Custom left y-axis tick with white labels
     const CustomYAxisTick = ({ x, y, payload }: any) => {
         const value = payload.value;
-        const color = getZoneColor(value);
         return (
-            <text x={x} y={y} dy={4} textAnchor="end" fill={color} fontSize={9}>
+            <text x={x} y={y} dy={4} textAnchor="end" fill="#ffffff" fontSize={9}>
                 {value === 0 ? "0" : value.toFixed(1)}
             </text>
         );
@@ -306,7 +305,7 @@ export default function VWAPMomentumChart() {
                                     y2={4}
                                     fill="#4a1a1a"
                                     fillOpacity={0.6}
-                                    label={{ value: "Extreme Overbought", position: "insideTopRight", fill: "#dc3545", fontSize: 10, opacity: 0.7 }}
+                                    label={{ value: "Extreme Overbought", position: "insideLeft", fill: "#aaa", fontSize: 10 }}
                                 />
                                 {/* Oversold zone: z=-2 to z=-1 */}
                                 <ReferenceArea
@@ -315,7 +314,7 @@ export default function VWAPMomentumChart() {
                                     y2={-1}
                                     fill="#1a3d1a"
                                     fillOpacity={0.5}
-                                    label={{ value: "Oversold", position: "insideBottomRight", fill: "#198754", fontSize: 10, opacity: 0.7 }}
+                                    label={{ value: "Oversold", position: "insideLeft", fill: "#aaa", fontSize: 10 }}
                                 />
                                 {/* Extreme Oversold zone: z=-3 to z=-2 */}
                                 <ReferenceArea
@@ -324,7 +323,7 @@ export default function VWAPMomentumChart() {
                                     y2={-2}
                                     fill="#0a3d3d"
                                     fillOpacity={0.6}
-                                    label={{ value: "Extreme Oversold", position: "insideBottomRight", fill: "#0f5132", fontSize: 10, opacity: 0.7 }}
+                                    label={{ value: "Extreme Oversold", position: "insideLeft", fill: "#aaa", fontSize: 10 }}
                                 />
 
                                 {/* X-Axis with year below June */}
@@ -349,28 +348,28 @@ export default function VWAPMomentumChart() {
                                     height={35}
                                 />
 
-                                {/* Left Y-Axis - Z-Score with gradient coloring */}
+                                {/* Left Y-Axis - Z-Score with gradient axis line */}
                                 <YAxis
                                     yAxisId="left"
                                     stroke="#444"
                                     fontSize={9}
                                     domain={[Y_MIN, Y_MAX]}
                                     ticks={yAxisTicks}
-                                    axisLine={{ stroke: "#333" }}
-                                    tickLine={{ stroke: "#333" }}
+                                    axisLine={{ stroke: "url(#oscillatorStroke)", strokeWidth: 2 }}
+                                    tickLine={{ stroke: "#555" }}
                                     tick={<CustomYAxisTick />}
                                 />
 
-                                {/* Right Y-Axis - BTC Price (log scale) - WHITE */}
+                                {/* Right Y-Axis - BTC Price (log scale) - WHITE axis and labels */}
                                 <YAxis
                                     yAxisId="right"
                                     orientation="right"
-                                    stroke="#666"
+                                    stroke="#ffffff"
                                     fontSize={9}
                                     domain={["dataMin", "dataMax"]}
                                     scale="log"
-                                    axisLine={{ stroke: "#444" }}
-                                    tickLine={{ stroke: "#444" }}
+                                    axisLine={{ stroke: "#ffffff", strokeWidth: 1 }}
+                                    tickLine={{ stroke: "#666" }}
                                     tick={{ fill: "#ffffff" }}
                                     tickFormatter={(v) => {
                                         if (v >= 1000) return `$${(v / 1000).toFixed(0)}K`;
@@ -398,7 +397,7 @@ export default function VWAPMomentumChart() {
                                     type="monotone"
                                     dataKey="zScore"
                                     stroke="url(#oscillatorStroke)"
-                                    strokeWidth={1.5}
+                                    strokeWidth={2.5}
                                     fill="url(#oscillatorGradient)"
                                     fillOpacity={1}
                                     isAnimationActive={false}
@@ -431,6 +430,47 @@ export default function VWAPMomentumChart() {
                             <span className="text-[9px] text-white/50">BTC Price</span>
                         </div>
                     </div>
+                </motion.div>
+            )}
+
+            {/* Description Section */}
+            {data && (
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.3 }}
+                    className="mt-4 p-4 rounded-xl border border-white/10 bg-black/30 flex-shrink-0"
+                >
+                    <h3 className="text-sm font-semibold text-white mb-2">VWAP Momentum Z-Score Explained</h3>
+                    <p className="text-xs text-slate-400 mb-3">
+                        This indicator calculates a Z-Score proxy for Bitcoin using the 155-day Simple Moving Average as a realized value baseline.
+                        The formula is: Z = (Price - 155DMA) / σ, where σ is the rolling 365-day standard deviation of the 155DMA.
+                        Values are scaled to fit the display range.
+                    </p>
+
+                    <h4 className="text-xs font-semibold text-white/80 mb-1">What You&apos;re Seeing:</h4>
+                    <ul className="text-[11px] text-slate-400 space-y-1 mb-3">
+                        <li><span className="text-white/70">Z-Score:</span> Distance from the mean in standard deviations</li>
+                        <li><span className="text-white/70">Formula:</span> <code className="bg-white/10 px-1 rounded text-[10px]">Z = (Price - 155DMA) / σ</code></li>
+                        <li><span className="text-white/70">VWAP Period:</span> 155-day Simple Moving Average as baseline</li>
+                    </ul>
+
+                    <h4 className="text-xs font-semibold text-white/80 mb-1">Z-Score Zones:</h4>
+                    <ul className="text-[11px] space-y-1 mb-3">
+                        <li><span className="text-[#0f5132]">Extreme Oversold (&lt; -2σ):</span> <span className="text-slate-400">Potential strong buying opportunity</span></li>
+                        <li><span className="text-[#198754]">Oversold (-2σ to -1σ):</span> <span className="text-slate-400">Potential buying opportunity</span></li>
+                        <li><span className="text-[#c4a000]">Neutral (-1σ to 1σ):</span> <span className="text-slate-400">Fair value range</span></li>
+                        <li><span className="text-[#fd7e14]">Overbought (1σ to 2σ):</span> <span className="text-slate-400">Potential selling pressure</span></li>
+                        <li><span className="text-[#dc3545]">Extreme Overbought (&gt; 2σ):</span> <span className="text-slate-400">High risk of correction</span></li>
+                    </ul>
+
+                    <h4 className="text-xs font-semibold text-white/80 mb-1">Current Configuration:</h4>
+                    <ul className="text-[11px] text-slate-400 space-y-0.5">
+                        <li>• Asset: Bitcoin (BTC)</li>
+                        <li>• VWAP Period: {data.vwap_period} days</li>
+                        <li>• Display: Z-Score Line with gradient coloring</li>
+                        <li>• Current Z-Score: <span style={{ color: getZoneColor(data.current_z_score) }}>{data.current_z_score.toFixed(3)}σ</span></li>
+                    </ul>
                 </motion.div>
             )}
         </div>
