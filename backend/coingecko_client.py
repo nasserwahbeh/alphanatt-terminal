@@ -396,6 +396,15 @@ class CoinGeckoDB:
     
     def get_top_coins(self, n: int = 50) -> List[Dict]:
         return self._api("/coins/markets", {"vs_currency": "usd", "order": "market_cap_desc", "per_page": n})
+
+    def get_markets_with_price_change(self, n: int = 100) -> List[Dict]:
+        """Fetch top coins with price change percentages for breadth calculation."""
+        return self._api("/coins/markets", {
+            "vs_currency": "usd",
+            "order": "market_cap_desc",
+            "per_page": n,
+            "price_change_percentage": "7d,30d,200d"
+        })
     
     def get_global_data(self) -> Dict:
         return self._api("/global")

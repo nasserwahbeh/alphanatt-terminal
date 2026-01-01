@@ -1,11 +1,13 @@
-"""Crypto Breadth - Percentage of altcoins above their moving averages."""
+"""Crypto Breadth - Percentage of altcoins with positive price change.
+
+Uses CoinGecko /coins/markets API with price_change_percentage parameter
+to calculate market breadth without requiring historical data sync.
+"""
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import List, Tuple
+from typing import List, Optional
 from datetime import datetime, timezone
-import pandas as pd
-import numpy as np
-from coingecko_client import get_db, COINS
+from coingecko_client import get_db
 from logging_config import get_logger
 from cache import cached
 
@@ -13,15 +15,23 @@ log = get_logger("crypto_breadth")
 
 router = APIRouter()
 
-# Altcoins to track (exclude BTC since this is about altcoin breadth)
-ALTCOINS = [coin for coin in COINS.keys() if coin != "BTC"]
-
 
 class BreadthDataPoint(BaseModel):
     date: str
-    breadth_50: float
-    breadth_200: float
+    breadth_50: float  # % with positive 30d change (proxy for above 50 MA)
+    breadth_200: float  # % with positive 200d change (proxy for above 200 MA)
     price: float
+
+
+class CoinBreadthInfo(BaseModel):
+    symbol: str
+    name: str
+    current_price: float
+    price_change_7d: Optional[float]
+    price_change_30d: Optional[float]
+    price_change_200d: Optional[float]
+    above_30d: bool
+    above_200d: bool
 
 
 class BreadthResponse(BaseModel):
@@ -30,143 +40,131 @@ class BreadthResponse(BaseModel):
     current_breadth_200: float
     current_btc_price: float
     coins_tracked: int
+    coins_above_30d: int
+    coins_above_200d: int
+    coin_details: List[CoinBreadthInfo]
     last_updated: str
 
 
-def calculate_breadth(days: int = 365) -> Tuple[pd.DataFrame, int]:
+def calculate_current_breadth() -> dict:
     """
-    Calculate crypto breadth for all tracked altcoins.
+    Calculate current crypto breadth using /coins/markets API.
 
-    Returns DataFrame with:
-    - breadth_50: % of coins above their 50-day MA
-    - breadth_200: % of coins above their 200-day MA
-    - btc_price: BTC price for reference
+    Uses price_change_percentage to determine if coins are "above" their moving averages:
+    - price_change_percentage_30d > 0 → proxy for above 50-day MA
+    - price_change_percentage_200d > 0 → proxy for above 200-day MA
     """
     db = get_db()
 
-    # Get BTC price for reference
-    btc_df = db.get_ohlc("BTC", "daily", days + 50)
-    if btc_df.empty:
-        raise ValueError("No BTC data available")
+    # Fetch top 100 coins with price change data
+    log.info("Fetching market data for breadth calculation...")
+    coins = db.get_markets_with_price_change(100)
 
-    # Collect all coins' above/below MA status into DataFrames
-    all_above_50 = []
-    all_above_200 = []
-    coins_with_50 = []
-    coins_with_200 = []
+    if not coins:
+        raise ValueError("No market data available from CoinGecko API")
 
-    log.info(f"Processing {len(ALTCOINS)} altcoins for breadth calculation...")
+    log.info(f"Received {len(coins)} coins from API")
 
-    for coin in ALTCOINS:
-        try:
-            df = db.get_ohlc(coin, "daily", days + 200)
+    # Filter out stablecoins and wrapped tokens
+    stablecoins = {'tether', 'usd-coin', 'dai', 'binance-usd', 'trueusd', 'pax-dollar',
+                   'frax', 'usdd', 'gemini-dollar', 'first-digital-usd'}
+    wrapped = {'wrapped-bitcoin', 'wrapped-steth', 'wrapped-eeth'}
+    exclude = stablecoins | wrapped
 
-            if df.empty:
-                log.info(f"Skipping {coin}: no data available")
-                continue
+    # Get BTC price
+    btc_price = 0
+    for coin in coins:
+        if coin.get('id') == 'bitcoin':
+            btc_price = coin.get('current_price', 0)
+            break
 
-            if len(df) < 50:
-                log.info(f"Skipping {coin}: only {len(df)} rows (need 50+ for 50-day MA)")
-                continue
+    # Calculate breadth (exclude BTC itself from altcoin breadth)
+    above_30d = 0
+    above_200d = 0
+    total_valid = 0
+    coin_details = []
 
-            close = df["close"]
-
-            # Always calculate 50-day MA if we have enough data
-            ma_50 = close.rolling(50).mean()
-            above_50 = (close > ma_50).rename(coin)
-            all_above_50.append(above_50)
-            coins_with_50.append(coin)
-
-            # Only calculate 200-day MA if we have enough data
-            if len(df) >= 200:
-                ma_200 = close.rolling(200).mean()
-                above_200 = (close > ma_200).rename(coin)
-                all_above_200.append(above_200)
-                coins_with_200.append(coin)
-            else:
-                log.info(f"{coin}: only {len(df)} rows, using for 50-day only")
-
-            log.debug(f"Processed {coin}: {len(df)} rows")
-
-        except Exception as e:
-            log.warning(f"Failed to process {coin}: {e}")
+    for coin in coins:
+        coin_id = coin.get('id', '')
+        if coin_id in exclude or coin_id == 'bitcoin':
             continue
 
-    if len(coins_with_50) == 0:
-        raise ValueError(f"No altcoin data available. Tried {len(ALTCOINS)} coins but none had sufficient data.")
+        # Get price changes
+        change_7d = coin.get('price_change_percentage_7d_in_currency')
+        change_30d = coin.get('price_change_percentage_30d_in_currency')
+        change_200d = coin.get('price_change_percentage_200d_in_currency')
 
-    log.info(f"Breadth 50: {len(coins_with_50)} coins - {coins_with_50}")
-    log.info(f"Breadth 200: {len(coins_with_200)} coins - {coins_with_200}")
+        # Skip if no data
+        if change_30d is None and change_200d is None:
+            continue
 
-    # Combine into DataFrames - each column is a coin, each row is a date
-    df_above_50 = pd.concat(all_above_50, axis=1)
+        total_valid += 1
 
-    # Calculate breadth: mean across columns (coins) for each date
-    breadth_50 = df_above_50.mean(axis=1)
+        is_above_30d = (change_30d or 0) > 0
+        is_above_200d = (change_200d or 0) > 0
 
-    # Handle Breadth 200 separately - may have fewer coins
-    if len(all_above_200) > 0:
-        df_above_200 = pd.concat(all_above_200, axis=1)
-        breadth_200 = df_above_200.mean(axis=1)
-    else:
-        # No coins have 200-day data, use NaN
-        breadth_200 = pd.Series(np.nan, index=breadth_50.index)
-        log.warning("No coins have enough data for 200-day MA, breadth_200 will be NaN")
+        if is_above_30d:
+            above_30d += 1
+        if is_above_200d:
+            above_200d += 1
 
-    # Combine into result DataFrame
-    result_df = pd.DataFrame({
+        coin_details.append(CoinBreadthInfo(
+            symbol=coin.get('symbol', '').upper(),
+            name=coin.get('name', ''),
+            current_price=coin.get('current_price', 0),
+            price_change_7d=change_7d,
+            price_change_30d=change_30d,
+            price_change_200d=change_200d,
+            above_30d=is_above_30d,
+            above_200d=is_above_200d,
+        ))
+
+    if total_valid == 0:
+        raise ValueError("No valid altcoin data after filtering")
+
+    breadth_50 = above_30d / total_valid
+    breadth_200 = above_200d / total_valid
+
+    log.info(f"Breadth calculated: {total_valid} coins, {above_30d} above 30d ({breadth_50:.1%}), {above_200d} above 200d ({breadth_200:.1%})")
+
+    return {
         "breadth_50": breadth_50,
         "breadth_200": breadth_200,
-    })
-
-    # Add BTC price, aligned to the result index
-    result_df["btc_price"] = btc_df["close"].reindex(result_df.index, method="ffill")
-
-    # Drop rows where breadth_50 is NaN (MA warmup period)
-    result_df = result_df.dropna(subset=["breadth_50", "btc_price"])
-
-    # Fill NaN in breadth_200 with breadth_50 as fallback
-    result_df["breadth_200"] = result_df["breadth_200"].fillna(result_df["breadth_50"])
-
-    # Trim to requested days
-    result_df = result_df.tail(days)
-
-    return result_df, len(coins_with_50)
+        "btc_price": btc_price,
+        "total_coins": total_valid,
+        "above_30d": above_30d,
+        "above_200d": above_200d,
+        "coin_details": coin_details,
+    }
 
 
 @router.get("/data", response_model=BreadthResponse)
 @cached(ttl=300, key_prefix="crypto_breadth")
-async def get_crypto_breadth(days: int = 730):
-    """Get crypto breadth data - percentage of altcoins above their moving averages."""
+async def get_crypto_breadth(days: int = 365):
+    """Get crypto breadth data - percentage of altcoins with positive price momentum."""
     try:
-        breadth_df, coin_count = calculate_breadth(days)
+        result = calculate_current_breadth()
 
-        if breadth_df.empty:
-            raise HTTPException(status_code=500, detail="No breadth data available")
-
-        # Subsample for chart display (max 500 points)
-        step = max(1, len(breadth_df) // 500)
-        sampled = breadth_df.iloc[::step]
-
+        # Create a single current data point (no historical data available with this approach)
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         data = [
             BreadthDataPoint(
-                date=idx.strftime("%Y-%m-%d"),
-                breadth_50=round(float(row["breadth_50"]), 4),
-                breadth_200=round(float(row["breadth_200"]), 4),
-                price=round(float(row["btc_price"]), 2)
+                date=today,
+                breadth_50=round(result["breadth_50"], 4),
+                breadth_200=round(result["breadth_200"], 4),
+                price=round(result["btc_price"], 2)
             )
-            for idx, row in sampled.iterrows()
         ]
-
-        # Get current values
-        latest = breadth_df.iloc[-1]
 
         return BreadthResponse(
             data=data,
-            current_breadth_50=round(float(latest["breadth_50"]), 4),
-            current_breadth_200=round(float(latest["breadth_200"]), 4),
-            current_btc_price=round(float(latest["btc_price"]), 2),
-            coins_tracked=coin_count,
+            current_breadth_50=round(result["breadth_50"], 4),
+            current_breadth_200=round(result["breadth_200"], 4),
+            current_btc_price=round(result["btc_price"], 2),
+            coins_tracked=result["total_coins"],
+            coins_above_30d=result["above_30d"],
+            coins_above_200d=result["above_200d"],
+            coin_details=result["coin_details"][:20],  # Top 20 for display
             last_updated=datetime.now(timezone.utc).isoformat()
         )
 
