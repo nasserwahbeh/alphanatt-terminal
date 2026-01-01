@@ -70,12 +70,12 @@ export default function VWAPMomentumChart() {
     const Y_MAX = 10;
     const Y_RANGE = Y_MAX - Y_MIN; // 13
 
-    // Process data and CLIP z-scores to [-3, 10] range
+    // Process data - backend now scales z-scores to [-3, 10] range
     const chartData = useMemo(() => {
         if (!data) return [];
         return data.data.map((point) => ({
             date: point.date,
-            zScore: Math.max(Y_MIN, Math.min(Y_MAX, point.z_score)), // Clip to range
+            zScore: point.z_score, // Already scaled by backend
             price: point.price,
         }));
     }, [data]);
@@ -140,6 +140,17 @@ export default function VWAPMomentumChart() {
 
     // Y-axis ticks: -3 to 10 in increments of 1
     const yAxisTicks = [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+    // Custom left y-axis tick with gradient coloring
+    const CustomYAxisTick = ({ x, y, payload }: any) => {
+        const value = payload.value;
+        const color = getZoneColor(value);
+        return (
+            <text x={x} y={y} dy={4} textAnchor="end" fill={color} fontSize={9}>
+                {value === 0 ? "0" : value.toFixed(1)}
+            </text>
+        );
+    };
 
     return (
         <div className="p-3 lg:p-4 h-full flex flex-col">
@@ -268,35 +279,55 @@ export default function VWAPMomentumChart() {
                                         <stop offset={`${yToPercent(-2.5)}%`} stopColor="#0d5c4f" stopOpacity={0.95} />
                                         <stop offset={`${yToPercent(-3)}%`} stopColor="#064e3b" stopOpacity={0.95} />
                                     </linearGradient>
+                                    {/* Stroke gradient for oscillator line */}
+                                    <linearGradient id="oscillatorStroke" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset={`${yToPercent(10)}%`} stopColor="#dc3545" />
+                                        <stop offset={`${yToPercent(8)}%`} stopColor="#dc3545" />
+                                        <stop offset={`${yToPercent(5)}%`} stopColor="#e85d04" />
+                                        <stop offset={`${yToPercent(3.5)}%`} stopColor="#fd7e14" />
+                                        <stop offset={`${yToPercent(2.5)}%`} stopColor="#ffc107" />
+                                        <stop offset={`${yToPercent(1.5)}%`} stopColor="#d4d400" />
+                                        <stop offset={`${yToPercent(0.5)}%`} stopColor="#c4b400" />
+                                        <stop offset={`${yToPercent(0)}%`} stopColor="#aaaa00" />
+                                        <stop offset={`${yToPercent(-0.5)}%`} stopColor="#7cb342" />
+                                        <stop offset={`${yToPercent(-1)}%`} stopColor="#43a047" />
+                                        <stop offset={`${yToPercent(-1.5)}%`} stopColor="#2e7d32" />
+                                        <stop offset={`${yToPercent(-2)}%`} stopColor="#1b5e20" />
+                                        <stop offset={`${yToPercent(-2.5)}%`} stopColor="#0d5c4f" />
+                                        <stop offset={`${yToPercent(-3)}%`} stopColor="#064e3b" />
+                                    </linearGradient>
                                 </defs>
 
-                                {/* Background Zone Bands - ChartInspect style (THIN bands) */}
-                                {/* Extreme Overbought zone - thin band at z=3 to z=4 */}
+                                {/* Background Zone Bands - ChartInspect style */}
+                                {/* Extreme Overbought zone: z=2 to z=4 */}
                                 <ReferenceArea
                                     yAxisId="left"
-                                    y1={3}
+                                    y1={2}
                                     y2={4}
                                     fill="#4a1a1a"
-                                    fillOpacity={0.7}
+                                    fillOpacity={0.6}
+                                    label={{ value: "Extreme Overbought", position: "insideTopRight", fill: "#dc3545", fontSize: 10, opacity: 0.7 }}
                                 />
-                                {/* Oversold zone - thin band at z=-1 to z=0 */}
+                                {/* Oversold zone: z=-2 to z=-1 */}
                                 <ReferenceArea
                                     yAxisId="left"
-                                    y1={-1}
-                                    y2={0}
-                                    fill="#3d3d00"
+                                    y1={-2}
+                                    y2={-1}
+                                    fill="#1a3d1a"
                                     fillOpacity={0.5}
+                                    label={{ value: "Oversold", position: "insideBottomRight", fill: "#198754", fontSize: 10, opacity: 0.7 }}
                                 />
-                                {/* Extreme Oversold zone - thin band at z=-3 to z=-2 */}
+                                {/* Extreme Oversold zone: z=-3 to z=-2 */}
                                 <ReferenceArea
                                     yAxisId="left"
                                     y1={-3}
                                     y2={-2}
                                     fill="#0a3d3d"
-                                    fillOpacity={0.7}
+                                    fillOpacity={0.6}
+                                    label={{ value: "Extreme Oversold", position: "insideBottomRight", fill: "#0f5132", fontSize: 10, opacity: 0.7 }}
                                 />
 
-                                {/* X-Axis */}
+                                {/* X-Axis with year below June */}
                                 <XAxis
                                     dataKey="date"
                                     stroke="#444"
@@ -304,15 +335,21 @@ export default function VWAPMomentumChart() {
                                     tickFormatter={(value) => {
                                         const date = new Date(value);
                                         const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-                                        return months[date.getMonth()];
+                                        const month = months[date.getMonth()];
+                                        // Show year below June entries
+                                        if (date.getMonth() === 5) { // June
+                                            return `${month}\n${date.getFullYear()}`;
+                                        }
+                                        return month;
                                     }}
                                     interval={Math.floor(chartData.length / 18)}
                                     axisLine={{ stroke: "#333" }}
                                     tickLine={{ stroke: "#333" }}
-                                    tick={{ fill: "#666" }}
+                                    tick={{ fill: "#888" }}
+                                    height={35}
                                 />
 
-                                {/* Left Y-Axis - Z-Score */}
+                                {/* Left Y-Axis - Z-Score with gradient coloring */}
                                 <YAxis
                                     yAxisId="left"
                                     stroke="#444"
@@ -321,21 +358,20 @@ export default function VWAPMomentumChart() {
                                     ticks={yAxisTicks}
                                     axisLine={{ stroke: "#333" }}
                                     tickLine={{ stroke: "#333" }}
-                                    tick={{ fill: "#666" }}
-                                    tickFormatter={(v) => v === 0 ? "0" : v.toFixed(1)}
+                                    tick={<CustomYAxisTick />}
                                 />
 
-                                {/* Right Y-Axis - BTC Price (log scale) */}
+                                {/* Right Y-Axis - BTC Price (log scale) - WHITE */}
                                 <YAxis
                                     yAxisId="right"
                                     orientation="right"
-                                    stroke="#444"
+                                    stroke="#666"
                                     fontSize={9}
                                     domain={["dataMin", "dataMax"]}
                                     scale="log"
-                                    axisLine={{ stroke: "#333" }}
-                                    tickLine={{ stroke: "#333" }}
-                                    tick={{ fill: "#666" }}
+                                    axisLine={{ stroke: "#444" }}
+                                    tickLine={{ stroke: "#444" }}
+                                    tick={{ fill: "#ffffff" }}
                                     tickFormatter={(v) => {
                                         if (v >= 1000) return `$${(v / 1000).toFixed(0)}K`;
                                         return `$${v.toFixed(0)}`;
@@ -344,15 +380,25 @@ export default function VWAPMomentumChart() {
 
                                 <Tooltip content={<CustomTooltip />} />
 
-                                {/* Reference line at 0 - dashed */}
-                                <ReferenceLine yAxisId="left" y={0} stroke="#555" strokeWidth={1} strokeDasharray="4 4" />
+                                {/* Horizontal gridlines at every 1σ increment */}
+                                {yAxisTicks.map((y) => (
+                                    <ReferenceLine
+                                        key={y}
+                                        yAxisId="left"
+                                        y={y}
+                                        stroke={y === 0 ? "#666" : "#333"}
+                                        strokeWidth={y === 0 ? 1 : 0.5}
+                                        strokeDasharray={y === 0 ? "4 4" : "2 2"}
+                                    />
+                                ))}
 
                                 {/* Z-Score Area - CENTERED around 0 (baseValue=0) */}
                                 <Area
                                     yAxisId="left"
                                     type="monotone"
                                     dataKey="zScore"
-                                    stroke="none"
+                                    stroke="url(#oscillatorStroke)"
+                                    strokeWidth={1.5}
                                     fill="url(#oscillatorGradient)"
                                     fillOpacity={1}
                                     isAnimationActive={false}

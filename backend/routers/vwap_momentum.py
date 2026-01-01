@@ -47,11 +47,23 @@ async def get_vwap_momentum_data(days: int = 730):
 
         # MVRV Z-Score Proxy Calculation
         # Market Value = Price
-        # Realized Value Proxy = 200 DMA
-        # Z-Score = (Price - 200DMA) / rolling_std(200DMA, 365 days)
+        # Realized Value Proxy = 155 DMA (ChartInspect uses 155d VWAP)
+        # Z-Score = (Price - 155DMA) / rolling_std(155DMA, 365 days)
         c = df["Close"]
-        realized = c.rolling(200).mean()
-        z_score = (c - realized) / realized.rolling(365).std()
+        realized = c.rolling(155).mean()
+        z_score_raw = (c - realized) / realized.rolling(365).std()
+
+        # Scale z-scores to fit [-3, 10] range (ChartInspect behavior)
+        # This ensures oscillator never exceeds chart bounds
+        z_valid = z_score_raw.dropna()
+        if not z_valid.empty:
+            z_min, z_max = z_valid.min(), z_valid.max()
+            if z_max > z_min:
+                z_score = -3 + (z_score_raw - z_min) * 13 / (z_max - z_min)
+            else:
+                z_score = z_score_raw
+        else:
+            z_score = z_score_raw
 
         # Filter to start from 2018-01-01 for display (warmup data is not shown)
         display_mask = df.index >= pd.Timestamp("2018-01-01")
@@ -94,7 +106,7 @@ async def get_vwap_momentum_data(days: int = 730):
             "current_zone": current_zone,
             "zone_color": zone_color,
             "assets_analyzed": 1, # Just BTC for now as proxy
-            "vwap_period": 200,   # Using 200 DMA as the 'realized' proxy
+            "vwap_period": 155,   # Using 155 DMA as the 'realized' proxy (ChartInspect)
             "last_updated": datetime.now(timezone.utc).isoformat()
         }
 
