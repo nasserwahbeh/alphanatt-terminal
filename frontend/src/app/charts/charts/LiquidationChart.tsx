@@ -85,20 +85,22 @@ export default function LiquidationChart() {
             const container = plotContainerRef.current;
             if (!container) return;
 
-            // CoinGlass-style colorscale: purple → cyan → green → yellow
+            // CoinGlass Model 2 colorscale: purple → cyan → green → yellow
             const colorscale = [
-                [0.00, 'rgb(15, 5, 30)'],      // Deep purple (background)
-                [0.05, 'rgb(30, 10, 60)'],     // Dark purple
-                [0.15, 'rgb(50, 20, 90)'],     // Purple
-                [0.25, 'rgb(60, 40, 120)'],    // Purple-blue
-                [0.35, 'rgb(40, 80, 140)'],    // Blue
-                [0.45, 'rgb(30, 130, 160)'],   // Cyan-blue
-                [0.55, 'rgb(40, 180, 170)'],   // Cyan
-                [0.65, 'rgb(80, 200, 140)'],   // Cyan-green
-                [0.75, 'rgb(140, 220, 100)'],  // Green
-                [0.85, 'rgb(200, 230, 80)'],   // Yellow-green
-                [0.95, 'rgb(255, 255, 100)'],  // Yellow (high intensity)
-                [1.00, 'rgb(255, 255, 200)'],  // Bright yellow-white
+                [0.00, 'rgb(20, 5, 40)'],      // Deep purple (background)
+                [0.08, 'rgb(35, 10, 70)'],     // Dark purple
+                [0.16, 'rgb(50, 15, 100)'],    // Purple
+                [0.24, 'rgb(45, 40, 130)'],    // Purple-blue
+                [0.32, 'rgb(30, 70, 145)'],    // Blue
+                [0.40, 'rgb(20, 110, 155)'],   // Cyan-blue
+                [0.48, 'rgb(25, 150, 160)'],   // Cyan
+                [0.56, 'rgb(40, 175, 145)'],   // Cyan-green
+                [0.64, 'rgb(70, 195, 120)'],   // Green
+                [0.72, 'rgb(120, 210, 90)'],   // Light green
+                [0.80, 'rgb(180, 225, 60)'],   // Yellow-green
+                [0.88, 'rgb(230, 240, 50)'],   // Yellow
+                [0.94, 'rgb(255, 250, 80)'],   // Bright yellow
+                [1.00, 'rgb(255, 255, 180)'],  // Yellow-white (hottest)
             ];
 
             // Create x indices for proper alignment
@@ -111,7 +113,7 @@ export default function LiquidationChart() {
             const ticktext = tickvals.map(i => data.ohlc_data[i]?.date?.slice(5, 10) || '');
 
             const traces = [
-                // Heatmap (background layer) - full coverage grid
+                // Heatmap (background layer) - smooth interpolated clouds
                 {
                     type: 'heatmap',
                     z: data.heatmap,
@@ -119,14 +121,14 @@ export default function LiquidationChart() {
                     y: data.price_levels,
                     colorscale: colorscale,
                     showscale: true,
-                    zsmooth: false,  // Discrete grid cells like CoinGlass
+                    zsmooth: 'best',  // Smooth interpolation for cloud-like appearance
                     opacity: 1.0,
                     colorbar: {
                         title: { text: '' },
-                        thickness: 12,
-                        len: 0.6,
+                        thickness: 15,
+                        len: 0.7,
                         y: 0.5,
-                        tickfont: { color: '#64748b', size: 9 },
+                        tickfont: { color: '#94a3b8', size: 10 },
                         borderwidth: 0,
                         tickvals: [0, 50, 100],
                         ticktext: ['Low', 'Med', 'High'],
@@ -157,10 +159,10 @@ export default function LiquidationChart() {
             ];
 
             const layout = {
-                height: 500,
-                paper_bgcolor: 'rgb(0, 0, 0)',
-                plot_bgcolor: 'rgb(0, 0, 0)',
-                margin: { l: 10, r: 80, t: 10, b: 40 },
+                height: 550,
+                paper_bgcolor: 'rgb(8, 8, 15)',
+                plot_bgcolor: 'rgb(8, 8, 15)',
+                margin: { l: 10, r: 85, t: 10, b: 45 },
                 showlegend: false,
                 xaxis: {
                     showgrid: false,
@@ -173,7 +175,7 @@ export default function LiquidationChart() {
                 yaxis: {
                     showgrid: false,
                     showline: false,
-                    tickfont: { color: '#94a3b8', size: 10 },
+                    tickfont: { color: '#e2e8f0', size: 10 },
                     tickformat: '$,.0f',
                     side: 'right',
                 },
@@ -186,7 +188,7 @@ export default function LiquidationChart() {
                         x: 0.5,
                         y: 0.5,
                         showarrow: false,
-                        font: { size: 90, color: 'rgba(255, 255, 255, 0.04)' },
+                        font: { size: 90, color: 'rgba(255, 255, 255, 0.03)' },
                     },
                 ],
             };
@@ -346,8 +348,8 @@ export default function LiquidationChart() {
                         </div>
 
                         {/* Plotly Chart */}
-                        <div className="glass-card p-4 relative overflow-hidden">
-                            <div ref={plotContainerRef} style={{ width: '100%', height: 500 }} />
+                        <div className="glass-card p-4 relative overflow-hidden" style={{ backgroundColor: 'rgb(8, 8, 15)' }}>
+                            <div ref={plotContainerRef} style={{ width: '100%', height: 550 }} />
                         </div>
                     </motion.div>
                 </ChartGate>
