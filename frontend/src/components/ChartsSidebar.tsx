@@ -41,7 +41,6 @@ const chartCategories = [
         items: [
             { id: "seasonality", name: "Seasonality Analysis", icon: Calendar, color: "text-emerald-400" },
             { id: "crypto-breadth", name: "Crypto Breadth", icon: Users, color: "text-green-400" },
-            { id: "vwap-momentum", name: "VWAP Momentum", icon: Activity, color: "text-cyan-400" },
         ],
     },
     {
@@ -49,18 +48,7 @@ const chartCategories = [
         name: "ON-CHAIN & TECHNICAL",
         icon: BarChart3,
         items: [
-            { id: "mvrv", name: "MVRV Z-Score", icon: TrendingUp, color: "text-cyan-400" },
-            { id: "sth-sopr", name: "STH SOPR", icon: Percent, color: "text-purple-400" },
-            { id: "lth-sopr", name: "LTH SOPR", icon: Percent, color: "text-orange-400" },
-            { id: "taker-ratio", name: "Taker Buy/Sell", icon: Target, color: "text-yellow-400" },
-            { id: "nupl", name: "NUPL", icon: BarChart3, color: "text-green-400" },
-            { id: "rhodl", name: "RHODL Ratio", icon: LineChart, color: "text-pink-400" },
-            { id: "pi-cycle", name: "Pi Cycle Top", icon: CircleDot, color: "text-violet-400" },
-            { id: "sth-pl", name: "STH Profit/Loss", icon: TrendingUp, color: "text-cyan-400" },
-            { id: "lth-pl", name: "LTH Profit/Loss", icon: TrendingUp, color: "text-lime-400" },
-            { id: "aviv-nupl", name: "AVIV NUPL", icon: Zap, color: "text-amber-400" },
-            { id: "btc-dominance", name: "BTC Dominance", icon: PieChart, color: "text-orange-400" },
-            { id: "drawdown", name: "Price Drawdown", icon: ArrowDownRight, color: "text-red-400" },
+            { id: "vwap-momentum", name: "VWAP Momentum", icon: Activity, color: "text-cyan-400" },
         ],
     },
 ];

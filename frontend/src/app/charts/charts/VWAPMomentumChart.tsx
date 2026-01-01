@@ -45,15 +45,16 @@ export default function VWAPMomentumChart() {
     const [data, setData] = useState<VWAPMomentumData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [zoomLevel, setZoomLevel] = useState<number>(0); // Default to "All"
 
-    const ZOOM_LEVELS = [90, 180, 365, 0];
+    // Removed Zoom Controls as per user request to start fixed at 2018-01-01
+
 
 
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_BASE_URL}/api/vwap-momentum/data?days=${zoomLevel === 0 ? 730 : zoomLevel}`);
+            // Requesting "All" (max) days, backend handles the 2018-01-01 start logic
+            const res = await fetch(`${API_BASE_URL}/api/vwap-momentum/data?days=3000`);
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);
@@ -67,7 +68,7 @@ export default function VWAPMomentumChart() {
 
     useEffect(() => {
         fetchData();
-    }, [zoomLevel]);
+    }, []);
 
     // Process chart data with color information for each point
     const chartData = useMemo(() => {
@@ -107,24 +108,7 @@ export default function VWAPMomentumChart() {
         return "Extreme Overbought";
     };
 
-    const handleZoomIn = () => {
-        const currentIdx = ZOOM_LEVELS.indexOf(zoomLevel);
-        if (currentIdx > 0) {
-            setZoomLevel(ZOOM_LEVELS[currentIdx - 1]);
-        }
-    };
-
-    const handleZoomOut = () => {
-        const currentIdx = ZOOM_LEVELS.indexOf(zoomLevel);
-        if (currentIdx < ZOOM_LEVELS.length - 1) {
-            setZoomLevel(ZOOM_LEVELS[currentIdx + 1]);
-        }
-    };
-
-    const getZoomLabel = () => {
-        if (zoomLevel === 0) return "All";
-        return `${zoomLevel}D`;
-    };
+    // Removed Zoom toggle functions and CustomTooltip (can keep Tooltip if needed but simplified)
 
     const CustomTooltip = ({ active, payload, label }: any) => {
         if (active && payload && payload.length) {
@@ -254,48 +238,8 @@ export default function VWAPMomentumChart() {
                 </motion.div>
             )}
 
-            {/* Zoom Controls */}
-            <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.3 }}
-                className="flex items-center justify-end gap-2 mb-3"
-            >
-                <span className="text-[10px] text-slate-500 uppercase tracking-wider">Range:</span>
-                <div className="flex items-center gap-1 bg-white/5 rounded-lg p-0.5 border border-white/10">
-                    <button
-                        onClick={handleZoomIn}
-                        disabled={zoomLevel === ZOOM_LEVELS[0]}
-                        className="p-1.5 rounded hover:bg-white/10 transition-all disabled:opacity-30"
-                    >
-                        <ZoomIn className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
-                    <span className="text-xs font-medium text-slate-300 min-w-[36px] text-center">
-                        {getZoomLabel()}
-                    </span>
-                    <button
-                        onClick={handleZoomOut}
-                        disabled={zoomLevel === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
-                        className="p-1.5 rounded hover:bg-white/10 transition-all disabled:opacity-30"
-                    >
-                        <ZoomOut className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
-                </div>
-                <div className="flex gap-1">
-                    {ZOOM_LEVELS.map((level) => (
-                        <button
-                            key={level}
-                            onClick={() => setZoomLevel(level)}
-                            className={`px-2 py-1 text-[10px] rounded transition-all ${zoomLevel === level
-                                ? "bg-green-500/30 text-green-400 border border-green-500/50"
-                                : "bg-white/5 text-slate-500 border border-white/10 hover:bg-white/10"
-                                }`}
-                        >
-                            {level === 0 ? "All" : `${level}D`}
-                        </button>
-                    ))}
-                </div>
-            </motion.div>
+            {/* Zoom Controls REMOVED */}
+            <div className="mb-3"></div>
 
             {/* Loading */}
             {loading && !data && (
