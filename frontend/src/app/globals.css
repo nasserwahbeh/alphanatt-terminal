@@ -919,8 +919,7 @@ body {
   margin-left: 220px;
   height: calc(100vh - 80px);
   background: var(--bg-primary);
-  display: flex;
-  flex-direction: column;
+  overflow-y: auto;
 }
 
 /* Sidebar Item Styling */
