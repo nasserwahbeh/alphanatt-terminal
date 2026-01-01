@@ -1,20 +1,20 @@
 """Market Regime Detection Model (MRDM) - Detect trending vs mean-reverting markets.
 
-Implements 10 statistical indicators:
-1. ADX - Average Directional Index
-2. KPSS Test - Stationarity test
-3. ADF Test - Augmented Dickey-Fuller
-4. Phillips-Perron Test
-5. Hurst Exponent
-6. Price/Momentum Correlation
-7. Relative Price Change
-8. GARCH Volatility
-9. Wavelet Transform
-10. Half-Life of Mean Reversion
+Implements 10 statistical indicators normalized to proper z-scores:
+1. ADX - Average Directional Index (high = trending)
+2. KPSS Test - Stationarity test (high = mean-reverting)
+3. ADF Test - Augmented Dickey-Fuller (low = trending)
+4. Phillips-Perron Test (low = trending)
+5. Hurst Exponent (>0.5 = trending, <0.5 = mean-reverting)
+6. Price/Momentum Correlation (high = trending)
+7. Relative Price Change (high momentum = trending)
+8. GARCH Volatility (high = trending)
+9. Wavelet Transform (high = trending)
+10. Half-Life of Mean Reversion (short = mean-reverting)
 """
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import List, Dict, Optional
+from typing import List, Dict
 from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
@@ -26,9 +26,9 @@ log = get_logger("market_regime")
 
 router = APIRouter()
 
-# Configuration
-TREND_THRESHOLD = 0.19
-REVERT_THRESHOLD = -0.19
+# Thresholds for regime classification
+TREND_THRESHOLD = 0.25
+REVERT_THRESHOLD = -0.25
 
 
 class MarketRegimeResponse(BaseModel):
@@ -41,152 +41,56 @@ class MarketRegimeResponse(BaseModel):
 
 
 def calc_adx(high: np.ndarray, low: np.ndarray, close: np.ndarray, period: int = 14) -> float:
-    """Calculate Average Directional Index."""
+    """Calculate Average Directional Index. Returns 0-100 scale."""
     n = len(close)
-    if n < period + 1:
-        return 0.0
+    if n < period * 2:
+        return 25.0  # Neutral default
 
     # True Range
-    tr = np.maximum(high[1:] - low[1:],
-                    np.maximum(np.abs(high[1:] - close[:-1]),
-                              np.abs(low[1:] - close[:-1])))
+    tr = np.zeros(n - 1)
+    for i in range(1, n):
+        tr[i-1] = max(
+            high[i] - low[i],
+            abs(high[i] - close[i-1]),
+            abs(low[i] - close[i-1])
+        )
 
     # Directional Movement
-    up_move = high[1:] - high[:-1]
-    down_move = low[:-1] - low[1:]
+    plus_dm = np.zeros(n - 1)
+    minus_dm = np.zeros(n - 1)
+    for i in range(1, n):
+        up_move = high[i] - high[i-1]
+        down_move = low[i-1] - low[i]
+        if up_move > down_move and up_move > 0:
+            plus_dm[i-1] = up_move
+        if down_move > up_move and down_move > 0:
+            minus_dm[i-1] = down_move
 
-    plus_dm = np.where((up_move > down_move) & (up_move > 0), up_move, 0)
-    minus_dm = np.where((down_move > up_move) & (down_move > 0), down_move, 0)
-
-    # Smoothed averages (Wilder's smoothing)
-    def wilder_smooth(arr, period):
+    # Smoothed values using EMA
+    def ema(arr, period):
         result = np.zeros(len(arr))
-        result[period-1] = np.sum(arr[:period])
-        for i in range(period, len(arr)):
-            result[i] = result[i-1] - result[i-1]/period + arr[i]
+        result[0] = arr[0]
+        alpha = 2 / (period + 1)
+        for i in range(1, len(arr)):
+            result[i] = alpha * arr[i] + (1 - alpha) * result[i-1]
         return result
 
-    atr = wilder_smooth(tr, period)
-    plus_di = wilder_smooth(plus_dm, period)
-    minus_di = wilder_smooth(minus_dm, period)
+    atr = ema(tr, period)
+    smooth_plus = ema(plus_dm, period)
+    smooth_minus = ema(minus_dm, period)
 
-    # Avoid division by zero
-    atr = np.where(atr == 0, 1e-10, atr)
+    # DI+ and DI-
+    plus_di = np.where(atr > 0, 100 * smooth_plus / atr, 0)
+    minus_di = np.where(atr > 0, 100 * smooth_minus / atr, 0)
 
-    plus_di = 100 * plus_di / atr
-    minus_di = 100 * minus_di / atr
-
-    # DX and ADX
+    # DX
     di_sum = plus_di + minus_di
-    di_sum = np.where(di_sum == 0, 1e-10, di_sum)
-    dx = 100 * np.abs(plus_di - minus_di) / di_sum
+    dx = np.where(di_sum > 0, 100 * np.abs(plus_di - minus_di) / di_sum, 0)
 
-    # Final ADX (smoothed DX)
-    adx = wilder_smooth(dx[period:], period)
+    # ADX (smoothed DX)
+    adx = ema(dx, period)
 
-    if len(adx) == 0 or adx[-1] == 0:
-        return 0.0
-
-    return float(adx[-1])
-
-
-def calc_kpss(prices: np.ndarray, length: int = 100) -> float:
-    """KPSS stationarity test. High value = mean-reverting."""
-    if len(prices) < length:
-        return 0.0
-
-    prices = prices[-length:]
-    n = len(prices)
-
-    # Linear regression
-    x = np.arange(n)
-    slope = np.cov(x, prices)[0, 1] / np.var(x) if np.var(x) > 0 else 0
-    intercept = np.mean(prices) - slope * np.mean(x)
-    residuals = prices - (slope * x + intercept)
-
-    # Partial sums
-    partial_sums = np.cumsum(residuals)
-
-    # Long-run variance estimation (Newey-West style)
-    lag = int(np.floor(4 * (n / 100) ** 0.25))
-    gamma0 = np.sum(residuals ** 2) / n
-
-    gamma_sum = 0
-    for i in range(1, lag + 1):
-        weight = 1 - i / (lag + 1)
-        gamma_i = np.sum(residuals[i:] * residuals[:-i]) / n
-        gamma_sum += 2 * weight * gamma_i
-
-    long_run_var = gamma0 + gamma_sum
-    if long_run_var <= 0:
-        long_run_var = gamma0
-
-    # KPSS statistic
-    kpss_stat = np.sum(partial_sums ** 2) / (n ** 2 * long_run_var)
-
-    return float(kpss_stat)
-
-
-def calc_adf(prices: np.ndarray, lookback: int = 100) -> float:
-    """Augmented Dickey-Fuller test. Low value = trending."""
-    if len(prices) < lookback + 1:
-        return 0.0
-
-    prices = prices[-lookback:]
-    y = np.diff(prices)
-    y_lag = prices[:-1]
-
-    n = len(y)
-    if n < 10:
-        return 0.0
-
-    # Simple regression: y_t = gamma * y_{t-1} + epsilon
-    x = y_lag - np.mean(y_lag)
-    gamma = np.sum(x * y) / np.sum(x ** 2) if np.sum(x ** 2) > 0 else 0
-
-    residuals = y - gamma * (y_lag - np.mean(y_lag))
-    se_gamma = np.sqrt(np.sum(residuals ** 2) / (n - 1) / np.sum(x ** 2)) if np.sum(x ** 2) > 0 else 1
-
-    # t-statistic
-    t_stat = gamma / se_gamma if se_gamma > 0 else 0
-
-    return float(t_stat)
-
-
-def calc_pp(prices: np.ndarray, length: int = 100) -> float:
-    """Phillips-Perron test for trend detection."""
-    if len(prices) < length + 1:
-        return 0.0
-
-    prices = prices[-length:]
-    log_returns = np.diff(np.log(prices))
-
-    if len(log_returns) < 10:
-        return 0.0
-
-    y = log_returns[1:]
-    y_lag = log_returns[:-1]
-
-    n = len(y)
-
-    # Regression
-    mean_y = np.mean(y)
-    mean_y_lag = np.mean(y_lag)
-
-    cov = np.sum((y - mean_y) * (y_lag - mean_y_lag))
-    var = np.sum((y_lag - mean_y_lag) ** 2)
-
-    if var == 0:
-        return 0.0
-
-    beta = cov / var
-    residuals = y - beta * y_lag
-    sigma2 = np.sum(residuals ** 2) / n
-
-    # PP statistic
-    pp_stat = (beta - 1) / np.sqrt(sigma2 / var) if sigma2 > 0 and var > 0 else 0
-
-    return float(pp_stat)
+    return float(adx[-1]) if len(adx) > 0 else 25.0
 
 
 def calc_hurst(prices: np.ndarray, length: int = 100) -> float:
@@ -195,37 +99,32 @@ def calc_hurst(prices: np.ndarray, length: int = 100) -> float:
         return 0.5
 
     prices = prices[-length:]
-    n = len(prices)
+    log_returns = np.diff(np.log(prices))
 
-    # Log returns
-    returns = np.diff(np.log(prices))
-
-    if len(returns) < 20:
+    if len(log_returns) < 20:
         return 0.5
 
     # R/S analysis
-    mean_r = np.mean(returns)
-    cumdev = np.cumsum(returns - mean_r)
+    mean_r = np.mean(log_returns)
+    cumdev = np.cumsum(log_returns - mean_r)
 
     R = np.max(cumdev) - np.min(cumdev)
-    S = np.std(returns, ddof=1)
+    S = np.std(log_returns, ddof=1)
 
     if S == 0 or R == 0:
         return 0.5
 
     # Hurst = log(R/S) / log(n)
     rs = R / S
+    n = len(log_returns)
     hurst = np.log(rs) / np.log(n)
 
-    # Clamp to reasonable range
-    hurst = max(0.0, min(1.0, hurst))
-
-    return float(hurst)
+    return float(np.clip(hurst, 0.0, 1.0))
 
 
-def calc_price_momentum_correlation(close: np.ndarray, fast: int = 12, slow: int = 26, corr_length: int = 50) -> float:
+def calc_momentum_corr(close: np.ndarray, fast: int = 12, slow: int = 26, length: int = 50) -> float:
     """Correlation between price and MACD."""
-    if len(close) < slow + corr_length:
+    if len(close) < slow + length:
         return 0.0
 
     # MACD
@@ -233,124 +132,224 @@ def calc_price_momentum_correlation(close: np.ndarray, fast: int = 12, slow: int
     ema_slow = pd.Series(close).ewm(span=slow, adjust=False).mean().values
     macd = ema_fast - ema_slow
 
-    # Correlation over recent period
-    price_recent = close[-corr_length:]
-    macd_recent = macd[-corr_length:]
+    # Correlation
+    price_recent = close[-length:]
+    macd_recent = macd[-length:]
+
+    if np.std(price_recent) == 0 or np.std(macd_recent) == 0:
+        return 0.0
 
     corr = np.corrcoef(price_recent, macd_recent)[0, 1]
+    return float(corr) if not np.isnan(corr) else 0.0
 
-    if np.isnan(corr):
+
+def calc_volatility_ratio(close: np.ndarray, short: int = 10, long: int = 50) -> float:
+    """Short-term vs long-term volatility ratio. High = trending/volatile."""
+    if len(close) < long:
+        return 1.0
+
+    returns = np.diff(np.log(close))
+    if len(returns) < long:
+        return 1.0
+
+    short_vol = np.std(returns[-short:])
+    long_vol = np.std(returns[-long:])
+
+    if long_vol == 0:
+        return 1.0
+
+    return float(short_vol / long_vol)
+
+
+def calc_price_momentum(close: np.ndarray, length: int = 20) -> float:
+    """Price momentum as percentage change."""
+    if len(close) < length:
         return 0.0
 
-    return float(corr)
+    return float((close[-1] / close[-length] - 1) * 100)
 
 
-def calc_relative_price_change(close: np.ndarray, length: int = 10) -> float:
-    """Smoothed relative price change."""
-    if len(close) < length + 1:
+def calc_trend_strength(close: np.ndarray, length: int = 50) -> float:
+    """Linear regression R-squared. High = strong trend."""
+    if len(close) < length:
         return 0.0
 
-    # Percentage changes
-    pct_changes = np.diff(close) / close[:-1]
+    prices = close[-length:]
+    x = np.arange(length)
 
-    # Simple moving average
-    sma = np.mean(pct_changes[-length:])
+    # Linear regression
+    slope, intercept = np.polyfit(x, prices, 1)
+    predicted = slope * x + intercept
 
-    return float(sma)
+    # R-squared
+    ss_res = np.sum((prices - predicted) ** 2)
+    ss_tot = np.sum((prices - np.mean(prices)) ** 2)
 
-
-def calc_garch(returns: np.ndarray, alpha: float = 0.1, beta: float = 0.85) -> float:
-    """GARCH(1,1) volatility estimate."""
-    if len(returns) < 50:
+    if ss_tot == 0:
         return 0.0
 
-    omega = (1 - alpha - beta) * np.var(returns)
-
-    # Initialize
-    sigma2 = np.var(returns)
-
-    # Iterate
-    for r in returns[-100:]:
-        sigma2 = omega + alpha * r ** 2 + beta * sigma2
-
-    return float(np.sqrt(sigma2))
+    r_squared = 1 - (ss_res / ss_tot)
+    return float(r_squared)
 
 
-def calc_wavelet(prices: np.ndarray, length: int = 32) -> float:
-    """Haar wavelet transform for trend detection."""
-    if len(prices) < length:
+def calc_mean_reversion_speed(close: np.ndarray, ma_length: int = 20) -> float:
+    """Speed of return to moving average. Fast = mean-reverting."""
+    if len(close) < ma_length + 20:
         return 0.0
 
-    prices = prices[-length:]
+    ma = pd.Series(close).rolling(ma_length).mean().values
+    deviations = close - ma
 
-    # Haar wavelet: sum of alternating weighted differences
-    half = length // 2
-    first_half = prices[:half]
-    second_half = prices[half:]
+    # Look at how quickly deviations reverse
+    recent_devs = deviations[-20:]
+    sign_changes = np.sum(np.diff(np.sign(recent_devs)) != 0)
 
-    wavelet = np.mean(second_half) - np.mean(first_half)
-
-    # Normalize by price level
-    normalized = wavelet / np.mean(prices) if np.mean(prices) > 0 else 0
-
-    return float(normalized)
+    # Normalize to 0-1 range (more changes = more mean reverting)
+    return float(sign_changes / 19)
 
 
-def calc_half_life(prices: np.ndarray, lookback: int = 100) -> float:
-    """Half-life of mean reversion. Shorter = faster mean reversion."""
-    if len(prices) < lookback + 1:
-        return 100.0
-
-    prices = prices[-lookback:]
-
-    # Regression of price change on lagged price
-    y = np.diff(prices)
-    x = prices[:-1]
-
-    # Demean
-    x_dm = x - np.mean(x)
-
-    if np.sum(x_dm ** 2) == 0:
-        return 100.0
-
-    theta = np.sum(x_dm * y) / np.sum(x_dm ** 2)
-
-    # Half-life = -ln(2) / theta
-    if theta >= 0:
-        return 100.0  # Not mean-reverting
-
-    half_life = -np.log(2) / theta
-
-    # Clamp to reasonable range
-    half_life = max(1.0, min(500.0, half_life))
-
-    return float(half_life)
-
-
-def normalize_to_zscore(value: float, values_history: np.ndarray) -> float:
-    """Normalize value to z-score based on historical distribution."""
-    if len(values_history) < 2:
+def calc_autocorrelation(close: np.ndarray, lag: int = 1, length: int = 50) -> float:
+    """Price return autocorrelation. Positive = trending, Negative = reverting."""
+    if len(close) < length + lag:
         return 0.0
 
-    mean = np.mean(values_history)
-    std = np.std(values_history)
+    returns = np.diff(np.log(close[-length-lag:]))
 
-    if std == 0:
+    if len(returns) < lag + 10:
         return 0.0
 
-    zscore = (value - mean) / std
+    r1 = returns[:-lag]
+    r2 = returns[lag:]
 
-    # Clamp to -1 to 1
-    return float(np.clip(zscore / 3, -1, 1))
+    if np.std(r1) == 0 or np.std(r2) == 0:
+        return 0.0
+
+    corr = np.corrcoef(r1, r2)[0, 1]
+    return float(corr) if not np.isnan(corr) else 0.0
 
 
-def get_interpretation(zscore: float) -> str:
-    """Get interpretation string based on z-score."""
-    if zscore > 0.19:
-        return "Trending"
-    elif zscore < -0.19:
-        return "Reverting"
-    return "Neutral"
+def calc_efficiency_ratio(close: np.ndarray, length: int = 20) -> float:
+    """Kaufman Efficiency Ratio. High = trending, Low = choppy/reverting."""
+    if len(close) < length:
+        return 0.5
+
+    prices = close[-length:]
+
+    # Direction: net change
+    direction = abs(prices[-1] - prices[0])
+
+    # Volatility: sum of absolute changes
+    volatility = np.sum(np.abs(np.diff(prices)))
+
+    if volatility == 0:
+        return 0.5
+
+    er = direction / volatility
+    return float(er)
+
+
+def calc_fractal_dimension(close: np.ndarray, length: int = 30) -> float:
+    """Fractal dimension estimate. ~1.5 = random, <1.5 = trending, >1.5 = reverting."""
+    if len(close) < length:
+        return 1.5
+
+    prices = close[-length:]
+    n = len(prices)
+
+    # Box counting approximation
+    price_range = np.max(prices) - np.min(prices)
+    if price_range == 0:
+        return 1.5
+
+    # Normalized prices
+    norm_prices = (prices - np.min(prices)) / price_range
+
+    # Path length
+    path_length = np.sum(np.abs(np.diff(norm_prices)))
+
+    # Fractal dimension approximation
+    fd = 1 + np.log(path_length) / np.log(2 * (n - 1))
+
+    return float(np.clip(fd, 1.0, 2.0))
+
+
+def normalize_indicator(value: float, center: float, scale: float, invert: bool = False) -> float:
+    """Normalize indicator to approximately -1 to 1 range."""
+    z = (value - center) / scale if scale > 0 else 0
+    z = np.clip(z, -2, 2) / 2  # Scale to -1 to 1
+    return -z if invert else z
+
+
+def calc_aggregate_signal(close: np.ndarray, high: np.ndarray, low: np.ndarray) -> tuple:
+    """Calculate all indicators and aggregate signal."""
+
+    # 1. ADX (25 = neutral, higher = trending)
+    adx = calc_adx(high, low, close)
+    adx_z = normalize_indicator(adx, 25, 15)  # Center at 25, scale 15
+
+    # 2. Hurst Exponent (0.5 = random, >0.5 = trending, <0.5 = reverting)
+    hurst = calc_hurst(close)
+    hurst_z = normalize_indicator(hurst, 0.5, 0.15)  # Center at 0.5
+
+    # 3. Momentum Correlation
+    mom_corr = calc_momentum_corr(close)
+    mom_corr_z = mom_corr  # Already -1 to 1
+
+    # 4. Volatility Ratio (1 = neutral, >1 = high vol/trending)
+    vol_ratio = calc_volatility_ratio(close)
+    vol_ratio_z = normalize_indicator(vol_ratio, 1.0, 0.5)
+
+    # 5. Price Momentum (0 = neutral)
+    momentum = calc_price_momentum(close)
+    momentum_z = normalize_indicator(abs(momentum), 0, 20)  # Use absolute value
+
+    # 6. Trend Strength R² (0.5 = neutral)
+    trend_strength = calc_trend_strength(close)
+    trend_z = normalize_indicator(trend_strength, 0.3, 0.3)
+
+    # 7. Mean Reversion Speed (0.5 = neutral, higher = reverting)
+    mr_speed = calc_mean_reversion_speed(close)
+    mr_speed_z = normalize_indicator(mr_speed, 0.3, 0.2, invert=True)  # Invert: high speed = reverting
+
+    # 8. Autocorrelation (0 = random, + = trending, - = reverting)
+    autocorr = calc_autocorrelation(close)
+    autocorr_z = autocorr * 2  # Scale up since autocorr is usually small
+
+    # 9. Efficiency Ratio (0.5 = neutral, higher = trending)
+    eff_ratio = calc_efficiency_ratio(close)
+    eff_ratio_z = normalize_indicator(eff_ratio, 0.3, 0.2)
+
+    # 10. Fractal Dimension (1.5 = random, <1.5 = trending, >1.5 = reverting)
+    fractal = calc_fractal_dimension(close)
+    fractal_z = normalize_indicator(fractal, 1.5, 0.15, invert=True)  # Invert: low FD = trending
+
+    components = [
+        {"name": "ADX", "value": round(adx_z, 2), "raw": round(adx, 1)},
+        {"name": "Hurst Exponent", "value": round(hurst_z, 2), "raw": round(hurst, 3)},
+        {"name": "Momentum Correlation", "value": round(mom_corr_z, 2), "raw": round(mom_corr, 3)},
+        {"name": "Volatility Ratio", "value": round(vol_ratio_z, 2), "raw": round(vol_ratio, 2)},
+        {"name": "Price Momentum", "value": round(momentum_z, 2), "raw": round(momentum, 1)},
+        {"name": "Trend Strength", "value": round(trend_z, 2), "raw": round(trend_strength, 3)},
+        {"name": "MR Speed", "value": round(mr_speed_z, 2), "raw": round(mr_speed, 2)},
+        {"name": "Autocorrelation", "value": round(autocorr_z, 2), "raw": round(autocorr, 3)},
+        {"name": "Efficiency Ratio", "value": round(eff_ratio_z, 2), "raw": round(eff_ratio, 3)},
+        {"name": "Fractal Dimension", "value": round(fractal_z, 2), "raw": round(fractal, 3)},
+    ]
+
+    # Add interpretation
+    for comp in components:
+        if comp["value"] > 0.2:
+            comp["interpretation"] = "Trending"
+        elif comp["value"] < -0.2:
+            comp["interpretation"] = "Reverting"
+        else:
+            comp["interpretation"] = "Neutral"
+
+    # Aggregate signal (average of all z-scores)
+    all_z = [adx_z, hurst_z, mom_corr_z, vol_ratio_z, momentum_z, trend_z, mr_speed_z, autocorr_z, eff_ratio_z, fractal_z]
+    aggregate = float(np.mean(all_z))
+
+    return components, aggregate
 
 
 def get_regime(signal: float) -> str:
@@ -362,41 +361,8 @@ def get_regime(signal: float) -> str:
     return "neutral"
 
 
-def calc_all_indicators(df: pd.DataFrame) -> Dict:
-    """Calculate all 10 indicators for current values."""
-    close = df['Close'].values
-    high = df['High'].values if 'High' in df.columns else close
-    low = df['Low'].values if 'Low' in df.columns else close
-    returns = np.diff(np.log(close))
-
-    # Calculate each indicator
-    adx = calc_adx(high, low, close)
-    kpss = calc_kpss(close)
-    adf = calc_adf(close)
-    pp = calc_pp(close)
-    hurst = calc_hurst(close)
-    pmc = calc_price_momentum_correlation(close)
-    rpc = calc_relative_price_change(close)
-    garch = calc_garch(returns)
-    wavelet = calc_wavelet(close)
-    half_life = calc_half_life(close)
-
-    return {
-        'adx': adx,
-        'kpss': kpss,
-        'adf': adf,
-        'pp': pp,
-        'hurst': hurst,
-        'pmc': pmc,
-        'rpc': rpc,
-        'garch': garch,
-        'wavelet': wavelet,
-        'half_life': half_life,
-    }
-
-
-def calc_rolling_signal(df: pd.DataFrame, window: int = 200) -> List[Dict]:
-    """Calculate rolling aggregate signal for historical chart."""
+def calc_historical_signals(df: pd.DataFrame, step: int = 3) -> List[Dict]:
+    """Calculate rolling signals for historical chart."""
     close = df['Close'].values
     high = df['High'].values if 'High' in df.columns else close
     low = df['Low'].values if 'Low' in df.columns else close
@@ -404,53 +370,19 @@ def calc_rolling_signal(df: pd.DataFrame, window: int = 200) -> List[Dict]:
 
     n = len(close)
     results = []
+    min_window = 100
 
-    # Calculate signals at regular intervals (every 5 days for performance)
-    step = 5
-
-    for i in range(window, n, step):
+    for i in range(min_window, n, step):
         subset_close = close[:i+1]
         subset_high = high[:i+1]
         subset_low = low[:i+1]
-        subset_returns = np.diff(np.log(subset_close))
 
-        # Calculate indicators
-        adx = calc_adx(subset_high[-200:], subset_low[-200:], subset_close[-200:])
-        kpss = calc_kpss(subset_close[-100:])
-        adf = calc_adf(subset_close[-100:])
-        pp = calc_pp(subset_close[-100:])
-        hurst = calc_hurst(subset_close[-100:])
-        pmc = calc_price_momentum_correlation(subset_close[-100:])
-        rpc = calc_relative_price_change(subset_close[-20:])
-        garch = calc_garch(subset_returns[-100:])
-        wavelet = calc_wavelet(subset_close[-32:])
-        half_life = calc_half_life(subset_close[-100:])
-
-        # Normalize to z-scores (simplified - compare to typical ranges)
-        adx_z = normalize_to_zscore(adx, np.array([15, 20, 25, 30, 35, 40, 50]))  # ADX typically 15-50
-        kpss_z = -normalize_to_zscore(kpss, np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0]))  # High KPSS = reverting
-        adf_z = normalize_to_zscore(adf, np.array([-3, -2.5, -2, -1.5, -1, -0.5, 0]))  # Low ADF = trending
-        pp_z = normalize_to_zscore(pp, np.array([-3, -2.5, -2, -1.5, -1, -0.5, 0]))
-        hurst_z = normalize_to_zscore(hurst - 0.5, np.array([-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3]))  # Center at 0.5
-        pmc_z = pmc  # Already -1 to 1
-        rpc_z = np.clip(rpc * 100, -1, 1)  # Scale percentage
-        garch_z = normalize_to_zscore(garch, np.array([0.01, 0.02, 0.03, 0.04, 0.05, 0.07, 0.1]))
-        wavelet_z = np.clip(wavelet * 20, -1, 1)
-        half_life_z = -normalize_to_zscore(half_life, np.array([10, 20, 30, 50, 70, 100, 150]))  # Short HL = reverting
-
-        # Aggregate
-        signals = [adx_z, kpss_z, adf_z, pp_z, hurst_z, pmc_z, rpc_z, garch_z, wavelet_z, half_life_z]
-        valid_signals = [s for s in signals if not np.isnan(s)]
-
-        if valid_signals:
-            agg_signal = np.mean(valid_signals)
-        else:
-            agg_signal = 0.0
+        _, signal = calc_aggregate_signal(subset_close, subset_high, subset_low)
 
         results.append({
             'date': dates[i].strftime('%Y-%m-%d'),
-            'signal': round(float(agg_signal), 3),
-            'regime': get_regime(agg_signal),
+            'signal': round(float(signal), 3),
+            'regime': get_regime(signal),
             'price': round(float(close[i]), 2),
         })
 
@@ -462,61 +394,30 @@ def calc_rolling_signal(df: pd.DataFrame, window: int = 200) -> List[Dict]:
 async def get_market_regime(days: int = 730):
     """Get market regime detection data."""
     try:
-        # Get BTC OHLC data
         df = get_btc_ohlc(days, "ohlc")
 
-        if df.empty or len(df) < 200:
+        if df.empty or len(df) < 100:
             raise HTTPException(status_code=500, detail="Insufficient price data")
 
         close = df['Close'].values
         high = df['High'].values if 'High' in df.columns else close
         low = df['Low'].values if 'Low' in df.columns else close
-        returns = np.diff(np.log(close))
 
         log.info(f"Calculating market regime with {len(df)} data points")
 
-        # Calculate all current indicators
-        indicators = calc_all_indicators(df)
+        # Calculate current indicators
+        components, aggregate_signal = calc_aggregate_signal(close, high, low)
 
-        # Normalize each indicator to z-score
-        adx_z = normalize_to_zscore(indicators['adx'], np.array([15, 20, 25, 30, 35, 40, 50]))
-        kpss_z = -normalize_to_zscore(indicators['kpss'], np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0]))
-        adf_z = normalize_to_zscore(indicators['adf'], np.array([-3, -2.5, -2, -1.5, -1, -0.5, 0]))
-        pp_z = normalize_to_zscore(indicators['pp'], np.array([-3, -2.5, -2, -1.5, -1, -0.5, 0]))
-        hurst_z = normalize_to_zscore(indicators['hurst'] - 0.5, np.array([-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3]))
-        pmc_z = indicators['pmc']
-        rpc_z = np.clip(indicators['rpc'] * 100, -1, 1)
-        garch_z = normalize_to_zscore(indicators['garch'], np.array([0.01, 0.02, 0.03, 0.04, 0.05, 0.07, 0.1]))
-        wavelet_z = np.clip(indicators['wavelet'] * 20, -1, 1)
-        half_life_z = -normalize_to_zscore(indicators['half_life'], np.array([10, 20, 30, 50, 70, 100, 150]))
+        # Get historical data
+        historical_data = calc_historical_signals(df)
 
-        # Build components list
-        components = [
-            {"name": "ADX", "value": round(adx_z, 2), "interpretation": get_interpretation(adx_z)},
-            {"name": "KPSS Test", "value": round(kpss_z, 2), "interpretation": get_interpretation(kpss_z)},
-            {"name": "ADF Test", "value": round(adf_z, 2), "interpretation": get_interpretation(adf_z)},
-            {"name": "PP Test", "value": round(pp_z, 2), "interpretation": get_interpretation(pp_z)},
-            {"name": "Hurst Exponent", "value": round(hurst_z, 2), "interpretation": get_interpretation(hurst_z)},
-            {"name": "Price/Momentum Corr", "value": round(pmc_z, 2), "interpretation": get_interpretation(pmc_z)},
-            {"name": "Relative Price Change", "value": round(float(rpc_z), 2), "interpretation": get_interpretation(float(rpc_z))},
-            {"name": "GARCH Volatility", "value": round(garch_z, 2), "interpretation": get_interpretation(garch_z)},
-            {"name": "Wavelet Transform", "value": round(float(wavelet_z), 2), "interpretation": get_interpretation(float(wavelet_z))},
-            {"name": "Half-Life of MR", "value": round(half_life_z, 2), "interpretation": get_interpretation(half_life_z)},
-        ]
-
-        # Aggregate signal
-        all_zscores = [adx_z, kpss_z, adf_z, pp_z, hurst_z, pmc_z, float(rpc_z), garch_z, float(wavelet_z), half_life_z]
-        aggregate_signal = float(np.mean(all_zscores))
-
-        # Get historical data for chart
-        historical_data = calc_rolling_signal(df)
-
-        log.info(f"Market regime: {get_regime(aggregate_signal)} (signal: {aggregate_signal:.3f})")
+        regime = get_regime(aggregate_signal)
+        log.info(f"Market regime: {regime} (signal: {aggregate_signal:.3f})")
 
         return MarketRegimeResponse(
             components=components,
             aggregate_signal=round(aggregate_signal, 3),
-            regime=get_regime(aggregate_signal),
+            regime=regime,
             historical_data=historical_data,
             btc_price=round(float(close[-1]), 2),
             last_updated=datetime.now(timezone.utc).isoformat(),

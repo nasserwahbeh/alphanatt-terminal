@@ -1,13 +1,25 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Activity, RefreshCw, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
+import {
+    Line,
+    XAxis,
+    YAxis,
+    Tooltip,
+    ResponsiveContainer,
+    ReferenceLine,
+    Area,
+    ComposedChart,
+    ReferenceArea,
+} from "recharts";
 
 interface ComponentData {
     name: string;
     value: number;
+    raw: number;
     interpretation: string;
 }
 
@@ -34,12 +46,14 @@ const COLORS = {
     neutral: "#666666",
 };
 
+// Thresholds
+const TREND_THRESHOLD = 0.25;
+const REVERT_THRESHOLD = -0.25;
+
 export default function MarketRegimeChart() {
     const [data, setData] = useState<MarketRegimeData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const plotContainerRef = useRef<HTMLDivElement>(null);
-    const [chartKey, setChartKey] = useState(0);
 
     const fetchData = async () => {
         setLoading(true);
@@ -48,7 +62,6 @@ export default function MarketRegimeChart() {
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
             const json = await res.json();
             setData(json);
-            setChartKey(prev => prev + 1);
             setError(null);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unknown error");
@@ -61,109 +74,23 @@ export default function MarketRegimeChart() {
         fetchData();
     }, []);
 
-    // Render Plotly chart
-    useEffect(() => {
-        if (!data || !data.historical_data.length) return;
+    // Y-axis range for signal
+    const Y_MIN = -1;
+    const Y_MAX = 1;
+    const Y_RANGE = Y_MAX - Y_MIN;
 
-        const timeoutId = setTimeout(async () => {
-            const container = plotContainerRef.current;
-            if (!container) return;
+    // Process chart data
+    const chartData = useMemo(() => {
+        if (!data) return [];
+        return data.historical_data.map((point) => ({
+            date: point.date,
+            signal: point.signal,
+            price: point.price,
+        }));
+    }, [data]);
 
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const Plotly = await import('plotly.js-dist-min' as any);
-            Plotly.purge(container);
-
-            const dates = data.historical_data.map(d => d.date);
-            const signals = data.historical_data.map(d => d.signal);
-            const colors = data.historical_data.map(d => {
-                if (d.regime === "trending") return COLORS.trending;
-                if (d.regime === "mean_reverting") return COLORS.mean_reverting;
-                return COLORS.neutral;
-            });
-
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const traces: any[] = [
-                {
-                    type: 'bar',
-                    x: dates,
-                    y: signals,
-                    marker: {
-                        color: colors,
-                    },
-                    hovertemplate: '<b>%{x}</b><br>Signal: %{y:.3f}<extra></extra>',
-                },
-            ];
-
-            const layout = {
-                height: 300,
-                paper_bgcolor: 'rgb(0, 0, 0)',
-                plot_bgcolor: 'rgb(0, 0, 0)',
-                margin: { l: 50, r: 20, t: 20, b: 40 },
-                showlegend: false,
-                xaxis: {
-                    showgrid: false,
-                    showline: true,
-                    linecolor: 'rgba(255,255,255,0.1)',
-                    tickfont: { color: '#64748b', size: 10 },
-                    tickangle: -45,
-                },
-                yaxis: {
-                    showgrid: true,
-                    gridcolor: 'rgba(100, 116, 139, 0.1)',
-                    showline: false,
-                    tickfont: { color: '#94a3b8', size: 10 },
-                    range: [-1.1, 1.1],
-                    zeroline: true,
-                    zerolinecolor: 'rgba(255, 255, 255, 0.3)',
-                    zerolinewidth: 1,
-                },
-                shapes: [
-                    // Trend threshold line
-                    {
-                        type: 'line',
-                        x0: dates[0],
-                        x1: dates[dates.length - 1],
-                        y0: 0.19,
-                        y1: 0.19,
-                        line: { color: COLORS.trending, width: 1, dash: 'dot' },
-                    },
-                    // Revert threshold line
-                    {
-                        type: 'line',
-                        x0: dates[0],
-                        x1: dates[dates.length - 1],
-                        y0: -0.19,
-                        y1: -0.19,
-                        line: { color: COLORS.mean_reverting, width: 1, dash: 'dot' },
-                    },
-                ],
-                annotations: [
-                    {
-                        text: 'AlphaNatt',
-                        xref: 'paper',
-                        yref: 'paper',
-                        x: 0.5,
-                        y: 0.5,
-                        showarrow: false,
-                        font: { size: 60, color: 'rgba(255, 255, 255, 0.03)' },
-                    },
-                ],
-            };
-
-            Plotly.newPlot(container, traces, layout, { displayModeBar: false });
-        }, 50);
-
-        return () => {
-            clearTimeout(timeoutId);
-            const container = plotContainerRef.current;
-            if (container) {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                import('plotly.js-dist-min' as any).then((Plotly) => {
-                    Plotly.purge(container);
-                });
-            }
-        };
-    }, [data, chartKey]);
+    // Calculate gradient stop percentage from y-value
+    const yToPercent = (y: number) => ((Y_MAX - y) / Y_RANGE) * 100;
 
     const getRegimeIcon = (regime: string) => {
         if (regime === "trending") return <TrendingUp className="w-5 h-5" />;
@@ -174,6 +101,12 @@ export default function MarketRegimeChart() {
     const getRegimeColor = (regime: string) => {
         if (regime === "trending") return COLORS.trending;
         if (regime === "mean_reverting") return COLORS.mean_reverting;
+        return COLORS.neutral;
+    };
+
+    const getSignalColor = (signal: number) => {
+        if (signal > TREND_THRESHOLD) return COLORS.trending;
+        if (signal < REVERT_THRESHOLD) return COLORS.mean_reverting;
         return COLORS.neutral;
     };
 
@@ -189,6 +122,58 @@ export default function MarketRegimeChart() {
         return COLORS.neutral;
     };
 
+    // Custom tooltip
+    const CustomTooltip = ({ active, payload, label }: any) => {
+        if (active && payload && payload.length) {
+            const signal = payload.find((p: any) => p.dataKey === "signal")?.value;
+            const price = payload.find((p: any) => p.dataKey === "price")?.value;
+            const signalColor = getSignalColor(signal || 0);
+            const regimeName = signal > TREND_THRESHOLD ? "Trending" : signal < REVERT_THRESHOLD ? "Mean Reverting" : "Neutral";
+
+            return (
+                <div className="bg-black/95 border border-white/20 rounded-lg p-3 backdrop-blur-sm shadow-xl">
+                    <p className="text-[10px] text-white/60 mb-2">{label}</p>
+                    <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-4">
+                            <span className="text-xs text-white/60">Signal:</span>
+                            <span className="text-sm font-bold" style={{ color: signalColor }}>
+                                {signal?.toFixed(3)}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                            <span className="text-xs text-white/60">Regime:</span>
+                            <span className="text-xs font-semibold" style={{ color: signalColor }}>
+                                {regimeName}
+                            </span>
+                        </div>
+                        {price && (
+                            <div className="flex items-center justify-between gap-4 pt-1 border-t border-white/10">
+                                <span className="text-xs text-white/60">BTC:</span>
+                                <span className="text-sm font-semibold text-white">
+                                    ${price.toLocaleString()}
+                                </span>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+        return null;
+    };
+
+    // Y-axis ticks
+    const yAxisTicks = [-1, -0.5, 0, 0.5, 1];
+
+    // Custom left y-axis tick
+    const CustomYAxisTick = ({ x, y, payload }: any) => {
+        const value = payload.value;
+        return (
+            <text x={x} y={y} dy={4} textAnchor="end" fill="#ffffff" fontSize={9}>
+                {value.toFixed(1)}
+            </text>
+        );
+    };
+
     return (
         <div className="p-3 lg:p-4 min-h-full pb-24">
             {/* Header */}
@@ -196,7 +181,7 @@ export default function MarketRegimeChart() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
-                className="mb-4"
+                className="mb-2"
             >
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -225,15 +210,17 @@ export default function MarketRegimeChart() {
 
             {/* Loading */}
             {loading && !data && (
-                <div className="glass-card p-8 text-center">
-                    <div className="animate-pulse text-2xl mb-2">📊</div>
-                    <p className="text-slate-400 text-sm">Calculating Market Regime...</p>
+                <div className="glass-card p-8 text-center flex items-center justify-center" style={{ height: "calc(100vh - 220px)", minHeight: "400px" }}>
+                    <div>
+                        <div className="animate-pulse text-2xl mb-2">📊</div>
+                        <p className="text-slate-400 text-sm">Calculating Market Regime...</p>
+                    </div>
                 </div>
             )}
 
             {/* Error */}
             {error && (
-                <div className="glass-card p-3 border-red-500/30 mb-4 text-sm">
+                <div className="glass-card p-3 border-red-500/30 mb-2 text-sm">
                     <p className="text-red-400">Error: {error}</p>
                 </div>
             )}
@@ -241,21 +228,17 @@ export default function MarketRegimeChart() {
             {/* Main Content */}
             {data && (
                 <>
-                    {/* Signal Card */}
+                    {/* Compact Signal Card */}
                     <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.3, delay: 0.1 }}
-                        className="mb-4 p-4 rounded-xl border border-white/10"
-                        style={{
-                            backgroundColor: `${getRegimeColor(data.regime)}10`,
-                            borderColor: `${getRegimeColor(data.regime)}40`,
-                        }}
+                        className="glass-card p-2 mb-2"
                     >
                         <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-3">
                                 <div
-                                    className="w-12 h-12 rounded-xl flex items-center justify-center"
+                                    className="w-10 h-10 rounded-xl flex items-center justify-center"
                                     style={{ backgroundColor: `${getRegimeColor(data.regime)}20` }}
                                 >
                                     <span style={{ color: getRegimeColor(data.regime) }}>
@@ -263,11 +246,11 @@ export default function MarketRegimeChart() {
                                     </span>
                                 </div>
                                 <div>
-                                    <div className="text-[10px] uppercase tracking-wider text-slate-500">
+                                    <div className="text-[8px] uppercase tracking-wider text-slate-500">
                                         Current Regime
                                     </div>
                                     <div
-                                        className="text-2xl font-bold"
+                                        className="text-xl font-bold"
                                         style={{ color: getRegimeColor(data.regime) }}
                                     >
                                         {getRegimeLabel(data.regime)}
@@ -275,49 +258,214 @@ export default function MarketRegimeChart() {
                                 </div>
                             </div>
                             <div className="text-right">
-                                <div className="text-[10px] uppercase tracking-wider text-slate-500">
-                                    Aggregate Z-Score
+                                <div className="text-[8px] uppercase tracking-wider text-slate-500">
+                                    Aggregate Signal
                                 </div>
                                 <div
-                                    className="text-3xl font-bold"
+                                    className="text-2xl font-bold"
                                     style={{ color: getRegimeColor(data.regime) }}
                                 >
-                                    {data.aggregate_signal.toFixed(2)}
+                                    {data.aggregate_signal.toFixed(3)}
+                                </div>
+                                <div className="text-[8px] text-slate-500 mt-0.5">
+                                    BTC ${data.btc_price.toLocaleString()}
                                 </div>
                             </div>
                         </div>
                     </motion.div>
 
-                    {/* Stats Row */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3, delay: 0.15 }}
-                        className="grid grid-cols-3 gap-3 mb-4"
-                    >
-                        <div className="p-3 rounded-lg bg-black/30 border border-white/10">
-                            <div className="text-[9px] text-slate-500 uppercase">BTC Price</div>
-                            <div className="text-lg font-bold text-white">${data.btc_price.toLocaleString()}</div>
-                        </div>
-                        <div className="p-3 rounded-lg bg-black/30 border border-white/10">
-                            <div className="text-[9px] text-slate-500 uppercase">Trend Threshold</div>
-                            <div className="text-lg font-bold" style={{ color: COLORS.trending }}>&gt; 0.19</div>
-                        </div>
-                        <div className="p-3 rounded-lg bg-black/30 border border-white/10">
-                            <div className="text-[9px] text-slate-500 uppercase">Revert Threshold</div>
-                            <div className="text-lg font-bold" style={{ color: COLORS.mean_reverting }}>&lt; -0.19</div>
-                        </div>
-                    </motion.div>
+                    {/* Main Chart - VWAP Style */}
+                    {chartData.length > 0 && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.3, delay: 0.2 }}
+                            className="rounded-xl overflow-hidden border border-white/10 relative mb-4"
+                            style={{ backgroundColor: "#0d0d0d", height: "350px" }}
+                        >
+                            {/* Left Gradient Bar */}
+                            <div
+                                className="absolute top-[15px] bottom-[25px] w-[2px] z-20 rounded-sm"
+                                style={{
+                                    left: "80px",
+                                    background: `linear-gradient(to bottom, ${COLORS.trending} 0%, ${COLORS.trending} 37.5%, ${COLORS.neutral} 37.5%, ${COLORS.neutral} 62.5%, ${COLORS.mean_reverting} 62.5%, ${COLORS.mean_reverting} 100%)`
+                                }}
+                            />
+
+                            {/* AlphaNatt Watermark */}
+                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+                                <span className="text-[40px] font-bold text-white/[0.03] tracking-widest uppercase">
+                                    AlphaNatt
+                                </span>
+                            </div>
+
+                            <div className="h-full w-full">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <ComposedChart data={chartData} margin={{ top: 15, right: 55, bottom: 25, left: 35 }}>
+                                        <defs>
+                                            {/* Fill gradient - cyan top, gray middle, magenta bottom */}
+                                            <linearGradient id="regimeGradient" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset={`${yToPercent(1)}%`} stopColor={COLORS.trending} stopOpacity={0.5} />
+                                                <stop offset={`${yToPercent(TREND_THRESHOLD)}%`} stopColor={COLORS.trending} stopOpacity={0.4} />
+                                                <stop offset={`${yToPercent(TREND_THRESHOLD)}%`} stopColor={COLORS.neutral} stopOpacity={0.3} />
+                                                <stop offset={`${yToPercent(0)}%`} stopColor={COLORS.neutral} stopOpacity={0.2} />
+                                                <stop offset={`${yToPercent(REVERT_THRESHOLD)}%`} stopColor={COLORS.neutral} stopOpacity={0.3} />
+                                                <stop offset={`${yToPercent(REVERT_THRESHOLD)}%`} stopColor={COLORS.mean_reverting} stopOpacity={0.4} />
+                                                <stop offset={`${yToPercent(-1)}%`} stopColor={COLORS.mean_reverting} stopOpacity={0.5} />
+                                            </linearGradient>
+                                            {/* Stroke gradient */}
+                                            <linearGradient id="regimeStroke" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset={`${yToPercent(1)}%`} stopColor={COLORS.trending} />
+                                                <stop offset={`${yToPercent(TREND_THRESHOLD)}%`} stopColor={COLORS.trending} />
+                                                <stop offset={`${yToPercent(0)}%`} stopColor={COLORS.neutral} />
+                                                <stop offset={`${yToPercent(REVERT_THRESHOLD)}%`} stopColor={COLORS.mean_reverting} />
+                                                <stop offset={`${yToPercent(-1)}%`} stopColor={COLORS.mean_reverting} />
+                                            </linearGradient>
+                                        </defs>
+
+                                        {/* Background Zone Bands */}
+                                        <ReferenceArea
+                                            yAxisId="left"
+                                            y1={TREND_THRESHOLD}
+                                            y2={1}
+                                            fill={COLORS.trending}
+                                            fillOpacity={0.08}
+                                        />
+                                        <ReferenceArea
+                                            yAxisId="left"
+                                            y1={-1}
+                                            y2={REVERT_THRESHOLD}
+                                            fill={COLORS.mean_reverting}
+                                            fillOpacity={0.08}
+                                        />
+
+                                        {/* X-Axis */}
+                                        <XAxis
+                                            dataKey="date"
+                                            stroke="#444"
+                                            fontSize={9}
+                                            tickFormatter={(value) => {
+                                                const date = new Date(value);
+                                                const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+                                                return months[date.getMonth()];
+                                            }}
+                                            interval={Math.floor(chartData.length / 12)}
+                                            axisLine={{ stroke: "#333" }}
+                                            tickLine={{ stroke: "#333" }}
+                                            tick={{ fill: "#888" }}
+                                            height={25}
+                                        />
+
+                                        {/* Left Y-Axis - Signal */}
+                                        <YAxis
+                                            yAxisId="left"
+                                            stroke="#444"
+                                            fontSize={9}
+                                            domain={[Y_MIN, Y_MAX]}
+                                            ticks={yAxisTicks}
+                                            axisLine={{ stroke: "#555", strokeWidth: 1 }}
+                                            tickLine={{ stroke: "#555" }}
+                                            tick={<CustomYAxisTick />}
+                                        />
+
+                                        {/* Right Y-Axis - BTC Price (log scale) */}
+                                        <YAxis
+                                            yAxisId="right"
+                                            orientation="right"
+                                            stroke="#ffffff"
+                                            fontSize={9}
+                                            domain={["dataMin", "dataMax"]}
+                                            scale="log"
+                                            axisLine={{ stroke: "#ffffff", strokeWidth: 1 }}
+                                            tickLine={{ stroke: "#666" }}
+                                            tick={{ fill: "#ffffff" }}
+                                            tickFormatter={(v) => {
+                                                if (v >= 1000) return `$${(v / 1000).toFixed(0)}K`;
+                                                return `$${v.toFixed(0)}`;
+                                            }}
+                                        />
+
+                                        <Tooltip content={<CustomTooltip />} />
+
+                                        {/* Horizontal gridlines */}
+                                        {yAxisTicks.map((y) => (
+                                            <ReferenceLine
+                                                key={y}
+                                                yAxisId="left"
+                                                y={y}
+                                                stroke={y === 0 ? "#666" : "#333"}
+                                                strokeWidth={y === 0 ? 1 : 0.5}
+                                                strokeDasharray={y === 0 ? "4 4" : "2 2"}
+                                            />
+                                        ))}
+
+                                        {/* Threshold lines */}
+                                        <ReferenceLine
+                                            yAxisId="left"
+                                            y={TREND_THRESHOLD}
+                                            stroke={COLORS.trending}
+                                            strokeWidth={1}
+                                            strokeDasharray="4 4"
+                                        />
+                                        <ReferenceLine
+                                            yAxisId="left"
+                                            y={REVERT_THRESHOLD}
+                                            stroke={COLORS.mean_reverting}
+                                            strokeWidth={1}
+                                            strokeDasharray="4 4"
+                                        />
+
+                                        {/* Signal Area - centered at 0 */}
+                                        <Area
+                                            yAxisId="left"
+                                            type="monotone"
+                                            dataKey="signal"
+                                            stroke="url(#regimeStroke)"
+                                            strokeWidth={1.5}
+                                            fill="url(#regimeGradient)"
+                                            fillOpacity={1}
+                                            isAnimationActive={false}
+                                            baseValue={0}
+                                        />
+
+                                        {/* BTC Price Line */}
+                                        <Line
+                                            yAxisId="right"
+                                            type="monotone"
+                                            dataKey="price"
+                                            stroke="#ffffff"
+                                            strokeWidth={1.5}
+                                            dot={false}
+                                            connectNulls
+                                            isAnimationActive={false}
+                                        />
+                                    </ComposedChart>
+                                </ResponsiveContainer>
+                            </div>
+
+                            {/* Bottom Legend */}
+                            <div className="absolute bottom-0 left-0 right-0 flex items-center justify-center gap-6 py-1.5 bg-black/70">
+                                <div className="flex items-center gap-1.5">
+                                    <div className="w-3 h-3 rounded-sm" style={{ background: `linear-gradient(to bottom, ${COLORS.trending}, ${COLORS.neutral}, ${COLORS.mean_reverting})` }}></div>
+                                    <span className="text-[9px] text-white/50">Regime Signal</span>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <div className="w-3 h-0.5 bg-white rounded"></div>
+                                    <span className="text-[9px] text-white/50">BTC Price</span>
+                                </div>
+                            </div>
+                        </motion.div>
+                    )}
 
                     {/* Component Table */}
                     <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3, delay: 0.2 }}
+                        transition={{ duration: 0.3, delay: 0.25 }}
                         className="mb-4 rounded-xl border border-white/10 overflow-hidden"
                     >
                         <div className="p-3 border-b border-white/10 bg-black/30">
-                            <h3 className="text-sm font-semibold text-white">Input Breakdown</h3>
+                            <h3 className="text-sm font-semibold text-white">Indicator Breakdown</h3>
                         </div>
                         <div className="divide-y divide-white/5">
                             {data.components.map((comp, idx) => (
@@ -325,7 +473,10 @@ export default function MarketRegimeChart() {
                                     key={idx}
                                     className="flex items-center justify-between p-3 hover:bg-white/5"
                                 >
-                                    <span className="text-sm text-white/80">{comp.name}</span>
+                                    <div className="flex items-center gap-3">
+                                        <span className="text-sm text-white/80">{comp.name}</span>
+                                        <span className="text-[10px] text-white/40">({comp.raw})</span>
+                                    </div>
                                     <div className="flex items-center gap-4">
                                         <span
                                             className="text-sm font-mono"
@@ -348,64 +499,33 @@ export default function MarketRegimeChart() {
                         </div>
                     </motion.div>
 
-                    {/* Historical Chart */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3, delay: 0.25 }}
-                        className="rounded-xl border border-white/10 overflow-hidden"
-                    >
-                        <div className="p-3 border-b border-white/10 bg-black/30 flex items-center justify-between">
-                            <h3 className="text-sm font-semibold text-white">Historical Regime</h3>
-                            <div className="flex items-center gap-3 text-[10px]">
-                                <div className="flex items-center gap-1">
-                                    <div className="w-3 h-3 rounded" style={{ backgroundColor: COLORS.trending }} />
-                                    <span className="text-slate-400">Trending</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    <div className="w-3 h-3 rounded" style={{ backgroundColor: COLORS.mean_reverting }} />
-                                    <span className="text-slate-400">Mean Reverting</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    <div className="w-3 h-3 rounded" style={{ backgroundColor: COLORS.neutral }} />
-                                    <span className="text-slate-400">Neutral</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="bg-black p-2">
-                            <div key={chartKey} ref={plotContainerRef} style={{ width: '100%', height: 300 }} />
-                        </div>
-                    </motion.div>
-
                     {/* Description */}
                     <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.3, delay: 0.3 }}
-                        className="mt-4 p-4 rounded-xl border border-white/10 bg-black/30"
+                        className="p-4 rounded-xl border border-white/10 bg-black/30"
                     >
                         <h3 className="text-sm font-semibold text-white mb-2">Market Regime Detection Model (MRDM)</h3>
                         <p className="text-xs text-slate-400 mb-3">
-                            The MRDM integrates multiple advanced statistical and technical indicators to classify
-                            market behavior into trending, mean-reverting, or neutral states. The model aggregates
-                            10 indicators and normalizes them to z-scores for consistent comparison.
+                            The MRDM aggregates 10 statistical indicators to classify market behavior into
+                            trending, mean-reverting, or neutral states. Each indicator is normalized to a
+                            z-score and averaged for the final signal.
                         </p>
 
                         <h4 className="text-xs font-semibold text-white/80 mb-1">Indicators:</h4>
                         <ul className="text-[11px] text-slate-400 space-y-0.5 mb-3">
-                            <li><span className="text-purple-400">ADX:</span> Trend strength measurement</li>
-                            <li><span className="text-purple-400">KPSS/ADF/PP Tests:</span> Statistical stationarity tests</li>
-                            <li><span className="text-purple-400">Hurst Exponent:</span> Long-term memory analysis (H &gt; 0.5 = trending)</li>
-                            <li><span className="text-purple-400">Price/Momentum Correlation:</span> MACD alignment with price</li>
-                            <li><span className="text-purple-400">GARCH:</span> Volatility clustering detection</li>
-                            <li><span className="text-purple-400">Wavelet Transform:</span> Localized trend changes</li>
-                            <li><span className="text-purple-400">Half-Life:</span> Mean reversion speed estimation</li>
+                            <li><span className="text-purple-400">ADX:</span> Trend strength (high = trending)</li>
+                            <li><span className="text-purple-400">Hurst:</span> Long-term memory (H &gt; 0.5 = trending)</li>
+                            <li><span className="text-purple-400">Efficiency Ratio:</span> Path efficiency (high = trending)</li>
+                            <li><span className="text-purple-400">Fractal Dimension:</span> Complexity (low = trending)</li>
+                            <li><span className="text-purple-400">Autocorrelation:</span> Return persistence</li>
                         </ul>
 
                         <h4 className="text-xs font-semibold text-white/80 mb-1">Interpretation:</h4>
                         <ul className="text-[11px] space-y-1">
-                            <li><span style={{ color: COLORS.trending }}>Trending (&gt;0.19):</span> <span className="text-slate-400">Momentum strategies favored - follow the trend</span></li>
-                            <li><span style={{ color: COLORS.mean_reverting }}>Mean Reverting (&lt;-0.19):</span> <span className="text-slate-400">Reversal strategies favored - fade extremes</span></li>
+                            <li><span style={{ color: COLORS.trending }}>Trending (&gt;0.25):</span> <span className="text-slate-400">Momentum strategies favored - follow the trend</span></li>
+                            <li><span style={{ color: COLORS.mean_reverting }}>Mean Reverting (&lt;-0.25):</span> <span className="text-slate-400">Reversal strategies favored - fade extremes</span></li>
                             <li><span style={{ color: COLORS.neutral }}>Neutral:</span> <span className="text-slate-400">Mixed signals - use caution or reduce exposure</span></li>
                         </ul>
                     </motion.div>
