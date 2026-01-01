@@ -152,7 +152,7 @@ export default function VWAPMomentumChart() {
     };
 
     return (
-        <div className="p-3 lg:p-4 min-h-full">
+        <div className="p-3 lg:p-4 min-h-full pb-24">
             {/* Compact Header */}
             <motion.div
                 initial={{ opacity: 0, y: 10 }}
@@ -250,6 +250,14 @@ export default function VWAPMomentumChart() {
                     className="rounded-xl overflow-hidden border border-white/10 relative"
                     style={{ backgroundColor: "#0d0d0d", height: "calc(100vh - 220px)", minHeight: "500px" }}
                 >
+                    {/* Left Gradient Bar - ChartInspect style */}
+                    <div
+                        className="absolute left-0 top-[15px] bottom-[25px] w-[3px] z-20"
+                        style={{
+                            background: "linear-gradient(to bottom, #dc3545 0%, #e85d04 20%, #fd7e14 30%, #ffc107 40%, #aaaa00 50%, #43a047 65%, #1b5e20 80%, #064e3b 100%)"
+                        }}
+                    />
+
                     {/* AlphaNatt Watermark */}
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                         <span className="text-[40px] font-bold text-white/[0.03] tracking-widest uppercase">
