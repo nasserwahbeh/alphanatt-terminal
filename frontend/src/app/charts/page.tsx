@@ -4,7 +4,7 @@ import { useState } from "react";
 import ChartsSidebar from "@/components/ChartsSidebar";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { BarChart3, ArrowRight, Flame, Activity, Calendar } from "lucide-react";
+import { BarChart3, ArrowRight, Flame, Activity, Calendar, Users } from "lucide-react";
 
 const chartInfo: Record<string, { name: string; description: string; color: string; icon: React.ComponentType<{ className?: string }> }> = {
     "liquidation": {
@@ -36,6 +36,12 @@ const chartInfo: Record<string, { name: string; description: string; color: stri
         description: "Combined MVRV Z-Score across top cryptocurrencies",
         color: "text-green-400",
         icon: Activity,
+    },
+    "crypto-breadth": {
+        name: "Crypto Breadth",
+        description: "Percentage of altcoins above their 50 and 200 day moving averages",
+        color: "text-green-400",
+        icon: Users,
     },
 };
 
@@ -74,7 +80,7 @@ export default function ChartsPage() {
                         </p>
 
                         {/* Quick Links */}
-                        <div className="grid grid-cols-2 gap-4 max-w-lg mx-auto">
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-2xl mx-auto">
                             {Object.entries(chartInfo).map(([id, chart]) => {
                                 const Icon = chart.icon;
                                 return (

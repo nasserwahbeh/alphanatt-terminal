@@ -13,6 +13,7 @@ import IVHeatmapChart from "../charts/IVHeatmapChart";
 import SeasonalityChart from "../charts/SeasonalityChart";
 import MetricChart from "../charts/MetricChart";
 import VWAPMomentumChart from "../charts/VWAPMomentumChart";
+import CryptoBreadthChart from "../charts/CryptoBreadthChart";
 
 // Static chart components (heatmaps and analysis)
 const staticCharts: Record<string, React.ComponentType> = {
@@ -20,6 +21,7 @@ const staticCharts: Record<string, React.ComponentType> = {
     "iv-heatmap": IVHeatmapChart,
     "seasonality": SeasonalityChart,
     "vwap-momentum": VWAPMomentumChart,
+    "crypto-breadth": CryptoBreadthChart,
 };
 
 // Charts that require premium access
@@ -36,7 +38,6 @@ const metricConfigs: Record<string, { color: string; refLines: number[] }> = {
     "pi-cycle": { color: "#8b5cf6", refLines: [] },
     "btc-dominance": { color: "#f97316", refLines: [40, 50, 60] },
     "drawdown": { color: "#ef4444", refLines: [20, 50, 80] },
-    "crypto-breadth": { color: "#22c55e", refLines: [0.4, 0.6] },
 };
 
 // Combined valid chart IDs
@@ -69,6 +70,7 @@ export default function ChartPage({ params }: PageProps) {
         "liquidation": "Liquidation Heatmap",
         "seasonality": "Seasonality Analysis",
         "vwap-momentum": "VWAP Momentum",
+        "crypto-breadth": "Crypto Breadth",
     };
 
     return (

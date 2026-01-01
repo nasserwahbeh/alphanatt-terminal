@@ -510,7 +510,7 @@ body {
 
 .nav-link {
   position: relative;
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.9);
   font-size: 13px;
   font-weight: 500;
   padding: 10px 16px;
