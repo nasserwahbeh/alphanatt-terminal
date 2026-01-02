@@ -52,12 +52,12 @@ export default function Footer() {
                                 whileHover={{ scale: 1.02 }}
                                 whileTap={{ scale: 0.98 }}
                             >
-                                <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center group-hover:border-amber-500/40 transition-all duration-200">
-                                    <span className="text-xl font-bold text-amber-500">α</span>
+                                <div className="w-10 h-10 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center group-hover:border-violet-500/40 transition-all duration-200">
+                                    <span className="text-xl font-bold text-violet-500">α</span>
                                 </div>
                             </motion.div>
                             <div>
-                                <div className="text-sm font-semibold tracking-wide text-slate-100 group-hover:text-amber-500 transition-colors duration-200">
+                                <div className="text-sm font-semibold tracking-wide text-slate-100 group-hover:text-violet-400 transition-colors duration-200">
                                     ALPHANATT
                                 </div>
                                 <div className="text-[9px] font-medium tracking-[0.2em] text-slate-500">

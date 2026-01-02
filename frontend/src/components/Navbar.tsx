@@ -71,12 +71,12 @@ export default function Navbar() {
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
                         >
-                            <div className="w-9 h-9 rounded-lg bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)] flex items-center justify-center group-hover:border-[rgba(245,158,11,0.4)] transition-all duration-300">
-                                <span className="text-lg font-bold text-amber-500">α</span>
+                            <div className="w-9 h-9 rounded-lg bg-[rgba(139,92,246,0.1)] border border-[rgba(139,92,246,0.2)] flex items-center justify-center group-hover:border-[rgba(139,92,246,0.4)] transition-all duration-300">
+                                <span className="text-lg font-bold text-violet-500">α</span>
                             </div>
                         </motion.div>
                         <div className="hidden sm:block">
-                            <div className="text-sm font-semibold tracking-wide text-slate-100 group-hover:text-amber-500 transition-colors duration-200">
+                            <div className="text-sm font-semibold tracking-wide text-slate-100 group-hover:text-violet-400 transition-colors duration-200">
                                 ALPHANATT
                             </div>
                             <div className="text-[9px] font-medium tracking-[0.2em] text-slate-500">
@@ -126,7 +126,7 @@ export default function Navbar() {
                                             className="w-7 h-7 rounded-md object-cover"
                                         />
                                     ) : (
-                                        <div className="w-7 h-7 rounded-md bg-gradient-to-br from-amber-500 to-violet-500 flex items-center justify-center">
+                                        <div className="w-7 h-7 rounded-md bg-gradient-to-br from-violet-500 to-cyan-500 flex items-center justify-center">
                                             <User className="w-4 h-4 text-white" />
                                         </div>
                                     )}
@@ -169,7 +169,7 @@ export default function Navbar() {
                             // Not logged in - Sign In Button
                             <Link href="/auth/signin">
                                 <motion.button
-                                    className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-900 bg-amber-500 rounded-lg hover:bg-amber-400 transition-all duration-200"
+                                    className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-violet-600 to-cyan-600 rounded-lg hover:from-violet-500 hover:to-cyan-500 transition-all duration-200"
                                     whileHover={{ scale: 1.02 }}
                                     whileTap={{ scale: 0.98 }}
                                 >
@@ -215,7 +215,7 @@ export default function Navbar() {
                                                 href={item.href}
                                                 onClick={() => setMobileOpen(false)}
                                                 className={`flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 ${isActive
-                                                    ? "bg-amber-500/10 text-amber-500 border border-amber-500/20"
+                                                    ? "bg-violet-500/10 text-violet-400 border border-violet-500/20"
                                                     : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
                                                     }`}
                                             >
@@ -245,7 +245,7 @@ export default function Navbar() {
                                                         className="w-8 h-8 rounded-lg object-cover"
                                                     />
                                                 ) : (
-                                                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-violet-500 flex items-center justify-center">
+                                                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-cyan-500 flex items-center justify-center">
                                                         <User className="w-4 h-4 text-white" />
                                                     </div>
                                                 )}
@@ -269,7 +269,7 @@ export default function Navbar() {
                                         <Link
                                             href="/auth/signin"
                                             onClick={() => setMobileOpen(false)}
-                                            className="flex items-center gap-3 px-4 py-2.5 text-amber-500 hover:bg-amber-500/10 rounded-lg transition-colors duration-200"
+                                            className="flex items-center gap-3 px-4 py-2.5 text-violet-400 hover:bg-violet-500/10 rounded-lg transition-colors duration-200"
                                         >
                                             <LogIn className="w-4 h-4" />
                                             <span className="font-medium text-sm">Sign In</span>

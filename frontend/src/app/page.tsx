@@ -142,92 +142,6 @@ function useAnimatedCounter(end: number, duration: number = 2500, startOnView: b
   return { count, ref };
 }
 
-// ============================================
-// FLOATING PARTICLES COMPONENT
-// ============================================
-
-function FloatingParticles({ count = 20 }: { count?: number }) {
-  const [particles, setParticles] = useState<Array<{
-    id: number;
-    left: string;
-    delay: string;
-    duration: string;
-    size: number;
-  }>>([]);
-
-  useEffect(() => {
-    const newParticles = Array.from({ length: count }, (_, i) => ({
-      id: i,
-      left: `${Math.random() * 100}%`,
-      delay: `${Math.random() * 8}s`,
-      duration: `${6 + Math.random() * 6}s`,
-      size: 2 + Math.random() * 4,
-    }));
-    setParticles(newParticles);
-  }, [count]);
-
-  return (
-    <div className="particle-container">
-      {particles.map((p) => (
-        <div
-          key={p.id}
-          className="particle"
-          style={{
-            left: p.left,
-            bottom: 0,
-            width: p.size,
-            height: p.size,
-            animationDelay: p.delay,
-            animationDuration: p.duration,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-// ============================================
-// STAR GENERATION
-// ============================================
-
-function generateStars(count: number) {
-  const sizes = ["star-tiny", "star-small", "star-medium", "star-large", "star-bright"];
-  const sizeWeights = [0.35, 0.3, 0.2, 0.1, 0.05];
-
-  const stars = [];
-  for (let i = 0; i < count; i++) {
-    const rand = Math.random();
-    let cumulative = 0;
-    let sizeClass = sizes[0];
-    for (let j = 0; j < sizeWeights.length; j++) {
-      cumulative += sizeWeights[j];
-      if (rand < cumulative) {
-        sizeClass = sizes[j];
-        break;
-      }
-    }
-
-    stars.push({
-      id: i,
-      left: `${Math.random() * 100}%`,
-      top: `${Math.random() * 100}%`,
-      sizeClass,
-      twinkleDuration: `${2 + Math.random() * 4}s`,
-      twinkleDelay: `${Math.random() * 5}s`,
-      opacity:
-        sizeClass === "star-tiny"
-          ? 0.3
-          : sizeClass === "star-small"
-            ? 0.5
-            : sizeClass === "star-medium"
-              ? 0.7
-              : sizeClass === "star-large"
-                ? 0.85
-                : 1,
-    });
-  }
-  return stars;
-}
 
 // ============================================
 // DATA
@@ -238,25 +152,25 @@ const competitiveEdges = [
     icon: Brain,
     title: "ML-Powered Signals",
     description: "Machine learning algorithms analyze patterns across multiple timeframes for optimal entry points",
-    gradient: "from-amber-500 to-amber-400",
+    gradient: "from-violet-500 to-violet-400",
   },
   {
     icon: Activity,
     title: "Real-Time Analytics",
     description: "Live market data processing with institutional-grade metrics updated continuously",
-    gradient: "from-violet-500 to-violet-400",
+    gradient: "from-cyan-500 to-cyan-400",
   },
   {
     icon: Shield,
     title: "Backtested Strategies",
     description: "Every signal backed by rigorous historical testing across multiple market cycles",
-    gradient: "from-cyan-500 to-cyan-400",
+    gradient: "from-fuchsia-500 to-fuchsia-400",
   },
   {
     icon: Database,
     title: "Multi-Source Data",
     description: "Aggregating on-chain, macro, derivatives, and sentiment data for complete market view",
-    gradient: "from-violet-500 to-amber-500",
+    gradient: "from-violet-500 to-cyan-500",
   },
 ];
 
@@ -277,7 +191,7 @@ const platformFeatures = [
     href: "/emrs",
     icon: TrendingUp,
     stats: { label: "Signal Type", value: "Live" },
-    accent: "#f59e0b",
+    accent: "#8b5cf6",
   },
   {
     name: "DCA Engine",
@@ -286,7 +200,7 @@ const platformFeatures = [
     href: "/dca",
     icon: Target,
     stats: { label: "ML Confidence", value: "92%" },
-    accent: "#8b5cf6",
+    accent: "#06b6d4",
   },
   {
     name: "Fair Value",
@@ -295,7 +209,7 @@ const platformFeatures = [
     href: "/composite-fair-value",
     icon: LineChart,
     stats: { label: "Active Models", value: "3" },
-    accent: "#06b6d4",
+    accent: "#d946ef",
   },
   {
     name: "Charts",
@@ -304,7 +218,7 @@ const platformFeatures = [
     href: "/charts",
     icon: BarChart3,
     stats: { label: "Charts", value: "5+" },
-    accent: "#8b5cf6",
+    accent: "#06b6d4",
   },
 ];
 
@@ -325,9 +239,9 @@ const audienceTypes = [
 
 const stats = [
   { label: "Active Strategies", value: 6, suffix: "", gradientClass: "from-violet-400 to-violet-300" },
-  { label: "Data Sources", value: 15, suffix: "+", gradientClass: "from-amber-400 to-amber-300" },
-  { label: "Update Frequency", value: "Daily", isText: true, gradientClass: "from-cyan-400 to-cyan-300" },
-  { label: "Uptime", value: 99.9, suffix: "%", gradientClass: "from-fuchsia-400 to-fuchsia-300" },
+  { label: "Data Sources", value: 15, suffix: "+", gradientClass: "from-cyan-400 to-cyan-300" },
+  { label: "Update Frequency", value: "Daily", isText: true, gradientClass: "from-fuchsia-400 to-fuchsia-300" },
+  { label: "Uptime", value: 99.9, suffix: "%", gradientClass: "from-violet-400 to-cyan-300" },
 ];
 
 // ============================================
@@ -335,62 +249,18 @@ const stats = [
 // ============================================
 
 export default function HomePage() {
-  const [stars, setStars] = useState<ReturnType<typeof generateStars>>([]);
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
   const heroRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll();
   const heroY = useTransform(scrollYProgress, [0, 0.5], [0, -100]);
   const heroOpacity = useTransform(scrollYProgress, [0, 0.3], [1, 0]);
 
-  useEffect(() => {
-    setStars(generateStars(150));
-  }, []);
-
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      setMousePosition({ x: e.clientX, y: e.clientY });
-    };
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, []);
-
   return (
     <div className="min-h-screen relative overflow-hidden">
-      {/* Animated Background Grid */}
-      <div className="animated-grid" />
-
-      {/* Floating Glow Orbs */}
-      <div className="glow-orb glow-orb-1" />
-      <div className="glow-orb glow-orb-2" />
-      <div className="glow-orb glow-orb-3" />
-
-      {/* Aurora Gradient Mesh - Rich colorful background */}
-      <div className="hero-aurora hero-aurora-animated" />
-
-      {/* Space Background */}
-      <div className="hero-space-bg">
-        <div className="space-gradient" />
-        <div className="space-haze" />
-        <div className="morphing-gradient" />
-        <div className="stars-container">
-          {stars.map((star) => (
-            <motion.div
-              key={star.id}
-              className={`star ${star.sizeClass}`}
-              style={{
-                left: star.left,
-                top: star.top,
-                "--twinkle-duration": star.twinkleDuration,
-                "--twinkle-delay": star.twinkleDelay,
-                "--star-opacity": star.opacity,
-              } as React.CSSProperties}
-              initial={{ opacity: 0, scale: 0 }}
-              animate={{ opacity: star.opacity, scale: 1 }}
-              transition={{ delay: Math.random() * 2, duration: 1 }}
-            />
-          ))}
-        </div>
-        <div className="planet-horizon" />
+      {/* Simplified Background Orbs */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div className="absolute -top-[20%] -left-[10%] w-[600px] h-[600px] rounded-full bg-violet-600/20 blur-[120px]" />
+        <div className="absolute -bottom-[20%] -right-[10%] w-[500px] h-[500px] rounded-full bg-cyan-500/15 blur-[100px]" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] rounded-full bg-fuchsia-500/10 blur-[80px]" />
       </div>
 
       {/* ============================================
@@ -413,13 +283,13 @@ export default function HomePage() {
               initial={{ opacity: 0, scale: 0.5, y: -20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ delay: 0.2, duration: 0.6, type: "spring", bounce: 0.3 }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-500/5 border border-amber-500/20 mb-10"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-violet-500/5 border border-violet-500/20 mb-10"
             >
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-60"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-500 opacity-60"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500"></span>
               </span>
-              <span className="text-xs font-medium text-amber-500 tracking-[0.1em] uppercase">
+              <span className="text-xs font-medium text-violet-400 tracking-[0.1em] uppercase">
                 Live Trading Signals
               </span>
             </motion.div>
@@ -441,12 +311,12 @@ export default function HomePage() {
                   DATA.
                 </motion.span>{" "}
                 <motion.span
-                  className="inline-block bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-400 bg-clip-text text-transparent"
+                  className="inline-block bg-gradient-to-r from-violet-400 via-violet-300 to-cyan-400 bg-clip-text text-transparent"
                   initial={{ y: 100, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.5, duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
                   style={{
-                    filter: "drop-shadow(0 0 40px rgba(245, 158, 11, 0.4)) drop-shadow(0 0 80px rgba(139, 92, 246, 0.3))",
+                    filter: "drop-shadow(0 0 40px rgba(139, 92, 246, 0.4)) drop-shadow(0 0 80px rgba(6, 182, 212, 0.3))",
                   }}
                 >
                   DRIVEN.
@@ -523,7 +393,7 @@ export default function HomePage() {
               className="flex justify-center mt-6"
             >
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-800/30 border border-slate-700/50">
-                <span className="text-xs text-amber-500">✓</span>
+                <span className="text-xs text-violet-400">✓</span>
                 <span className="text-xs text-slate-400">Free to join</span>
                 <span className="text-xs text-slate-600">•</span>
                 <span className="text-xs text-slate-400">No credit card required</span>
@@ -531,9 +401,6 @@ export default function HomePage() {
             </motion.div>
           </motion.div>
         </div>
-
-        {/* Floating Particles in Hero */}
-        <FloatingParticles count={15} />
       </motion.section>
 
       {/* Section Divider */}
@@ -552,7 +419,7 @@ export default function HomePage() {
             className="text-center mb-16"
           >
             <motion.span
-              className="inline-block text-xs font-medium tracking-[0.2em] text-amber-500 uppercase mb-4"
+              className="inline-block text-xs font-medium tracking-[0.2em] text-violet-400 uppercase mb-4"
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
@@ -583,7 +450,7 @@ export default function HomePage() {
                   whileHover={{ y: -4, scale: 1.01 }}
                   className="relative group"
                 >
-                  <div className="relative p-6 rounded-xl bg-slate-800/30 border border-slate-700/50 hover:border-amber-500/30 transition-all duration-300 h-full hover:shadow-lg">
+                  <div className="relative p-6 rounded-xl bg-slate-800/30 border border-slate-700/50 hover:border-violet-500/30 transition-all duration-300 h-full hover:shadow-lg">
                     <motion.div
                       className={`w-12 h-12 rounded-lg bg-gradient-to-br ${edge.gradient} flex items-center justify-center mb-4 shadow-md`}
                       whileHover={{ scale: 1.05 }}
@@ -591,7 +458,7 @@ export default function HomePage() {
                     >
                       <Icon className="w-6 h-6 text-white" />
                     </motion.div>
-                    <h3 className="text-base font-semibold text-slate-100 mb-2 group-hover:text-amber-500 transition-colors duration-200">{edge.title}</h3>
+                    <h3 className="text-base font-semibold text-slate-100 mb-2 group-hover:text-violet-400 transition-colors duration-200">{edge.title}</h3>
                     <p className="text-sm text-slate-400 leading-relaxed">{edge.description}</p>
                   </div>
                 </motion.div>
@@ -719,7 +586,6 @@ export default function HomePage() {
           PLATFORM FEATURES SECTION
           ============================================ */}
       <section className="relative z-10 px-6 py-24 md:px-12 lg:px-20">
-        <FloatingParticles count={10} />
         <div className="max-w-7xl mx-auto">
           <motion.div
             initial="hidden"
@@ -916,7 +782,6 @@ export default function HomePage() {
           FINAL CTA SECTION
           ============================================ */}
       <section className="relative z-10 px-6 py-32 md:px-12 lg:px-20">
-        <FloatingParticles count={25} />
         <div className="max-w-5xl mx-auto">
           <motion.div
             initial="hidden"
