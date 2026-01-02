@@ -83,19 +83,19 @@ function LoginModal({ accessLevel }: { accessLevel: "free" | "premium" }) {
     const isPremiumPage = accessLevel === "premium";
 
     return (
-        <div className="bg-[rgba(10,10,10,0.95)] border border-[rgba(255,255,255,0.08)] rounded-3xl overflow-hidden shadow-2xl backdrop-blur-xl">
+        <div className="bg-[rgba(12,15,26,0.95)] border border-slate-700/50 rounded-3xl overflow-hidden shadow-2xl backdrop-blur-xl">
             {/* Glow effect */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-32 bg-[#ff6a00] rounded-full blur-[100px] opacity-20 -translate-y-1/2" />
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-32 bg-amber-500 rounded-full blur-[100px] opacity-15 -translate-y-1/2" />
 
             <div className="relative p-8 md:p-10">
                 {/* Icon */}
                 <div className="flex justify-center mb-6">
                     <motion.div
-                        className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#ff6a00]/20 to-[#ff2df7]/20 border border-[#ff6a00]/30 flex items-center justify-center"
+                        className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500/20 to-violet-500/20 border border-amber-500/30 flex items-center justify-center"
                         animate={{ rotate: [0, 5, -5, 0] }}
                         transition={{ duration: 4, repeat: Infinity }}
                     >
-                        <LineChart className="w-8 h-8 text-[#ff6a00]" />
+                        <LineChart className="w-8 h-8 text-amber-500" />
                     </motion.div>
                 </div>
 
@@ -103,19 +103,19 @@ function LoginModal({ accessLevel }: { accessLevel: "free" | "premium" }) {
                 <h2 className="text-2xl md:text-3xl font-bold text-white text-center mb-2">
                     Sign Up to View
                 </h2>
-                <p className="text-[#888888] text-center mb-8">
+                <p className="text-slate-400 text-center mb-8">
                     {isPremiumPage ? (
-                        <>Access <span className="text-[#ff2df7] font-medium">premium analytics</span> and institutional-grade signals</>
+                        <>Access <span className="text-violet-400 font-medium">premium analytics</span> and institutional-grade signals</>
                     ) : (
-                        <>Access <span className="text-[#ff6a00] font-medium">free charts</span> and market analytics</>
+                        <>Access <span className="text-amber-500 font-medium">free charts</span> and market analytics</>
                     )}
                 </p>
 
                 {/* Benefits */}
-                <div className="bg-[rgba(255,106,0,0.04)] border border-[rgba(255,106,0,0.1)] rounded-2xl p-5 mb-8">
+                <div className="bg-amber-500/5 border border-amber-500/15 rounded-2xl p-5 mb-8">
                     <div className="flex items-center gap-2 mb-4">
-                        <Sparkles className="w-4 h-4 text-[#ff6a00]" />
-                        <span className="text-sm font-semibold text-[#ff6a00]">Free Account Benefits</span>
+                        <Sparkles className="w-4 h-4 text-amber-500" />
+                        <span className="text-sm font-semibold text-amber-500">Free Account Benefits</span>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         {[
@@ -127,8 +127,8 @@ function LoginModal({ accessLevel }: { accessLevel: "free" | "premium" }) {
                             "No credit card required",
                         ].map((benefit, i) => (
                             <div key={i} className="flex items-start gap-2">
-                                <Check className="w-4 h-4 text-[#ff6a00] mt-0.5 flex-shrink-0" />
-                                <span className="text-xs text-[#888888]">{benefit}</span>
+                                <Check className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                                <span className="text-xs text-slate-400">{benefit}</span>
                             </div>
                         ))}
                     </div>
@@ -138,7 +138,7 @@ function LoginModal({ accessLevel }: { accessLevel: "free" | "premium" }) {
                 <div className="flex flex-col sm:flex-row gap-3">
                     <motion.button
                         onClick={() => signIn(undefined, { callbackUrl: window.location.href })}
-                        className="flex-1 py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#ff6a00] to-[#ff8534] text-black font-semibold text-sm hover:shadow-[0_0_30px_rgba(255,106,0,0.4)] transition-all duration-300"
+                        className="flex-1 py-3.5 px-6 rounded-xl bg-amber-500 text-slate-900 font-semibold text-sm hover:bg-amber-400 hover:shadow-[0_0_24px_rgba(245,158,11,0.3)] transition-all duration-300"
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
                     >
@@ -146,7 +146,7 @@ function LoginModal({ accessLevel }: { accessLevel: "free" | "premium" }) {
                     </motion.button>
                     <motion.button
                         onClick={() => signIn(undefined, { callbackUrl: window.location.href })}
-                        className="flex-1 py-3.5 px-6 rounded-xl bg-white/5 border border-white/10 text-white font-semibold text-sm hover:bg-white/10 transition-all duration-300"
+                        className="flex-1 py-3.5 px-6 rounded-xl bg-slate-800/50 border border-slate-700 text-white font-semibold text-sm hover:bg-slate-800 hover:border-slate-600 transition-all duration-300"
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
                     >
@@ -155,7 +155,7 @@ function LoginModal({ accessLevel }: { accessLevel: "free" | "premium" }) {
                 </div>
 
                 {/* Footer text */}
-                <p className="text-xs text-[#666666] text-center mt-6">
+                <p className="text-xs text-slate-500 text-center mt-6">
                     Join 1,000+ analysts • 100% free • No spam
                 </p>
             </div>
@@ -165,19 +165,19 @@ function LoginModal({ accessLevel }: { accessLevel: "free" | "premium" }) {
 
 function PremiumModal() {
     return (
-        <div className="bg-[rgba(10,10,10,0.95)] border border-[rgba(255,45,247,0.15)] rounded-3xl overflow-hidden shadow-2xl backdrop-blur-xl">
+        <div className="bg-[rgba(12,15,26,0.95)] border border-violet-500/20 rounded-3xl overflow-hidden shadow-2xl backdrop-blur-xl">
             {/* Premium glow effect */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-32 bg-[#ff2df7] rounded-full blur-[100px] opacity-25 -translate-y-1/2" />
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-32 bg-violet-500 rounded-full blur-[100px] opacity-20 -translate-y-1/2" />
 
             <div className="relative p-8 md:p-10">
                 {/* Icon */}
                 <div className="flex justify-center mb-6">
                     <motion.div
-                        className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#ff2df7]/20 to-[#00f0ff]/20 border border-[#ff2df7]/30 flex items-center justify-center"
+                        className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-500/20 to-cyan-500/20 border border-violet-500/30 flex items-center justify-center"
                         animate={{ scale: [1, 1.05, 1] }}
                         transition={{ duration: 3, repeat: Infinity }}
                     >
-                        <Lock className="w-8 h-8 text-[#ff2df7]" />
+                        <Lock className="w-8 h-8 text-violet-400" />
                     </motion.div>
                 </div>
 
@@ -185,15 +185,15 @@ function PremiumModal() {
                 <h2 className="text-2xl md:text-3xl font-bold text-white text-center mb-2">
                     Premium Access Required
                 </h2>
-                <p className="text-[#888888] text-center mb-8">
-                    Unlock <span className="text-[#ff2df7] font-medium">institutional-grade signals</span> and advanced analytics
+                <p className="text-slate-400 text-center mb-8">
+                    Unlock <span className="text-violet-400 font-medium">institutional-grade signals</span> and advanced analytics
                 </p>
 
                 {/* Premium Benefits */}
-                <div className="bg-[rgba(255,45,247,0.04)] border border-[rgba(255,45,247,0.15)] rounded-2xl p-5 mb-8">
+                <div className="bg-violet-500/5 border border-violet-500/15 rounded-2xl p-5 mb-8">
                     <div className="flex items-center gap-2 mb-4">
-                        <Sparkles className="w-4 h-4 text-[#ff2df7]" />
-                        <span className="text-sm font-semibold text-[#ff2df7]">Premium Benefits</span>
+                        <Sparkles className="w-4 h-4 text-violet-400" />
+                        <span className="text-sm font-semibold text-violet-400">Premium Benefits</span>
                     </div>
                     <div className="grid grid-cols-1 gap-3">
                         {[
@@ -203,8 +203,8 @@ function PremiumModal() {
                             "Priority support & updates",
                         ].map((benefit, i) => (
                             <div key={i} className="flex items-start gap-2">
-                                <Check className="w-4 h-4 text-[#ff2df7] mt-0.5 flex-shrink-0" />
-                                <span className="text-sm text-[#888888]">{benefit}</span>
+                                <Check className="w-4 h-4 text-violet-400 mt-0.5 flex-shrink-0" />
+                                <span className="text-sm text-slate-400">{benefit}</span>
                             </div>
                         ))}
                     </div>
@@ -215,7 +215,7 @@ function PremiumModal() {
                     href="https://x.com/AlphaNatt"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-3 w-full py-4 px-6 rounded-xl bg-gradient-to-r from-[#ff2df7] to-[#00f0ff] text-white font-semibold text-sm hover:shadow-[0_0_30px_rgba(255,45,247,0.4)] transition-all duration-300"
+                    className="flex items-center justify-center gap-3 w-full py-4 px-6 rounded-xl bg-gradient-to-r from-violet-500 to-cyan-500 text-white font-semibold text-sm hover:shadow-[0_0_24px_rgba(139,92,246,0.3)] transition-all duration-300"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                 >
@@ -226,7 +226,7 @@ function PremiumModal() {
 
                 {/* Back link */}
                 <div className="text-center mt-6">
-                    <Link href="/charts" className="text-sm text-[#888888] hover:text-[#ff6a00] transition-colors">
+                    <Link href="/charts" className="text-sm text-slate-400 hover:text-amber-500 transition-colors">
                         ← Back to free charts
                     </Link>
                 </div>

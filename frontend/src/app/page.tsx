@@ -238,25 +238,25 @@ const competitiveEdges = [
     icon: Brain,
     title: "ML-Powered Signals",
     description: "Machine learning algorithms analyze patterns across multiple timeframes for optimal entry points",
-    gradient: "from-[#ff6a00] to-[#ff8534]",
+    gradient: "from-amber-500 to-amber-400",
   },
   {
     icon: Activity,
     title: "Real-Time Analytics",
     description: "Live market data processing with institutional-grade metrics updated continuously",
-    gradient: "from-[#ff2df7] to-[#a855f7]",
+    gradient: "from-violet-500 to-violet-400",
   },
   {
     icon: Shield,
     title: "Backtested Strategies",
     description: "Every signal backed by rigorous historical testing across multiple market cycles",
-    gradient: "from-[#00f0ff] to-[#0ea5e9]",
+    gradient: "from-cyan-500 to-cyan-400",
   },
   {
     icon: Database,
     title: "Multi-Source Data",
     description: "Aggregating on-chain, macro, derivatives, and sentiment data for complete market view",
-    gradient: "from-[#ff2df7] to-[#ff6a00]",
+    gradient: "from-violet-500 to-amber-500",
   },
 ];
 
@@ -277,7 +277,7 @@ const platformFeatures = [
     href: "/emrs",
     icon: TrendingUp,
     stats: { label: "Signal Type", value: "Live" },
-    accent: "#ff6a00",
+    accent: "#f59e0b",
   },
   {
     name: "DCA Engine",
@@ -286,7 +286,7 @@ const platformFeatures = [
     href: "/dca",
     icon: Target,
     stats: { label: "ML Confidence", value: "92%" },
-    accent: "#ff2df7",
+    accent: "#8b5cf6",
   },
   {
     name: "Fair Value",
@@ -295,7 +295,7 @@ const platformFeatures = [
     href: "/composite-fair-value",
     icon: LineChart,
     stats: { label: "Active Models", value: "3" },
-    accent: "#00f0ff",
+    accent: "#06b6d4",
   },
   {
     name: "Charts",
@@ -304,7 +304,7 @@ const platformFeatures = [
     href: "/charts",
     icon: BarChart3,
     stats: { label: "Charts", value: "5+" },
-    accent: "#ff2df7",
+    accent: "#8b5cf6",
   },
 ];
 
@@ -405,18 +405,18 @@ export default function HomePage() {
             transition={{ duration: 1.2, ease: [0.23, 1, 0.32, 1] }}
             className="text-center"
           >
-            {/* Badge with breathing glow */}
+            {/* Badge with subtle glow */}
             <motion.div
               initial={{ opacity: 0, scale: 0.5, y: -20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ delay: 0.2, duration: 0.8, type: "spring", bounce: 0.4 }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[rgba(255,106,0,0.06)] border border-[rgba(255,106,0,0.2)] mb-10 breathing-glow"
+              transition={{ delay: 0.2, duration: 0.6, type: "spring", bounce: 0.3 }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-500/5 border border-amber-500/20 mb-10"
             >
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ff6a00] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#ff6a00]"></span>
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-60"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
               </span>
-              <span className="text-xs font-semibold text-[#ff6a00] tracking-[0.15em] uppercase">
+              <span className="text-xs font-medium text-amber-500 tracking-[0.1em] uppercase">
                 Live Trading Signals
               </span>
             </motion.div>
@@ -443,7 +443,7 @@ export default function HomePage() {
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.5, duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
                   style={{
-                    filter: "drop-shadow(0 0 60px rgba(255, 106, 0, 0.5)) drop-shadow(0 0 120px rgba(255, 45, 247, 0.3))",
+                    filter: "drop-shadow(0 0 40px rgba(245, 158, 11, 0.3)) drop-shadow(0 0 80px rgba(139, 92, 246, 0.2))",
                   }}
                 >
                   DRIVEN.
@@ -492,19 +492,19 @@ export default function HomePage() {
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-2 transition-transform duration-300" />
                 </Link>
               </motion.div>
-              <motion.div whileHover={{ scale: 1.05, y: -2 }} whileTap={{ scale: 0.98 }}>
+              <motion.div whileHover={{ scale: 1.02, y: -1 }} whileTap={{ scale: 0.98 }}>
                 <Link
                   href="/auth/signin"
-                  className="px-8 py-4 rounded-full border border-[rgba(168,85,247,0.3)] text-[#a855f7] hover:text-white hover:border-[rgba(168,85,247,0.6)] hover:bg-[rgba(168,85,247,0.08)] hover:shadow-[0_0_40px_rgba(168,85,247,0.3)] transition-all duration-400 font-semibold flex items-center gap-3"
+                  className="px-8 py-4 rounded-lg border border-violet-500/30 text-violet-400 hover:text-white hover:border-violet-500/60 hover:bg-violet-500/10 transition-all duration-200 font-medium flex items-center gap-3"
                 >
                   <User className="w-5 h-5" />
                   <span>Sign In</span>
                 </Link>
               </motion.div>
-              <motion.div whileHover={{ scale: 1.05, y: -2 }} whileTap={{ scale: 0.98 }}>
+              <motion.div whileHover={{ scale: 1.02, y: -1 }} whileTap={{ scale: 0.98 }}>
                 <Link
                   href="/auth/signin"
-                  className="px-8 py-4 rounded-full border border-[rgba(34,211,238,0.3)] text-[#22d3ee] hover:text-white hover:border-[rgba(34,211,238,0.6)] hover:bg-[rgba(34,211,238,0.08)] hover:shadow-[0_0_40px_rgba(34,211,238,0.3)] transition-all duration-400 font-semibold flex items-center gap-3"
+                  className="px-8 py-4 rounded-lg border border-cyan-500/30 text-cyan-400 hover:text-white hover:border-cyan-500/60 hover:bg-cyan-500/10 transition-all duration-200 font-medium flex items-center gap-3"
                 >
                   <Sparkles className="w-5 h-5" />
                   <span>Create an Account</span>
@@ -516,14 +516,14 @@ export default function HomePage() {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: 1.3, duration: 0.8 }}
+              transition={{ delay: 1.3, duration: 0.6 }}
               className="flex justify-center mt-6"
             >
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[rgba(255,106,0,0.06)] border border-[rgba(255,106,0,0.15)]">
-                <span className="text-xs text-[#ff6a00]">✓</span>
-                <span className="text-xs text-[#a1a1aa]">Free to join</span>
-                <span className="text-xs text-[#52525b]">•</span>
-                <span className="text-xs text-[#a1a1aa]">No credit card required</span>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-800/30 border border-slate-700/50">
+                <span className="text-xs text-amber-500">✓</span>
+                <span className="text-xs text-slate-400">Free to join</span>
+                <span className="text-xs text-slate-600">•</span>
+                <span className="text-xs text-slate-400">No credit card required</span>
               </div>
             </motion.div>
           </motion.div>
@@ -549,17 +549,17 @@ export default function HomePage() {
             className="text-center mb-16"
           >
             <motion.span
-              className="inline-block text-xs font-semibold tracking-[0.3em] text-[#ff6a00] uppercase mb-4"
+              className="inline-block text-xs font-medium tracking-[0.2em] text-amber-500 uppercase mb-4"
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
             >
               Why Choose Us
             </motion.span>
-            <h2 className="text-3xl md:text-5xl font-bold text-white mb-4 tracking-tight">
+            <h2 className="text-3xl md:text-5xl font-bold text-slate-100 mb-4 tracking-tight">
               Our Competitive Edge
             </h2>
-            <p className="text-[#71717a] max-w-2xl mx-auto text-lg">
+            <p className="text-slate-400 max-w-2xl mx-auto text-lg">
               Rigorously backtested, probability-driven signals with proven market performance
             </p>
           </motion.div>
@@ -577,20 +577,19 @@ export default function HomePage() {
                 <motion.div
                   key={index}
                   variants={itemVariants}
-                  whileHover={{ y: -12, scale: 1.03 }}
-                  className="relative group card-shine"
+                  whileHover={{ y: -4, scale: 1.01 }}
+                  className="relative group"
                 >
-                  <div className="absolute inset-0 rounded-2xl bg-gradient-to-br opacity-0 group-hover:opacity-20 transition-opacity duration-700 blur-2xl" />
-                  <div className="relative p-7 rounded-2xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.05)] hover:border-[rgba(255,106,0,0.4)] transition-all duration-500 h-full hover:shadow-[0_0_60px_rgba(255,106,0,0.15)]">
+                  <div className="relative p-6 rounded-xl bg-slate-800/30 border border-slate-700/50 hover:border-amber-500/30 transition-all duration-300 h-full hover:shadow-lg">
                     <motion.div
-                      className={`w-14 h-14 rounded-xl bg-gradient-to-br ${edge.gradient} flex items-center justify-center mb-5 shadow-lg`}
-                      whileHover={{ rotate: [0, -10, 10, 0], scale: 1.1 }}
-                      transition={{ duration: 0.5 }}
+                      className={`w-12 h-12 rounded-lg bg-gradient-to-br ${edge.gradient} flex items-center justify-center mb-4 shadow-md`}
+                      whileHover={{ scale: 1.05 }}
+                      transition={{ duration: 0.2 }}
                     >
-                      <Icon className="w-7 h-7 text-white" />
+                      <Icon className="w-6 h-6 text-white" />
                     </motion.div>
-                    <h3 className="text-lg font-semibold text-white mb-3 group-hover:text-[#ff6a00] transition-colors duration-300">{edge.title}</h3>
-                    <p className="text-sm text-[#71717a] leading-relaxed">{edge.description}</p>
+                    <h3 className="text-base font-semibold text-slate-100 mb-2 group-hover:text-amber-500 transition-colors duration-200">{edge.title}</h3>
+                    <p className="text-sm text-slate-400 leading-relaxed">{edge.description}</p>
                   </div>
                 </motion.div>
               );

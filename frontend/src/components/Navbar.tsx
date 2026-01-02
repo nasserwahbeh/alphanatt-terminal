@@ -68,26 +68,25 @@ export default function Navbar() {
                     <Link href="/" className="flex items-center gap-3 group">
                         <motion.div
                             className="relative"
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
                         >
-                            <div className="w-9 h-9 rounded-xl bg-[rgba(255,106,0,0.08)] border border-[rgba(255,106,0,0.25)] flex items-center justify-center group-hover:border-[rgba(255,106,0,0.5)] group-hover:shadow-[0_0_25px_rgba(255,106,0,0.3)] transition-all duration-400">
-                                <span className="text-lg font-bold gradient-text">α</span>
+                            <div className="w-9 h-9 rounded-lg bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)] flex items-center justify-center group-hover:border-[rgba(245,158,11,0.4)] transition-all duration-300">
+                                <span className="text-lg font-bold text-amber-500">α</span>
                             </div>
-                            <div className="absolute inset-0 rounded-xl bg-[#ff6a00] blur-2xl opacity-0 group-hover:opacity-15 transition-opacity duration-500" />
                         </motion.div>
                         <div className="hidden sm:block">
-                            <div className="text-sm font-bold tracking-widest text-white group-hover:text-[#ff6a00] transition-colors duration-300">
+                            <div className="text-sm font-semibold tracking-wide text-slate-100 group-hover:text-amber-500 transition-colors duration-200">
                                 ALPHANATT
                             </div>
-                            <div className="text-[9px] font-medium tracking-[0.3em] text-white/50">
+                            <div className="text-[9px] font-medium tracking-[0.2em] text-slate-500">
                                 TERMINAL
                             </div>
                         </div>
                     </Link>
 
                     {/* Desktop Navigation */}
-                    <div className="hidden md:flex items-center gap-0.5">
+                    <div className="hidden md:flex items-center gap-1">
                         {navItems.map((item) => {
                             const isActive = pathname === item.href;
                             const Icon = item.icon;
@@ -97,8 +96,8 @@ export default function Navbar() {
                                     href={item.href}
                                     className={`nav-link flex items-center gap-1.5 ${isActive ? "nav-link-active" : ""}`}
                                 >
-                                    <Icon className="w-3 h-3" />
-                                    <span className="text-xs">{item.name}</span>
+                                    <Icon className="w-3.5 h-3.5" />
+                                    <span className="text-sm">{item.name}</span>
                                 </Link>
                             );
                         })}
@@ -108,15 +107,15 @@ export default function Navbar() {
                     <div className="hidden lg:flex items-center gap-3">
                         {/* Auth Section */}
                         {status === "loading" ? (
-                            <div className="w-8 h-8 rounded-full bg-[rgba(255,106,0,0.1)] animate-pulse" />
+                            <div className="w-8 h-8 rounded-lg bg-slate-800 animate-pulse" />
                         ) : session?.user ? (
                             // Logged in - User Menu
                             <div className="relative" ref={userMenuRef}>
                                 <motion.button
                                     onClick={() => setUserMenuOpen(!userMenuOpen)}
-                                    className="flex items-center gap-2 px-2 py-1.5 rounded-xl bg-[rgba(255,106,0,0.05)] border border-[rgba(255,106,0,0.15)] hover:border-[rgba(255,106,0,0.3)] transition-all duration-300"
-                                    whileHover={{ scale: 1.02 }}
-                                    whileTap={{ scale: 0.98 }}
+                                    className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700 hover:border-slate-600 transition-all duration-200"
+                                    whileHover={{ scale: 1.01 }}
+                                    whileTap={{ scale: 0.99 }}
                                 >
                                     {session.user.image ? (
                                         <Image
@@ -124,14 +123,14 @@ export default function Navbar() {
                                             alt={session.user.name || "User"}
                                             width={28}
                                             height={28}
-                                            className="w-7 h-7 rounded-lg object-cover"
+                                            className="w-7 h-7 rounded-md object-cover"
                                         />
                                     ) : (
-                                        <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#ff6a00] to-[#ff2df7] flex items-center justify-center">
+                                        <div className="w-7 h-7 rounded-md bg-gradient-to-br from-amber-500 to-violet-500 flex items-center justify-center">
                                             <User className="w-4 h-4 text-white" />
                                         </div>
                                     )}
-                                    <ChevronDown className={`w-3 h-3 text-white/60 transition-transform duration-200 ${userMenuOpen ? "rotate-180" : ""}`} />
+                                    <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform duration-200 ${userMenuOpen ? "rotate-180" : ""}`} />
                                 </motion.button>
 
                                 {/* Dropdown Menu */}
@@ -142,13 +141,13 @@ export default function Navbar() {
                                             animate={{ opacity: 1, y: 0, scale: 1 }}
                                             exit={{ opacity: 0, y: 8, scale: 0.95 }}
                                             transition={{ duration: 0.15 }}
-                                            className="absolute right-0 mt-2 w-56 py-2 bg-[rgba(10,10,10,0.95)] border border-[rgba(255,106,0,0.15)] rounded-xl shadow-xl backdrop-blur-xl z-50"
+                                            className="absolute right-0 mt-2 w-56 py-2 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-50"
                                         >
-                                            <div className="px-4 py-2 border-b border-[rgba(255,255,255,0.05)]">
-                                                <p className="text-sm font-medium text-white truncate">
+                                            <div className="px-4 py-2 border-b border-slate-800">
+                                                <p className="text-sm font-medium text-slate-100 truncate">
                                                     {session.user.name}
                                                 </p>
-                                                <p className="text-xs text-white/60 truncate">
+                                                <p className="text-xs text-slate-500 truncate">
                                                     {session.user.email}
                                                 </p>
                                             </div>
@@ -157,7 +156,7 @@ export default function Navbar() {
                                                     setUserMenuOpen(false);
                                                     signOut({ callbackUrl: "/" });
                                                 }}
-                                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-[#ef4444] hover:bg-[rgba(239,68,68,0.1)] transition-colors duration-200"
+                                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 transition-colors duration-200"
                                             >
                                                 <LogOut className="w-4 h-4" />
                                                 <span>Sign Out</span>
@@ -167,12 +166,12 @@ export default function Navbar() {
                                 </AnimatePresence>
                             </div>
                         ) : (
-                            // Not logged in - Sign In Button (prominent orange)
+                            // Not logged in - Sign In Button
                             <Link href="/auth/signin">
                                 <motion.button
-                                    className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-black bg-[#ff6a00] rounded-lg hover:bg-[#ff8534] shadow-[0_0_15px_rgba(255,106,0,0.3)] hover:shadow-[0_0_25px_rgba(255,106,0,0.5)] transition-all duration-300"
-                                    whileHover={{ scale: 1.03 }}
-                                    whileTap={{ scale: 0.97 }}
+                                    className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-900 bg-amber-500 rounded-lg hover:bg-amber-400 transition-all duration-200"
+                                    whileHover={{ scale: 1.02 }}
+                                    whileTap={{ scale: 0.98 }}
                                 >
                                     <LogIn className="w-3.5 h-3.5" />
                                     <span>Sign In</span>
@@ -183,9 +182,9 @@ export default function Navbar() {
 
                     {/* Mobile Menu Button */}
                     <motion.button
-                        className="md:hidden p-2 text-white/60 hover:text-[#ff6a00] transition-colors duration-200"
+                        className="md:hidden p-2 text-slate-400 hover:text-slate-200 transition-colors duration-200"
                         onClick={() => setMobileOpen(!mobileOpen)}
-                        whileTap={{ scale: 0.9 }}
+                        whileTap={{ scale: 0.95 }}
                     >
                         {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                     </motion.button>
@@ -198,7 +197,7 @@ export default function Navbar() {
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: "auto" }}
                             exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
+                            transition={{ duration: 0.2 }}
                             className="md:hidden overflow-hidden"
                         >
                             <div className="pt-4 pb-2 space-y-1">
@@ -210,14 +209,14 @@ export default function Navbar() {
                                             key={item.name}
                                             initial={{ opacity: 0, x: -20 }}
                                             animate={{ opacity: 1, x: 0 }}
-                                            transition={{ delay: index * 0.05, duration: 0.3 }}
+                                            transition={{ delay: index * 0.05, duration: 0.2 }}
                                         >
                                             <Link
                                                 href={item.href}
                                                 onClick={() => setMobileOpen(false)}
-                                                className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-300 ${isActive
-                                                    ? "bg-[rgba(255,106,0,0.08)] text-[#ff6a00] border border-[rgba(255,106,0,0.2)] shadow-[0_0_20px_rgba(255,106,0,0.1)]"
-                                                    : "text-white/60 hover:text-[#ff6a00] hover:bg-[rgba(255,106,0,0.04)]"
+                                                className={`flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 ${isActive
+                                                    ? "bg-amber-500/10 text-amber-500 border border-amber-500/20"
+                                                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
                                                     }`}
                                             >
                                                 <Icon className="w-4 h-4" />
@@ -231,8 +230,8 @@ export default function Navbar() {
                                 <motion.div
                                     initial={{ opacity: 0, x: -20 }}
                                     animate={{ opacity: 1, x: 0 }}
-                                    transition={{ delay: navItems.length * 0.05, duration: 0.3 }}
-                                    className="pt-2 border-t border-[rgba(255,255,255,0.05)]"
+                                    transition={{ delay: navItems.length * 0.05, duration: 0.2 }}
+                                    className="pt-2 border-t border-slate-800"
                                 >
                                     {session?.user ? (
                                         <div className="space-y-2">
@@ -246,13 +245,13 @@ export default function Navbar() {
                                                         className="w-8 h-8 rounded-lg object-cover"
                                                     />
                                                 ) : (
-                                                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#ff6a00] to-[#ff2df7] flex items-center justify-center">
+                                                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-violet-500 flex items-center justify-center">
                                                         <User className="w-4 h-4 text-white" />
                                                     </div>
                                                 )}
                                                 <div>
-                                                    <p className="text-sm font-medium text-white">{session.user.name}</p>
-                                                    <p className="text-xs text-white/60">{session.user.email}</p>
+                                                    <p className="text-sm font-medium text-slate-100">{session.user.name}</p>
+                                                    <p className="text-xs text-slate-500">{session.user.email}</p>
                                                 </div>
                                             </div>
                                             <button
@@ -260,7 +259,7 @@ export default function Navbar() {
                                                     setMobileOpen(false);
                                                     signOut({ callbackUrl: "/" });
                                                 }}
-                                                className="flex items-center gap-3 px-4 py-2.5 w-full text-[#ef4444] hover:bg-[rgba(239,68,68,0.1)] rounded-xl transition-colors duration-200"
+                                                className="flex items-center gap-3 px-4 py-2.5 w-full text-red-400 hover:bg-red-500/10 rounded-lg transition-colors duration-200"
                                             >
                                                 <LogOut className="w-4 h-4" />
                                                 <span className="font-medium text-sm">Sign Out</span>
@@ -270,7 +269,7 @@ export default function Navbar() {
                                         <Link
                                             href="/auth/signin"
                                             onClick={() => setMobileOpen(false)}
-                                            className="flex items-center gap-3 px-4 py-2.5 text-[#ff6a00] hover:bg-[rgba(255,106,0,0.04)] rounded-xl transition-colors duration-200"
+                                            className="flex items-center gap-3 px-4 py-2.5 text-amber-500 hover:bg-amber-500/10 rounded-lg transition-colors duration-200"
                                         >
                                             <LogIn className="w-4 h-4" />
                                             <span className="font-medium text-sm">Sign In</span>
