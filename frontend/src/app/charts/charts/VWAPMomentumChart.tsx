@@ -252,7 +252,7 @@ export default function VWAPMomentumChart() {
                 >
                     {/* Left Gradient Bar - positioned RIGHT of the y-axis labels */}
                     <div
-                        className="absolute top-[15px] bottom-[25px] w-[2px] z-20 rounded-sm"
+                        className="absolute top-[15px] bottom-[30px] w-[2px] z-20 rounded-sm"
                         style={{
                             left: "96px",
                             background: "linear-gradient(to bottom, #b71c1c 0%, #c62828 8%, #d32f2f 15%, #e53935 23%, #f44336 31%, #ff5722 38%, #ff6d00 46%, #ff9100 54%, #ffc107 62%, #c6ff00 70%, #76ff03 77%, #00e676 85%, #00c853 92%, #00897b 100%)"
