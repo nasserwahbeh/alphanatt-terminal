@@ -1268,3 +1268,387 @@ h3 {
 .glow-text-tertiary {
   text-shadow: 0 0 20px rgba(6, 182, 212, 0.3);
 }
+
+/* ============================================
+   FLOATING CHART SHOWCASE - 3D Perspective
+   ============================================ */
+
+.chart-showcase-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2rem;
+  perspective: 1200px;
+  padding: 2rem 0;
+}
+
+@media (max-width: 1024px) {
+  .chart-showcase-container {
+    flex-wrap: wrap;
+    gap: 1.5rem;
+  }
+
+  .chart-showcase-card-3d {
+    width: 280px;
+  }
+
+  .chart-showcase-card-3d:nth-child(1),
+  .chart-showcase-card-3d:nth-child(2),
+  .chart-showcase-card-3d:nth-child(3) {
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .chart-showcase-container {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .chart-showcase-card-3d {
+    width: 100%;
+    max-width: 320px;
+  }
+}
+
+.chart-showcase-card-3d {
+  position: relative;
+  background: rgba(15, 23, 42, 0.8);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(139, 92, 246, 0.15);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+  transform-style: preserve-3d;
+  width: 320px;
+}
+
+.chart-showcase-card-3d:nth-child(1) {
+  transform: rotateY(8deg) rotateX(-3deg) translateZ(0);
+}
+
+.chart-showcase-card-3d:nth-child(2) {
+  transform: translateY(-24px) translateZ(20px);
+  z-index: 2;
+}
+
+.chart-showcase-card-3d:nth-child(3) {
+  transform: rotateY(-8deg) rotateX(-3deg) translateZ(0);
+}
+
+.chart-showcase-card-3d:hover {
+  transform: translateY(-12px) rotateY(0deg) rotateX(0deg) translateZ(30px) !important;
+  border-color: rgba(139, 92, 246, 0.4);
+  box-shadow:
+    0 25px 50px -12px rgba(0, 0, 0, 0.5),
+    0 0 60px rgba(139, 92, 246, 0.15);
+}
+
+.chart-card-window-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  background: rgba(0, 0, 0, 0.4);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.chart-card-window-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.chart-card-window-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.chart-card-window-dots span:nth-child(1) { background: #ef4444; }
+.chart-card-window-dots span:nth-child(2) { background: #f59e0b; }
+.chart-card-window-dots span:nth-child(3) { background: #22c55e; }
+
+.chart-card-window-title {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+  letter-spacing: 0.05em;
+}
+
+.chart-card-content {
+  padding: 20px;
+  min-height: 180px;
+  background: linear-gradient(180deg, rgba(10, 15, 25, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%);
+  position: relative;
+}
+
+.chart-card-label {
+  position: absolute;
+  bottom: 16px;
+  left: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-card-label-badge {
+  padding: 3px 8px;
+  background: rgba(139, 92, 246, 0.2);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #a78bfa;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* ============================================
+   MASSIVE STATS SECTION
+   ============================================ */
+
+.stats-massive-container {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3rem;
+  padding: 4rem 0;
+}
+
+@media (max-width: 1024px) {
+  .stats-massive-container {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .stats-massive-container {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+}
+
+.stat-massive {
+  text-align: center;
+}
+
+.stat-massive-number {
+  font-size: clamp(3.5rem, 10vw, 6rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.75rem;
+}
+
+.stat-massive-label {
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: #64748b;
+}
+
+/* ============================================
+   FEATURE CARDS WITH CHART PREVIEWS
+   ============================================ */
+
+.feature-card-premium {
+  position: relative;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(139, 92, 246, 0.1);
+  border-radius: 20px;
+  overflow: hidden;
+  transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.feature-card-premium:hover {
+  border-color: rgba(139, 92, 246, 0.3);
+  transform: translateY(-8px);
+  box-shadow:
+    0 20px 40px -12px rgba(0, 0, 0, 0.4),
+    0 0 60px rgba(139, 92, 246, 0.1);
+}
+
+.feature-card-premium::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.5), transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.feature-card-premium:hover::before {
+  opacity: 1;
+}
+
+.feature-card-chart-preview {
+  height: 160px;
+  background: linear-gradient(180deg, rgba(10, 15, 25, 0.8) 0%, rgba(15, 23, 42, 0.95) 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.feature-card-chart-preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 60%, rgba(15, 23, 42, 0.9) 100%);
+  pointer-events: none;
+}
+
+.feature-card-body {
+  padding: 24px;
+}
+
+.feature-card-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #a78bfa;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 16px;
+}
+
+.feature-card-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #f1f5f9;
+  margin-bottom: 8px;
+  transition: color 0.3s ease;
+}
+
+.feature-card-premium:hover .feature-card-title {
+  color: #a78bfa;
+}
+
+.feature-card-description {
+  font-size: 14px;
+  color: #94a3b8;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+.feature-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #8b5cf6;
+  transition: all 0.3s ease;
+}
+
+.feature-card-link:hover {
+  gap: 12px;
+  color: #a78bfa;
+}
+
+/* ============================================
+   PLATFORM MODULE CARDS - Simplified
+   ============================================ */
+
+.module-card-minimal {
+  position: relative;
+  padding: 32px;
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  border-radius: 16px;
+  transition: all 0.3s ease;
+  text-decoration: none;
+  display: block;
+}
+
+.module-card-minimal:hover {
+  background: rgba(15, 23, 42, 0.8);
+  border-color: rgba(139, 92, 246, 0.25);
+  transform: translateY(-4px);
+  box-shadow: 0 16px 32px -8px rgba(0, 0, 0, 0.3);
+}
+
+.module-card-minimal-icon {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  margin-bottom: 20px;
+  transition: transform 0.3s ease;
+}
+
+.module-card-minimal:hover .module-card-minimal-icon {
+  transform: scale(1.05);
+}
+
+.module-card-minimal-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #f1f5f9;
+  margin-bottom: 8px;
+}
+
+.module-card-minimal-desc {
+  font-size: 14px;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+/* ============================================
+   TRUST BADGES
+   ============================================ */
+
+.trust-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px;
+  padding: 16px 0;
+}
+
+.trust-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+.trust-badge-icon {
+  width: 18px;
+  height: 18px;
+  color: #8b5cf6;
+}
+
+/* ============================================
+   HERO GRADIENT TEXT - Larger
+   ============================================ */
+
+.hero-title-massive {
+  font-size: clamp(3.5rem, 12vw, 8rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+.hero-gradient-word {
+  background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 40%, #06b6d4 80%, #22d3ee 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 60px rgba(139, 92, 246, 0.4)) drop-shadow(0 0 120px rgba(6, 182, 212, 0.3));
+}

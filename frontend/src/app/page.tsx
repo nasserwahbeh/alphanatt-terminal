@@ -1,122 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { motion, Variants, useInView, useScroll, useTransform } from "framer-motion";
+import { motion, useInView } from "framer-motion";
 import {
   TrendingUp,
-  LineChart,
   Target,
   BarChart3,
   ArrowRight,
   Zap,
-  Brain,
-  Activity,
-  Globe,
-  Database,
-  PieChart,
   Layers,
-  Sparkles,
+  Activity,
   Shield,
   Clock,
-  Users,
-  User,
-  Briefcase,
-  ChevronRight,
-  BarChart2,
-  TrendingDown,
-  Wallet,
+  LineChart,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-
-// ============================================
-// ANIMATION VARIANTS - Enhanced with more dynamic effects
-// ============================================
-
-const containerVariants: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.08,
-      delayChildren: 0.15,
-    },
-  },
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 40, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      duration: 0.7,
-      ease: [0.23, 1, 0.32, 1],
-    },
-  },
-};
-
-const fadeInUp: Variants = {
-  hidden: { opacity: 0, y: 60 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 1, ease: [0.23, 1, 0.32, 1] },
-  },
-};
-
-const fadeInScale: Variants = {
-  hidden: { opacity: 0, scale: 0.8 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    transition: { duration: 0.8, ease: [0.23, 1, 0.32, 1] },
-  },
-};
-
-const slideInLeft: Variants = {
-  hidden: { opacity: 0, x: -80 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: { duration: 0.8, ease: [0.23, 1, 0.32, 1] },
-  },
-};
-
-const slideInRight: Variants = {
-  hidden: { opacity: 0, x: 80 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: { duration: 0.8, ease: [0.23, 1, 0.32, 1] },
-  },
-};
-
-const rotateIn: Variants = {
-  hidden: { opacity: 0, rotate: -10, scale: 0.9 },
-  visible: {
-    opacity: 1,
-    rotate: 0,
-    scale: 1,
-    transition: { duration: 0.8, ease: [0.23, 1, 0.32, 1] },
-  },
-};
 
 // ============================================
 // ANIMATED COUNTER HOOK
 // ============================================
 
-function useAnimatedCounter(end: number, duration: number = 2500, startOnView: boolean = true) {
+function useAnimatedCounter(end: number, duration: number = 2000) {
   const [count, setCount] = useState(0);
-  const [hasStarted, setHasStarted] = useState(!startOnView);
+  const [hasStarted, setHasStarted] = useState(false);
   const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: "-100px" });
+  const isInView = useInView(ref, { once: true, margin: "-50px" });
 
   useEffect(() => {
-    if (startOnView && isInView) {
-      setHasStarted(true);
-    }
-  }, [isInView, startOnView]);
+    if (isInView) setHasStarted(true);
+  }, [isInView]);
 
   useEffect(() => {
     if (!hasStarted) return;
@@ -142,106 +54,156 @@ function useAnimatedCounter(end: number, duration: number = 2500, startOnView: b
   return { count, ref };
 }
 
+// ============================================
+// SVG CHART COMPONENTS
+// ============================================
+
+const FairValueChart = () => (
+  <svg viewBox="0 0 280 120" className="w-full h-full">
+    <defs>
+      <linearGradient id="fairValueGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.3" />
+        <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+      </linearGradient>
+    </defs>
+    {/* Price line */}
+    <path
+      d="M10 90 Q50 85, 70 70 T120 55 T170 40 T220 50 T270 35"
+      fill="none"
+      stroke="#8b5cf6"
+      strokeWidth="2"
+    />
+    {/* Fair value band */}
+    <path
+      d="M10 95 Q50 90, 70 80 T120 65 T170 55 T220 60 T270 45 L270 120 L10 120 Z"
+      fill="url(#fairValueGrad)"
+    />
+    {/* Fair value line */}
+    <path
+      d="M10 85 Q50 80, 70 65 T120 50 T170 35 T220 45 T270 30"
+      fill="none"
+      stroke="#06b6d4"
+      strokeWidth="2"
+      strokeDasharray="4,4"
+    />
+  </svg>
+);
+
+const HeatmapChart = () => (
+  <svg viewBox="0 0 280 120" className="w-full h-full">
+    {[...Array(8)].map((_, row) =>
+      [...Array(14)].map((_, col) => {
+        const intensity = Math.random();
+        const color = intensity > 0.7 ? "#ef4444" : intensity > 0.4 ? "#f59e0b" : "#22c55e";
+        const opacity = 0.3 + intensity * 0.5;
+        return (
+          <rect
+            key={`${row}-${col}`}
+            x={col * 20 + 2}
+            y={row * 15 + 2}
+            width="18"
+            height="13"
+            fill={color}
+            opacity={opacity}
+            rx="2"
+          />
+        );
+      })
+    )}
+  </svg>
+);
+
+const MomentumChart = () => (
+  <svg viewBox="0 0 280 120" className="w-full h-full">
+    {/* Bars */}
+    {[35, 45, 30, 60, 75, 55, 80, 65, 90, 70, 85, 95].map((height, i) => (
+      <rect
+        key={i}
+        x={i * 23 + 5}
+        y={120 - height}
+        width="18"
+        height={height}
+        fill={height > 70 ? "#22c55e" : height > 50 ? "#8b5cf6" : "#64748b"}
+        opacity="0.8"
+        rx="3"
+      />
+    ))}
+    {/* Trend line */}
+    <path
+      d="M14 85 L37 75 L60 88 L83 60 L106 45 L129 55 L152 40 L175 50 L198 30 L221 42 L244 35 L267 25"
+      fill="none"
+      stroke="#06b6d4"
+      strokeWidth="2"
+    />
+  </svg>
+);
 
 // ============================================
 // DATA
 // ============================================
 
-const competitiveEdges = [
+const chartShowcaseItems = [
   {
-    icon: Brain,
-    title: "ML-Powered Signals",
-    description: "Machine learning algorithms analyze patterns across multiple timeframes for optimal entry points",
-    gradient: "from-violet-500 to-violet-400",
+    title: "Fair Value Model",
+    badge: "Live",
+    chart: FairValueChart,
   },
   {
-    icon: Activity,
-    title: "Real-Time Analytics",
-    description: "Live market data processing with institutional-grade metrics updated continuously",
-    gradient: "from-cyan-500 to-cyan-400",
+    title: "Liquidation Heatmap",
+    badge: "Real-time",
+    chart: HeatmapChart,
   },
   {
-    icon: Shield,
-    title: "Backtested Strategies",
-    description: "Every signal backed by rigorous historical testing across multiple market cycles",
-    gradient: "from-fuchsia-500 to-fuchsia-400",
-  },
-  {
-    icon: Database,
-    title: "Multi-Source Data",
-    description: "Aggregating on-chain, macro, derivatives, and sentiment data for complete market view",
-    gradient: "from-violet-500 to-cyan-500",
+    title: "Momentum Analysis",
+    badge: "ML",
+    chart: MomentumChart,
   },
 ];
 
-const dataSources = [
-  { icon: Globe, name: "Macro Indicators", description: "M2 Supply, Interest Rates, Liquidity" },
-  { icon: Layers, name: "On-Chain Metrics", description: "Network Health, Whale Movements" },
-  { icon: BarChart2, name: "Derivatives Data", description: "Futures, Options, Funding Rates" },
-  { icon: TrendingDown, name: "Risk Metrics", description: "Drawdowns, Volatility, Correlation" },
-  { icon: PieChart, name: "Valuation Models", description: "Fair Value, SPX, Gold Regression" },
-  { icon: Wallet, name: "DeFi Analytics", description: "TVL, Yields, Protocol Metrics" },
+const stats = [
+  { value: 6, label: "Active Strategies", suffix: "", gradient: "from-violet-400 to-violet-300" },
+  { value: 15, label: "Data Sources", suffix: "+", gradient: "from-cyan-400 to-cyan-300" },
+  { value: "Daily", label: "Update Frequency", isText: true, gradient: "from-fuchsia-400 to-fuchsia-300" },
+  { value: 99, label: "Uptime", suffix: "%", gradient: "from-violet-400 to-cyan-300" },
 ];
 
 const platformFeatures = [
   {
     name: "EMRS",
-    title: "Enhanced Momentum Rotation Strategy",
-    description: "Adaptive asset allocation with real-time signals. Switches between crypto, gold, and cash based on momentum and macro conditions.",
+    title: "Enhanced Momentum Rotation",
+    description: "Adaptive allocation switching between crypto, gold, and cash based on momentum signals.",
     href: "/emrs",
     icon: TrendingUp,
-    stats: { label: "Signal Type", value: "Live" },
+    tag: "Live Signals",
     accent: "#8b5cf6",
   },
   {
     name: "DCA Engine",
-    title: "Machine Learning DCA Optimizer",
-    description: "Multi-system valuation analysis determines optimal Bitcoin accumulation periods. Combines fair value signals with momentum indicators.",
+    title: "ML-Powered DCA Optimizer",
+    description: "Machine learning determines optimal Bitcoin accumulation periods using multi-factor analysis.",
     href: "/dca",
     icon: Target,
-    stats: { label: "ML Confidence", value: "92%" },
+    tag: "92% Confidence",
     accent: "#06b6d4",
   },
   {
     name: "Fair Value",
-    title: "Composite Fair Value Model",
-    description: "Three macroeconomic regression models (M2, SPX, Gold) weighted dynamically to provide Bitcoin's fundamental valuation.",
+    title: "Composite Valuation Model",
+    description: "Three macro regression models weighted dynamically for Bitcoin's fundamental value.",
     href: "/composite-fair-value",
-    icon: LineChart,
-    stats: { label: "Active Models", value: "3" },
+    icon: Layers,
+    tag: "3 Models",
     accent: "#d946ef",
   },
   {
     name: "Charts",
-    title: "Professional Analytics Suite",
-    description: "IV Heatmaps, Seasonality Analysis, On-Chain Metrics, and Liquidation data - institutional-grade visualization tools.",
+    title: "Professional Analytics",
+    description: "IV Heatmaps, Seasonality, On-Chain Metrics, and Liquidation visualization tools.",
     href: "/charts",
     icon: BarChart3,
-    stats: { label: "Charts", value: "5+" },
+    tag: "5+ Charts",
     accent: "#06b6d4",
   },
-];
-
-const audienceTypes = [
-  {
-    icon: Users,
-    title: "Retail Traders",
-    description: "Independent traders seeking data-driven signals and clear market insights without the complexity of building your own systems.",
-    features: ["Simple-to-follow signals", "Clear entry/exit points", "Mobile-friendly dashboard"],
-  },
-  {
-    icon: Briefcase,
-    title: "Quantitative Analysts",
-    description: "Data-driven professionals integrating advanced analytics into research workflows and trading strategies.",
-    features: ["Raw data access", "Multiple valuation models", "Historical backtests"],
-  },
-];
-
-const stats = [
-  { label: "Active Strategies", value: 6, suffix: "", gradientClass: "from-violet-400 to-violet-300" },
-  { label: "Data Sources", value: 15, suffix: "+", gradientClass: "from-cyan-400 to-cyan-300" },
-  { label: "Update Frequency", value: "Daily", isText: true, gradientClass: "from-fuchsia-400 to-fuchsia-300" },
-  { label: "Uptime", value: 99.9, suffix: "%", gradientClass: "from-violet-400 to-cyan-300" },
 ];
 
 // ============================================
@@ -249,217 +211,137 @@ const stats = [
 // ============================================
 
 export default function HomePage() {
-  const heroRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll();
-  const heroY = useTransform(scrollYProgress, [0, 0.5], [0, -100]);
-  const heroOpacity = useTransform(scrollYProgress, [0, 0.3], [1, 0]);
-
   return (
     <div className="min-h-screen relative overflow-hidden">
-      {/* Simplified Background Orbs */}
+      {/* Background Orbs */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        <div className="absolute -top-[20%] -left-[10%] w-[600px] h-[600px] rounded-full bg-violet-600/20 blur-[120px]" />
-        <div className="absolute -bottom-[20%] -right-[10%] w-[500px] h-[500px] rounded-full bg-cyan-500/15 blur-[100px]" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] rounded-full bg-fuchsia-500/10 blur-[80px]" />
+        <div className="absolute -top-[30%] -left-[15%] w-[800px] h-[800px] rounded-full bg-violet-600/15 blur-[150px]" />
+        <div className="absolute -bottom-[30%] -right-[15%] w-[700px] h-[700px] rounded-full bg-cyan-500/10 blur-[130px]" />
+        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[500px] h-[500px] rounded-full bg-fuchsia-500/8 blur-[100px]" />
       </div>
 
       {/* ============================================
-          HERO SECTION
+          HERO SECTION - Clean & Bold
           ============================================ */}
-      <motion.section
-        ref={heroRef}
-        style={{ y: heroY, opacity: heroOpacity }}
-        className="relative z-10 px-6 pt-32 pb-24 md:px-12 lg:px-20"
-      >
-        <div className="max-w-7xl mx-auto">
+      <section className="relative z-10 px-6 pt-36 pb-16 md:px-12 lg:px-20">
+        <div className="max-w-6xl mx-auto text-center">
+          {/* Badge */}
           <motion.div
-            initial={{ opacity: 0, y: 50 }}
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1.2, ease: [0.23, 1, 0.32, 1] }}
-            className="text-center"
+            transition={{ duration: 0.6 }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-violet-500/10 border border-violet-500/20 mb-8"
           >
-            {/* Badge with subtle glow */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.5, y: -20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ delay: 0.2, duration: 0.6, type: "spring", bounce: 0.3 }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-violet-500/5 border border-violet-500/20 mb-10"
-            >
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-500 opacity-60"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500"></span>
-              </span>
-              <span className="text-xs font-medium text-violet-400 tracking-[0.1em] uppercase">
-                Live Trading Signals
-              </span>
-            </motion.div>
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-500 opacity-60"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500"></span>
+            </span>
+            <span className="text-xs font-medium text-violet-400 tracking-wider uppercase">
+              Live Trading Signals
+            </span>
+          </motion.div>
 
-            {/* Main Title with staggered reveal */}
-            <div className="mb-8 overflow-hidden">
-              <motion.h1
-                className="text-5xl md:text-7xl lg:text-8xl font-black tracking-tight mb-4"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.3 }}
+          {/* Title */}
+          <motion.h1
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.1 }}
+            className="hero-title-massive mb-6"
+          >
+            <span className="text-white">DATA.</span>{" "}
+            <span className="hero-gradient-word">DRIVEN.</span>{" "}
+            <span className="text-white">ALPHA.</span>
+          </motion.h1>
+
+          {/* Subtitle */}
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.2 }}
+            className="text-lg md:text-xl text-slate-400 mb-10 max-w-2xl mx-auto"
+          >
+            Institutional-grade quantitative analytics powered by machine learning.
+          </motion.p>
+
+          {/* Single CTA */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.3 }}
+            className="mb-8"
+          >
+            <Link href="/auth/signin">
+              <motion.button
+                className="glow-button flex items-center gap-3 mx-auto px-10 py-4 text-base"
+                whileHover={{ scale: 1.03, y: -2 }}
+                whileTap={{ scale: 0.98 }}
               >
-                <motion.span
-                  className="inline-block text-white"
-                  initial={{ y: 100, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.4, duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
-                >
-                  DATA.
-                </motion.span>{" "}
-                <motion.span
-                  className="inline-block bg-gradient-to-r from-violet-400 via-violet-300 to-cyan-400 bg-clip-text text-transparent"
-                  initial={{ y: 100, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.5, duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
-                  style={{
-                    filter: "drop-shadow(0 0 40px rgba(139, 92, 246, 0.4)) drop-shadow(0 0 80px rgba(6, 182, 212, 0.3))",
-                  }}
-                >
-                  DRIVEN.
-                </motion.span>{" "}
-                <motion.span
-                  className="inline-block text-white"
-                  initial={{ y: 100, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.6, duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
-                >
-                  ALPHA.
-                </motion.span>
-              </motion.h1>
-              <motion.p
-                className="text-xl md:text-2xl text-[#71717a] font-light tracking-wide"
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.7, duration: 0.8 }}
-              >
-                Institutional-Grade Quantitative Trading Terminal
-              </motion.p>
+                <Zap className="w-5 h-5" />
+                <span className="font-semibold">Get Started Free</span>
+                <ArrowRight className="w-4 h-4" />
+              </motion.button>
+            </Link>
+          </motion.div>
+
+          {/* Trust Badges */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.8, delay: 0.5 }}
+            className="trust-badges"
+          >
+            <div className="trust-badge">
+              <Activity className="trust-badge-icon" />
+              <span>Real-time Data</span>
             </div>
-
-            {/* Description with fade */}
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.9, duration: 0.8 }}
-              className="max-w-2xl mx-auto text-base md:text-lg text-[#a1a1aa] mb-12 leading-relaxed"
-            >
-              Machine learning-powered signals, multi-factor valuation models, and real-time analytics.
-              Built for traders who demand precision.
-            </motion.p>
-
-            {/* CTA Buttons with enhanced hover */}
-            <motion.div
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 1.1, duration: 0.8 }}
-              className="flex flex-wrap justify-center gap-4"
-            >
-              <motion.div whileHover={{ scale: 1.05, y: -2 }} whileTap={{ scale: 0.98 }}>
-                <Link href="/auth/signin" className="glow-button flex items-center gap-3 group px-8 py-4">
-                  <Zap className="w-5 h-5 icon-bounce" />
-                  <span className="font-semibold">Join Now</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-2 transition-transform duration-300" />
-                </Link>
-              </motion.div>
-              <motion.div whileHover={{ scale: 1.02, y: -1 }} whileTap={{ scale: 0.98 }}>
-                <Link
-                  href="/auth/signin"
-                  className="px-8 py-4 rounded-lg border border-violet-500/30 text-violet-400 hover:text-white hover:border-violet-500/60 hover:bg-violet-500/10 transition-all duration-200 font-medium flex items-center gap-3"
-                >
-                  <User className="w-5 h-5" />
-                  <span>Sign In</span>
-                </Link>
-              </motion.div>
-              <motion.div whileHover={{ scale: 1.02, y: -1 }} whileTap={{ scale: 0.98 }}>
-                <Link
-                  href="/auth/signin"
-                  className="px-8 py-4 rounded-lg border border-cyan-500/30 text-cyan-400 hover:text-white hover:border-cyan-500/60 hover:bg-cyan-500/10 transition-all duration-200 font-medium flex items-center gap-3"
-                >
-                  <Sparkles className="w-5 h-5" />
-                  <span>Create an Account</span>
-                </Link>
-              </motion.div>
-            </motion.div>
-
-            {/* Free account badge */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 1.3, duration: 0.6 }}
-              className="flex justify-center mt-6"
-            >
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-800/30 border border-slate-700/50">
-                <span className="text-xs text-violet-400">✓</span>
-                <span className="text-xs text-slate-400">Free to join</span>
-                <span className="text-xs text-slate-600">•</span>
-                <span className="text-xs text-slate-400">No credit card required</span>
-              </div>
-            </motion.div>
+            <div className="trust-badge">
+              <Shield className="trust-badge-icon" />
+              <span>Backtested</span>
+            </div>
+            <div className="trust-badge">
+              <Zap className="trust-badge-icon" />
+              <span>ML-Powered</span>
+            </div>
           </motion.div>
         </div>
-      </motion.section>
-
-      {/* Section Divider */}
-      <div className="section-divider max-w-4xl mx-auto" />
+      </section>
 
       {/* ============================================
-          COMPETITIVE EDGE SECTION
+          FLOATING CHART SHOWCASE
           ============================================ */}
-      <section className="relative z-10 px-6 py-24 md:px-12 lg:px-20 scan-line">
-        <div className="max-w-7xl mx-auto">
+      <section className="relative z-10 px-6 py-16 md:px-12 lg:px-20 overflow-hidden">
+        <div className="max-w-6xl mx-auto">
           <motion.div
-            initial="hidden"
-            whileInView="visible"
+            initial={{ opacity: 0, y: 60 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-100px" }}
-            variants={fadeInUp}
-            className="text-center mb-16"
+            transition={{ duration: 1 }}
+            className="chart-showcase-container"
           >
-            <motion.span
-              className="inline-block text-xs font-medium tracking-[0.2em] text-violet-400 uppercase mb-4"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-            >
-              Why Choose Us
-            </motion.span>
-            <h2 className="text-3xl md:text-5xl font-bold text-slate-100 mb-4 tracking-tight">
-              Our Competitive Edge
-            </h2>
-            <p className="text-slate-400 max-w-2xl mx-auto text-lg">
-              Rigorously backtested, probability-driven signals with proven market performance
-            </p>
-          </motion.div>
-
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-50px" }}
-            className="grid md:grid-cols-2 lg:grid-cols-4 gap-6"
-          >
-            {competitiveEdges.map((edge, index) => {
-              const Icon = edge.icon;
+            {chartShowcaseItems.map((item, index) => {
+              const ChartComponent = item.chart;
               return (
                 <motion.div
                   key={index}
-                  variants={itemVariants}
-                  whileHover={{ y: -4, scale: 1.01 }}
-                  className="relative group"
+                  className="chart-showcase-card-3d"
+                  initial={{ opacity: 0, y: 40 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.8, delay: index * 0.15 }}
                 >
-                  <div className="relative p-6 rounded-xl bg-slate-800/30 border border-slate-700/50 hover:border-violet-500/30 transition-all duration-300 h-full hover:shadow-lg">
-                    <motion.div
-                      className={`w-12 h-12 rounded-lg bg-gradient-to-br ${edge.gradient} flex items-center justify-center mb-4 shadow-md`}
-                      whileHover={{ scale: 1.05 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <Icon className="w-6 h-6 text-white" />
-                    </motion.div>
-                    <h3 className="text-base font-semibold text-slate-100 mb-2 group-hover:text-violet-400 transition-colors duration-200">{edge.title}</h3>
-                    <p className="text-sm text-slate-400 leading-relaxed">{edge.description}</p>
+                  <div className="chart-card-window-header">
+                    <div className="chart-card-window-dots">
+                      <span></span>
+                      <span></span>
+                      <span></span>
+                    </div>
+                    <span className="chart-card-window-title">{item.title}</span>
+                  </div>
+                  <div className="chart-card-content">
+                    <ChartComponent />
+                    <div className="chart-card-label">
+                      <span className="chart-card-label-badge">{item.badge}</span>
+                    </div>
                   </div>
                 </motion.div>
               );
@@ -468,110 +350,37 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Section Divider */}
-      <div className="section-divider max-w-4xl mx-auto" />
-
       {/* ============================================
-          STATS BANNER
-          ============================================ */}
-      <section className="relative z-10 py-20 px-6">
-        <div className="max-w-7xl mx-auto">
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true }}
-            variants={fadeInScale}
-            className="relative rounded-3xl overflow-hidden breathing-glow"
-          >
-            {/* Animated Background */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[rgba(255,106,0,0.1)] via-[rgba(255,45,247,0.1)] to-[rgba(255,106,0,0.1)]" />
-            <div className="absolute inset-0 backdrop-blur-2xl" />
-            <div className="absolute inset-0 wave-bg" />
-            <div className="absolute inset-[1px] rounded-3xl border border-[rgba(255,255,255,0.1)]" />
-
-            <div className="relative grid grid-cols-2 md:grid-cols-4 gap-8 py-14 px-10">
-              {stats.map((stat, index) => {
-                const counter = useAnimatedCounter(typeof stat.value === "number" ? stat.value : 0);
-                return (
-                  <motion.div
-                    key={index}
-                    className="text-center"
-                    initial={{ opacity: 0, scale: 0.5 }}
-                    whileInView={{ opacity: 1, scale: 1 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: index * 0.15, duration: 0.6, type: "spring", bounce: 0.4 }}
-                  >
-                    <div
-                      ref={counter.ref}
-                      className={`text-5xl md:text-6xl font-bold mb-3 tracking-tight counter-glow bg-gradient-to-br ${stat.gradientClass} bg-clip-text text-transparent`}
-                    >
-                      {stat.isText ? stat.value : counter.count}
-                      {stat.suffix}
-                    </div>
-                    <div className="text-xs text-[#71717a] uppercase tracking-[0.25em]">
-                      {stat.label}
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ============================================
-          DATA SOURCES SECTION
+          MASSIVE STATS SECTION
           ============================================ */}
       <section className="relative z-10 px-6 py-24 md:px-12 lg:px-20">
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-6xl mx-auto">
           <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-100px" }}
-            variants={fadeInUp}
-            className="text-center mb-16"
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8 }}
+            className="stats-massive-container"
           >
-            <motion.span
-              className="inline-block text-xs font-semibold tracking-[0.3em] text-[#a855f7] uppercase mb-4"
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
-            >
-              Powering Our Analysis
-            </motion.span>
-            <h2 className="text-3xl md:text-5xl font-bold text-white mb-4 tracking-tight">
-              Data Sources
-            </h2>
-            <p className="text-[#71717a] max-w-2xl mx-auto text-lg">
-              Institutional-grade data aggregation powering our analysis
-            </p>
-          </motion.div>
-
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-50px" }}
-            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-5"
-          >
-            {dataSources.map((source, index) => {
-              const Icon = source.icon;
+            {stats.map((stat, index) => {
+              const counter = useAnimatedCounter(typeof stat.value === "number" ? stat.value : 0);
               return (
                 <motion.div
                   key={index}
-                  variants={itemVariants}
-                  whileHover={{ scale: 1.08, y: -8, rotate: 1 }}
-                  className="group p-6 rounded-2xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.05)] hover:border-[rgba(78,205,196,0.4)] hover:bg-[rgba(78,205,196,0.06)] transition-all duration-300 text-center card-shine"
+                  className="stat-massive"
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.6, delay: index * 0.1 }}
                 >
-                  <motion.div
-                    className="w-12 h-12 rounded-xl bg-[rgba(78,205,196,0.1)] flex items-center justify-center mx-auto mb-4"
-                    whileHover={{ rotate: 360 }}
-                    transition={{ duration: 0.6 }}
+                  <div
+                    ref={counter.ref}
+                    className={`stat-massive-number bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent`}
                   >
-                    <Icon className="w-6 h-6 text-[#4ecdc4] group-hover:drop-shadow-[0_0_8px_rgba(78,205,196,0.8)]" />
-                  </motion.div>
-                  <h4 className="text-sm font-semibold text-white mb-1 group-hover:text-[#4ecdc4] transition-colors">{source.name}</h4>
-                  <p className="text-[10px] text-[#52525b] group-hover:text-[#71717a] transition-colors">{source.description}</p>
+                    {stat.isText ? stat.value : counter.count}
+                    {stat.suffix}
+                  </div>
+                  <div className="stat-massive-label">{stat.label}</div>
                 </motion.div>
               );
             })}
@@ -579,305 +388,123 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Section Divider */}
-      <div className="section-divider max-w-4xl mx-auto" />
-
       {/* ============================================
-          PLATFORM FEATURES SECTION
+          PLATFORM FEATURES - Premium Cards
           ============================================ */}
       <section className="relative z-10 px-6 py-24 md:px-12 lg:px-20">
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-6xl mx-auto">
+          {/* Section Header */}
           <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-100px" }}
-            variants={fadeInUp}
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8 }}
             className="text-center mb-16"
           >
-            <motion.span
-              className="inline-block text-xs font-semibold tracking-[0.3em] text-[#22d3ee] uppercase mb-4"
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
-            >
-              Platform Modules
-            </motion.span>
-            <h2 className="text-3xl md:text-5xl font-bold text-white mb-4 tracking-tight">
-              What We Offer
+            <span className="text-xs font-semibold tracking-[0.2em] text-violet-400 uppercase mb-4 block">
+              Platform
+            </span>
+            <h2 className="text-3xl md:text-5xl font-bold text-white mb-4">
+              Powerful Analytics
             </h2>
-            <p className="text-[#71717a] max-w-2xl mx-auto text-lg">
-              Advanced analytics platform with institutional-grade specifications
+            <p className="text-slate-400 max-w-xl mx-auto">
+              Professional-grade tools for data-driven trading decisions
             </p>
           </motion.div>
 
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-50px" }}
-            className="grid md:grid-cols-2 gap-8"
-          >
+          {/* Feature Cards Grid */}
+          <div className="grid md:grid-cols-2 gap-6">
             {platformFeatures.map((feature, index) => {
               const Icon = feature.icon;
-              const isLeft = index % 2 === 0;
               return (
                 <motion.div
                   key={feature.name}
-                  variants={isLeft ? slideInLeft : slideInRight}
-                  custom={index}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.6, delay: index * 0.1 }}
                 >
                   <Link href={feature.href} className="block group">
-                    <motion.div
-                      whileHover={{ scale: 1.03, y: -8 }}
-                      className="relative p-8 rounded-3xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.05)] hover:border-[rgba(78,205,196,0.3)] transition-all duration-500 overflow-hidden h-full card-shine"
-                    >
-                      {/* Animated Glow Effect */}
-                      <motion.div
-                        className="absolute top-0 right-0 w-80 h-80 rounded-full blur-[100px] opacity-0 group-hover:opacity-30 transition-opacity duration-700"
-                        style={{ background: feature.accent }}
-                        animate={{ rotate: 360 }}
-                        transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-                      />
-
-                      <div className="relative">
-                        {/* Header */}
-                        <div className="flex items-start justify-between mb-6">
-                          <motion.div
-                            className="w-16 h-16 rounded-2xl flex items-center justify-center"
-                            style={{ background: `${feature.accent}18`, border: `1px solid ${feature.accent}40` }}
-                            whileHover={{ rotate: [0, -5, 5, 0], scale: 1.1 }}
-                            transition={{ duration: 0.4 }}
-                          >
-                            <Icon className="w-8 h-8" style={{ color: feature.accent }} />
-                          </motion.div>
-                          <div className="text-right">
-                            <div className="text-[10px] uppercase tracking-[0.15em] text-[#52525b] mb-1">
-                              {feature.stats.label}
-                            </div>
-                            <motion.div
-                              className="text-xl font-bold"
-                              style={{ color: feature.accent }}
-                              animate={{ opacity: [1, 0.7, 1] }}
-                              transition={{ duration: 2, repeat: Infinity }}
-                            >
-                              {feature.stats.value}
-                            </motion.div>
-                          </div>
-                        </div>
-
-                        {/* Content */}
-                        <div className="mb-6">
-                          <div className="text-xs font-semibold tracking-[0.2em] uppercase mb-2" style={{ color: feature.accent }}>
-                            {feature.name}
-                          </div>
-                          <h3 className="text-xl font-bold text-white mb-3 group-hover:text-[#4ecdc4] transition-colors duration-300">{feature.title}</h3>
-                          <p className="text-sm text-[#71717a] leading-relaxed">{feature.description}</p>
-                        </div>
-
-                        {/* CTA */}
+                    <div className="feature-card-premium">
+                      {/* Chart Preview Area */}
+                      <div className="feature-card-chart-preview flex items-center justify-center">
                         <motion.div
-                          className="flex items-center gap-2 text-sm font-medium"
-                          style={{ color: feature.accent }}
-                          whileHover={{ x: 5 }}
+                          className="w-20 h-20 rounded-2xl flex items-center justify-center"
+                          style={{ background: `${feature.accent}20`, border: `1px solid ${feature.accent}40` }}
+                          whileHover={{ scale: 1.1, rotate: 5 }}
+                          transition={{ duration: 0.3 }}
                         >
-                          <span>Explore {feature.name}</span>
-                          <ChevronRight className="w-4 h-4 group-hover:translate-x-2 transition-transform duration-300" />
+                          <Icon className="w-10 h-10" style={{ color: feature.accent }} />
                         </motion.div>
                       </div>
-                    </motion.div>
+
+                      {/* Card Body */}
+                      <div className="feature-card-body">
+                        <span className="feature-card-tag" style={{ borderColor: `${feature.accent}40`, color: feature.accent }}>
+                          {feature.tag}
+                        </span>
+                        <h3 className="feature-card-title">{feature.title}</h3>
+                        <p className="feature-card-description">{feature.description}</p>
+                        <span className="feature-card-link" style={{ color: feature.accent }}>
+                          Explore {feature.name}
+                          <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                        </span>
+                      </div>
+                    </div>
                   </Link>
                 </motion.div>
               );
             })}
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Section Divider */}
-      <div className="section-divider max-w-4xl mx-auto" />
-
-      {/* ============================================
-          WHO WE SERVE SECTION
-          ============================================ */}
-      <section className="relative z-10 px-6 py-24 md:px-12 lg:px-20">
-        <div className="max-w-7xl mx-auto">
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-100px" }}
-            variants={fadeInUp}
-            className="text-center mb-16"
-          >
-            <motion.span
-              className="inline-block text-xs font-semibold tracking-[0.3em] text-[#f472b6] uppercase mb-4"
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
-            >
-              Built For You
-            </motion.span>
-            <h2 className="text-3xl md:text-5xl font-bold text-white mb-4 tracking-tight">
-              Who We Serve
-            </h2>
-            <p className="text-[#71717a] max-w-2xl mx-auto text-lg">
-              Built for real workflows. No fluff—just fast, reliable tools that scale.
-            </p>
-          </motion.div>
-
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-50px" }}
-            className="grid md:grid-cols-2 gap-8"
-          >
-            {audienceTypes.map((audience, index) => {
-              const Icon = audience.icon;
-              return (
-                <motion.div
-                  key={index}
-                  variants={index === 0 ? slideInLeft : slideInRight}
-                  whileHover={{ y: -8 }}
-                  className="relative group"
-                >
-                  <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-[rgba(78,205,196,0.15)] to-[rgba(168,85,247,0.15)] opacity-0 group-hover:opacity-100 transition-opacity duration-700 blur-2xl" />
-                  <div className="relative p-10 rounded-3xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.05)] hover:border-[rgba(78,205,196,0.25)] transition-all duration-500 card-shine">
-                    <motion.div
-                      className="w-18 h-18 rounded-2xl bg-gradient-to-br from-[#4ecdc4] to-[#a855f7] flex items-center justify-center mb-6 shadow-lg w-[72px] h-[72px]"
-                      whileHover={{ rotate: [0, 10, -10, 0], scale: 1.1 }}
-                      transition={{ duration: 0.5 }}
-                    >
-                      <Icon className="w-9 h-9 text-white" />
-                    </motion.div>
-                    <h3 className="text-2xl font-bold text-white mb-3 group-hover:text-[#4ecdc4] transition-colors duration-300">{audience.title}</h3>
-                    <p className="text-[#71717a] mb-6 leading-relaxed">{audience.description}</p>
-                    <ul className="space-y-3">
-                      {audience.features.map((feature, i) => (
-                        <motion.li
-                          key={i}
-                          className="flex items-center gap-3 text-sm text-[#a1a1aa]"
-                          initial={{ opacity: 0, x: -20 }}
-                          whileInView={{ opacity: 1, x: 0 }}
-                          viewport={{ once: true }}
-                          transition={{ delay: i * 0.1 }}
-                        >
-                          <motion.div
-                            className="w-2 h-2 rounded-full bg-[#4ecdc4]"
-                            animate={{ scale: [1, 1.3, 1] }}
-                            transition={{ duration: 2, repeat: Infinity, delay: i * 0.2 }}
-                          />
-                          {feature}
-                        </motion.li>
-                      ))}
-                    </ul>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </motion.div>
+          </div>
         </div>
       </section>
 
       {/* ============================================
-          FINAL CTA SECTION
+          FINAL CTA - Clean & Simple
           ============================================ */}
       <section className="relative z-10 px-6 py-32 md:px-12 lg:px-20">
-        <div className="max-w-5xl mx-auto">
+        <div className="max-w-4xl mx-auto">
           <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-100px" }}
-            variants={fadeInScale}
-            className="relative rounded-3xl overflow-hidden"
+            initial={{ opacity: 0, y: 40 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8 }}
+            className="text-center"
           >
-            {/* Animated Gradient Background */}
-            <div className="absolute inset-0 bg-gradient-to-br from-[rgba(78,205,196,0.15)] via-[rgba(168,85,247,0.1)] to-[rgba(78,205,196,0.15)]" />
-            <div className="absolute inset-0 backdrop-blur-3xl" />
-            <div className="morphing-gradient" />
+            <h2 className="text-4xl md:text-6xl font-bold mb-6">
+              <span className="text-white">Ready to Extract</span>{" "}
+              <span className="hero-gradient-word">Your Alpha</span>
+              <span className="text-white">?</span>
+            </h2>
 
-            {/* Animated Glow Orbs */}
-            <motion.div
-              className="absolute top-0 left-1/2 -translate-x-1/2 w-[500px] h-[500px] bg-[#4ecdc4] rounded-full blur-[150px] opacity-20"
-              animate={{ scale: [1, 1.2, 1], opacity: [0.15, 0.25, 0.15] }}
-              transition={{ duration: 8, repeat: Infinity }}
-            />
-            <motion.div
-              className="absolute bottom-0 right-0 w-72 h-72 bg-[#a855f7] rounded-full blur-[120px] opacity-20"
-              animate={{ scale: [1, 1.3, 1], x: [0, 20, 0] }}
-              transition={{ duration: 10, repeat: Infinity }}
-            />
+            <p className="text-lg text-slate-400 mb-10 max-w-xl mx-auto">
+              Join traders using data-driven analysis to stay ahead of the market.
+            </p>
 
-            <div className="relative px-8 py-20 md:px-16 md:py-24 text-center">
-              <motion.h2
-                className="text-4xl md:text-6xl font-bold mb-6"
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.2, duration: 0.8 }}
+            <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.98 }}>
+              <Link
+                href="/auth/signin"
+                className="glow-button inline-flex items-center gap-3 px-12 py-5 text-lg"
               >
-                <span className="text-white">Ready to</span>{" "}
-                <span className="shimmer-text" style={{ filter: "drop-shadow(0 0 40px rgba(78,205,196,0.5))" }}>Extract</span>{" "}
-                <span className="text-white">Your Alpha?</span>
-              </motion.h2>
+                <span className="font-semibold">Get Started</span>
+                <ArrowRight className="w-5 h-5" />
+              </Link>
+            </motion.div>
 
-              <motion.p
-                className="text-lg md:text-xl text-[#a1a1aa] mb-12 max-w-2xl mx-auto"
-                initial={{ opacity: 0 }}
-                whileInView={{ opacity: 1 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.4 }}
-              >
-                The markets never sleep, and neither should your edge. Join traders who've discovered
-                the power of data-driven analysis.
-              </motion.p>
-
-              <motion.div
-                className="flex flex-wrap justify-center gap-5 mb-12"
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.5 }}
-              >
-                <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
-                  <Link href="/auth/signin" className="glow-button flex items-center gap-3 group px-10 py-5 text-lg">
-                    <span className="font-semibold">Get Started</span>
-                    <ArrowRight className="w-5 h-5 group-hover:translate-x-2 transition-transform duration-300" />
-                  </Link>
-                </motion.div>
-                <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
-                  <Link
-                    href="/indicators"
-                    className="px-10 py-5 text-lg rounded-full bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/25 transition-all duration-300 font-semibold text-white flex items-center gap-3 hover:shadow-[0_0_40px_rgba(168,85,247,0.2)]"
-                  >
-                    <Sparkles className="w-5 h-5 text-[#a855f7]" />
-                    <span>View Indicators</span>
-                  </Link>
-                </motion.div>
-              </motion.div>
-
-              {/* Trust Indicators */}
-              <motion.div
-                className="flex flex-wrap justify-center gap-8 text-sm text-[#71717a]"
-                initial={{ opacity: 0 }}
-                whileInView={{ opacity: 1 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.6 }}
-              >
-                {[
-                  { icon: Clock, text: "Real-time data updates" },
-                  { icon: Shield, text: "Backtested strategies" },
-                  { icon: Zap, text: "ML-powered signals" },
-                ].map((item, i) => (
-                  <motion.div
-                    key={i}
-                    className="flex items-center gap-2"
-                    whileHover={{ scale: 1.05, color: "#4ecdc4" }}
-                  >
-                    <item.icon className="w-4 h-4 text-[#4ecdc4]" />
-                    <span>{item.text}</span>
-                  </motion.div>
-                ))}
-              </motion.div>
+            {/* Trust Footer */}
+            <div className="mt-10 flex flex-wrap justify-center gap-6 text-sm text-slate-500">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-violet-500" />
+                <span>Real-time updates</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Shield className="w-4 h-4 text-violet-500" />
+                <span>Backtested strategies</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <LineChart className="w-4 h-4 text-violet-500" />
+                <span>Multi-factor analysis</span>
+              </div>
             </div>
           </motion.div>
         </div>
