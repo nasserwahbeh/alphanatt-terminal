@@ -40,7 +40,7 @@ const legalLinks = [
 
 export default function Footer() {
     return (
-        <footer className="relative z-10 border-t border-[rgba(255,255,255,0.04)] bg-[rgba(0,0,0,0.4)] backdrop-blur-sm">
+        <footer className="relative z-10 border-t border-[rgba(255,255,255,0.04)] bg-[rgba(7,7,7,0.8)] backdrop-blur-sm">
             {/* Main Footer Content */}
             <div className="max-w-7xl mx-auto px-6 py-16 md:px-12 lg:px-20">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 lg:gap-8">
@@ -52,21 +52,21 @@ export default function Footer() {
                                 whileHover={{ scale: 1.05 }}
                                 whileTap={{ scale: 0.95 }}
                             >
-                                <div className="w-10 h-10 rounded-xl bg-[rgba(78,205,196,0.08)] border border-[rgba(78,205,196,0.25)] flex items-center justify-center group-hover:border-[rgba(78,205,196,0.5)] group-hover:shadow-[0_0_25px_rgba(78,205,196,0.3)] transition-all duration-400">
+                                <div className="w-10 h-10 rounded-xl bg-[rgba(255,106,0,0.08)] border border-[rgba(255,106,0,0.25)] flex items-center justify-center group-hover:border-[rgba(255,106,0,0.5)] group-hover:shadow-[0_0_25px_rgba(255,106,0,0.3)] transition-all duration-400">
                                     <span className="text-xl font-bold gradient-text">α</span>
                                 </div>
                             </motion.div>
                             <div>
-                                <div className="text-sm font-bold tracking-widest text-white group-hover:text-[#4ecdc4] transition-colors duration-300">
+                                <div className="text-sm font-bold tracking-widest text-white group-hover:text-[#ff6a00] transition-colors duration-300">
                                     ALPHANATT
                                 </div>
-                                <div className="text-[9px] font-medium tracking-[0.3em] text-[#52525b]">
+                                <div className="text-[9px] font-medium tracking-[0.3em] text-[#666666]">
                                     TERMINAL
                                 </div>
                             </div>
                         </Link>
 
-                        <p className="text-sm text-[#71717a] max-w-sm mb-8 leading-relaxed">
+                        <p className="text-sm text-[#888888] max-w-sm mb-8 leading-relaxed">
                             Institutional-grade quantitative trading analytics and signals powered by machine learning. Monitor markets, execute strategies, and maximize returns with precision.
                         </p>
 
@@ -76,7 +76,7 @@ export default function Footer() {
                                 href="https://x.com/AlphaNatt"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="w-10 h-10 rounded-lg bg-[rgba(78,205,196,0.06)] border border-[rgba(78,205,196,0.15)] flex items-center justify-center text-[#71717a] hover:text-[#4ecdc4] hover:border-[rgba(78,205,196,0.4)] hover:shadow-[0_0_20px_rgba(78,205,196,0.15)] transition-all duration-300"
+                                className="w-10 h-10 rounded-lg bg-[rgba(255,106,0,0.06)] border border-[rgba(255,106,0,0.15)] flex items-center justify-center text-[#888888] hover:text-[#ff6a00] hover:border-[rgba(255,106,0,0.4)] hover:shadow-[0_0_20px_rgba(255,106,0,0.15)] transition-all duration-300"
                                 aria-label="Follow us on X (Twitter)"
                             >
                                 <XIcon />
@@ -85,7 +85,7 @@ export default function Footer() {
                                 href="https://www.tradingview.com/u/AlphaNatt/#published-scripts"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="w-10 h-10 rounded-lg bg-[rgba(78,205,196,0.06)] border border-[rgba(78,205,196,0.15)] flex items-center justify-center text-[#71717a] hover:text-[#4ecdc4] hover:border-[rgba(78,205,196,0.4)] hover:shadow-[0_0_20px_rgba(78,205,196,0.15)] transition-all duration-300"
+                                className="w-10 h-10 rounded-lg bg-[rgba(255,106,0,0.06)] border border-[rgba(255,106,0,0.15)] flex items-center justify-center text-[#888888] hover:text-[#ff6a00] hover:border-[rgba(255,106,0,0.4)] hover:shadow-[0_0_20px_rgba(255,106,0,0.15)] transition-all duration-300"
                                 aria-label="View our TradingView scripts"
                             >
                                 <TradingViewIcon />
@@ -95,7 +95,7 @@ export default function Footer() {
 
                     {/* Navigation Section */}
                     <div>
-                        <h4 className="text-xs font-semibold tracking-[0.2em] text-[#a1a1aa] uppercase mb-6">
+                        <h4 className="text-xs font-semibold tracking-[0.2em] text-[#888888] uppercase mb-6">
                             Navigation
                         </h4>
                         <ul className="space-y-3">
@@ -105,7 +105,7 @@ export default function Footer() {
                                     <li key={link.name}>
                                         <Link
                                             href={link.href}
-                                            className="flex items-center gap-2 text-sm text-[#71717a] hover:text-[#4ecdc4] transition-colors duration-200"
+                                            className="flex items-center gap-2 text-sm text-[#888888] hover:text-[#ff6a00] transition-colors duration-200"
                                         >
                                             <Icon className="w-3.5 h-3.5" />
                                             <span>{link.name}</span>
@@ -118,7 +118,7 @@ export default function Footer() {
 
                     {/* Legal & Contact Section */}
                     <div>
-                        <h4 className="text-xs font-semibold tracking-[0.2em] text-[#a1a1aa] uppercase mb-6">
+                        <h4 className="text-xs font-semibold tracking-[0.2em] text-[#888888] uppercase mb-6">
                             Legal & Contact
                         </h4>
                         <ul className="space-y-3">
@@ -126,7 +126,7 @@ export default function Footer() {
                                 <li key={link.name}>
                                     <Link
                                         href={link.href}
-                                        className="text-sm text-[#71717a] hover:text-[#4ecdc4] transition-colors duration-200"
+                                        className="text-sm text-[#888888] hover:text-[#ff6a00] transition-colors duration-200"
                                     >
                                         {link.name}
                                     </Link>
@@ -135,7 +135,7 @@ export default function Footer() {
                             <li>
                                 <a
                                     href="mailto:contact@alphanatt.com"
-                                    className="flex items-center gap-2 text-sm text-[#71717a] hover:text-[#4ecdc4] transition-colors duration-200"
+                                    className="flex items-center gap-2 text-sm text-[#888888] hover:text-[#ff6a00] transition-colors duration-200"
                                 >
                                     <Mail className="w-3.5 h-3.5" />
                                     <span>contact@alphanatt.com</span>
@@ -149,10 +149,10 @@ export default function Footer() {
             {/* Bottom Bar */}
             <div className="border-t border-[rgba(255,255,255,0.04)] py-6 px-6 md:px-12 lg:px-20">
                 <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-                    <p className="text-xs text-[#52525b]">
+                    <p className="text-xs text-[#666666]">
                         © {new Date().getFullYear()} AlphaNatt. All rights reserved.
                     </p>
-                    <p className="text-xs text-[#52525b] text-center md:text-right">
+                    <p className="text-xs text-[#666666] text-center md:text-right">
                         Data provided for informational purposes only. Not financial advice.
                     </p>
                 </div>

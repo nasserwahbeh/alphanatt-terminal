@@ -83,9 +83,9 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
             {/* Mobile toggle button */}
             <button
                 onClick={onToggle}
-                className="lg:hidden fixed top-24 left-4 z-50 p-2.5 rounded-xl bg-black/80 border border-[rgba(78,205,196,0.2)] backdrop-blur-xl hover:border-[rgba(78,205,196,0.4)] transition-all"
+                className="lg:hidden fixed top-24 left-4 z-50 p-2.5 rounded-xl bg-black/80 border border-[rgba(255,106,0,0.2)] backdrop-blur-xl hover:border-[rgba(255,106,0,0.4)] transition-all"
             >
-                <LayoutGrid className="w-5 h-5 text-[#4ecdc4]" />
+                <LayoutGrid className="w-5 h-5 text-[#ff6a00]" />
             </button>
 
             {/* Sidebar */}
@@ -101,8 +101,8 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                         {/* Sidebar Header */}
                         <div className="p-4 border-b border-[rgba(255,255,255,0.04)]">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-lg bg-[rgba(78,205,196,0.1)] border border-[rgba(78,205,196,0.2)] flex items-center justify-center">
-                                    <BarChart3 className="w-4 h-4 text-[#4ecdc4]" />
+                                <div className="w-8 h-8 rounded-lg bg-[rgba(255,106,0,0.1)] border border-[rgba(255,106,0,0.2)] flex items-center justify-center">
+                                    <BarChart3 className="w-4 h-4 text-[#ff6a00]" />
                                 </div>
                                 <div>
                                     <h2 className="text-sm font-bold text-white">Charts</h2>
@@ -122,11 +122,11 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                                         {/* Category Header */}
                                         <button
                                             onClick={() => toggleCategory(category.id)}
-                                            className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-[rgba(78,205,196,0.04)] transition-colors group"
+                                            className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-[rgba(255,106,0,0.04)] transition-colors group"
                                         >
                                             <div className="flex items-center gap-2">
-                                                <CategoryIcon className="w-3.5 h-3.5 text-white group-hover:text-[#4ecdc4] transition-colors" />
-                                                <span className="text-[10px] font-semibold tracking-[0.15em] text-white group-hover:text-[#4ecdc4] transition-colors">
+                                                <CategoryIcon className="w-3.5 h-3.5 text-white group-hover:text-[#ff6a00] transition-colors" />
+                                                <span className="text-[10px] font-semibold tracking-[0.15em] text-white group-hover:text-[#ff6a00] transition-colors">
                                                     {category.name}
                                                 </span>
                                                 <span className="text-[9px] text-white/60 ml-1">
@@ -179,9 +179,9 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
 
                         {/* Sidebar Footer */}
                         <div className="p-3 border-t border-[rgba(255,255,255,0.04)]">
-                            <div className="px-3 py-2 rounded-lg bg-[rgba(78,205,196,0.04)] border border-[rgba(78,205,196,0.1)]">
+                            <div className="px-3 py-2 rounded-lg bg-[rgba(255,106,0,0.04)] border border-[rgba(255,106,0,0.1)]">
                                 <div className="text-[10px] text-white/60 mb-1">Total Charts</div>
-                                <div className="text-lg font-bold text-[#4ecdc4]">{totalCharts}</div>
+                                <div className="text-lg font-bold text-[#ff6a00]">{totalCharts}</div>
                             </div>
                         </div>
                     </motion.aside>

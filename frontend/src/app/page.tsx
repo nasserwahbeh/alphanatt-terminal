@@ -238,25 +238,25 @@ const competitiveEdges = [
     icon: Brain,
     title: "ML-Powered Signals",
     description: "Machine learning algorithms analyze patterns across multiple timeframes for optimal entry points",
-    gradient: "from-[#4ecdc4] to-[#44a08d]",
+    gradient: "from-[#ff6a00] to-[#ff8534]",
   },
   {
     icon: Activity,
     title: "Real-Time Analytics",
     description: "Live market data processing with institutional-grade metrics updated continuously",
-    gradient: "from-[#a855f7] to-[#6366f1]",
+    gradient: "from-[#ff2df7] to-[#a855f7]",
   },
   {
     icon: Shield,
     title: "Backtested Strategies",
     description: "Every signal backed by rigorous historical testing across multiple market cycles",
-    gradient: "from-[#22d3ee] to-[#0ea5e9]",
+    gradient: "from-[#00f0ff] to-[#0ea5e9]",
   },
   {
     icon: Database,
     title: "Multi-Source Data",
     description: "Aggregating on-chain, macro, derivatives, and sentiment data for complete market view",
-    gradient: "from-[#f472b6] to-[#a855f7]",
+    gradient: "from-[#ff2df7] to-[#ff6a00]",
   },
 ];
 
@@ -277,7 +277,7 @@ const platformFeatures = [
     href: "/emrs",
     icon: TrendingUp,
     stats: { label: "Signal Type", value: "Live" },
-    accent: "#4ecdc4",
+    accent: "#ff6a00",
   },
   {
     name: "DCA Engine",
@@ -286,7 +286,7 @@ const platformFeatures = [
     href: "/dca",
     icon: Target,
     stats: { label: "ML Confidence", value: "92%" },
-    accent: "#a855f7",
+    accent: "#ff2df7",
   },
   {
     name: "Fair Value",
@@ -295,7 +295,7 @@ const platformFeatures = [
     href: "/composite-fair-value",
     icon: LineChart,
     stats: { label: "Active Models", value: "3" },
-    accent: "#22d3ee",
+    accent: "#00f0ff",
   },
   {
     name: "Charts",
@@ -304,7 +304,7 @@ const platformFeatures = [
     href: "/charts",
     icon: BarChart3,
     stats: { label: "Charts", value: "5+" },
-    accent: "#f472b6",
+    accent: "#ff2df7",
   },
 ];
 
@@ -410,13 +410,13 @@ export default function HomePage() {
               initial={{ opacity: 0, scale: 0.5, y: -20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ delay: 0.2, duration: 0.8, type: "spring", bounce: 0.4 }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[rgba(78,205,196,0.06)] border border-[rgba(78,205,196,0.2)] mb-10 breathing-glow"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[rgba(255,106,0,0.06)] border border-[rgba(255,106,0,0.2)] mb-10 breathing-glow"
             >
               <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#4ecdc4] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#4ecdc4]"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ff6a00] opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#ff6a00]"></span>
               </span>
-              <span className="text-xs font-semibold text-[#4ecdc4] tracking-[0.15em] uppercase">
+              <span className="text-xs font-semibold text-[#ff6a00] tracking-[0.15em] uppercase">
                 Live Trading Signals
               </span>
             </motion.div>
@@ -443,7 +443,7 @@ export default function HomePage() {
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.5, duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
                   style={{
-                    filter: "drop-shadow(0 0 60px rgba(78, 205, 196, 0.5)) drop-shadow(0 0 120px rgba(168, 85, 247, 0.3))",
+                    filter: "drop-shadow(0 0 60px rgba(255, 106, 0, 0.5)) drop-shadow(0 0 120px rgba(255, 45, 247, 0.3))",
                   }}
                 >
                   DRIVEN.
@@ -519,8 +519,8 @@ export default function HomePage() {
               transition={{ delay: 1.3, duration: 0.8 }}
               className="flex justify-center mt-6"
             >
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[rgba(78,205,196,0.06)] border border-[rgba(78,205,196,0.15)]">
-                <span className="text-xs text-[#4ecdc4]">✓</span>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[rgba(255,106,0,0.06)] border border-[rgba(255,106,0,0.15)]">
+                <span className="text-xs text-[#ff6a00]">✓</span>
                 <span className="text-xs text-[#a1a1aa]">Free to join</span>
                 <span className="text-xs text-[#52525b]">•</span>
                 <span className="text-xs text-[#a1a1aa]">No credit card required</span>
@@ -549,7 +549,7 @@ export default function HomePage() {
             className="text-center mb-16"
           >
             <motion.span
-              className="inline-block text-xs font-semibold tracking-[0.3em] text-[#4ecdc4] uppercase mb-4"
+              className="inline-block text-xs font-semibold tracking-[0.3em] text-[#ff6a00] uppercase mb-4"
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
@@ -581,7 +581,7 @@ export default function HomePage() {
                   className="relative group card-shine"
                 >
                   <div className="absolute inset-0 rounded-2xl bg-gradient-to-br opacity-0 group-hover:opacity-20 transition-opacity duration-700 blur-2xl" />
-                  <div className="relative p-7 rounded-2xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.05)] hover:border-[rgba(78,205,196,0.4)] transition-all duration-500 h-full hover:shadow-[0_0_60px_rgba(78,205,196,0.15)]">
+                  <div className="relative p-7 rounded-2xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.05)] hover:border-[rgba(255,106,0,0.4)] transition-all duration-500 h-full hover:shadow-[0_0_60px_rgba(255,106,0,0.15)]">
                     <motion.div
                       className={`w-14 h-14 rounded-xl bg-gradient-to-br ${edge.gradient} flex items-center justify-center mb-5 shadow-lg`}
                       whileHover={{ rotate: [0, -10, 10, 0], scale: 1.1 }}
@@ -589,7 +589,7 @@ export default function HomePage() {
                     >
                       <Icon className="w-7 h-7 text-white" />
                     </motion.div>
-                    <h3 className="text-lg font-semibold text-white mb-3 group-hover:text-[#4ecdc4] transition-colors duration-300">{edge.title}</h3>
+                    <h3 className="text-lg font-semibold text-white mb-3 group-hover:text-[#ff6a00] transition-colors duration-300">{edge.title}</h3>
                     <p className="text-sm text-[#71717a] leading-relaxed">{edge.description}</p>
                   </div>
                 </motion.div>
@@ -615,7 +615,7 @@ export default function HomePage() {
             className="relative rounded-3xl overflow-hidden breathing-glow"
           >
             {/* Animated Background */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[rgba(78,205,196,0.1)] via-[rgba(168,85,247,0.1)] to-[rgba(78,205,196,0.1)]" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[rgba(255,106,0,0.1)] via-[rgba(255,45,247,0.1)] to-[rgba(255,106,0,0.1)]" />
             <div className="absolute inset-0 backdrop-blur-2xl" />
             <div className="absolute inset-0 wave-bg" />
             <div className="absolute inset-[1px] rounded-3xl border border-[rgba(255,255,255,0.1)]" />
