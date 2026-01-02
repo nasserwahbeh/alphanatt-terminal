@@ -324,10 +324,10 @@ const audienceTypes = [
 ];
 
 const stats = [
-  { label: "Active Strategies", value: 6, suffix: "" },
-  { label: "Data Sources", value: 15, suffix: "+" },
-  { label: "Update Frequency", value: "Daily", isText: true },
-  { label: "Uptime", value: 99.9, suffix: "%" },
+  { label: "Active Strategies", value: 6, suffix: "", gradientClass: "from-violet-400 to-violet-300" },
+  { label: "Data Sources", value: 15, suffix: "+", gradientClass: "from-amber-400 to-amber-300" },
+  { label: "Update Frequency", value: "Daily", isText: true, gradientClass: "from-cyan-400 to-cyan-300" },
+  { label: "Uptime", value: 99.9, suffix: "%", gradientClass: "from-fuchsia-400 to-fuchsia-300" },
 ];
 
 // ============================================
@@ -363,6 +363,9 @@ export default function HomePage() {
       <div className="glow-orb glow-orb-1" />
       <div className="glow-orb glow-orb-2" />
       <div className="glow-orb glow-orb-3" />
+
+      {/* Aurora Gradient Mesh - Rich colorful background */}
+      <div className="hero-aurora hero-aurora-animated" />
 
       {/* Space Background */}
       <div className="hero-space-bg">
@@ -438,12 +441,12 @@ export default function HomePage() {
                   DATA.
                 </motion.span>{" "}
                 <motion.span
-                  className="inline-block shimmer-text"
+                  className="inline-block bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-400 bg-clip-text text-transparent"
                   initial={{ y: 100, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.5, duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
                   style={{
-                    filter: "drop-shadow(0 0 40px rgba(245, 158, 11, 0.3)) drop-shadow(0 0 80px rgba(139, 92, 246, 0.2))",
+                    filter: "drop-shadow(0 0 40px rgba(245, 158, 11, 0.4)) drop-shadow(0 0 80px rgba(139, 92, 246, 0.3))",
                   }}
                 >
                   DRIVEN.
@@ -633,7 +636,7 @@ export default function HomePage() {
                   >
                     <div
                       ref={counter.ref}
-                      className="text-5xl md:text-6xl font-bold text-white mb-3 tracking-tight counter-glow"
+                      className={`text-5xl md:text-6xl font-bold mb-3 tracking-tight counter-glow bg-gradient-to-br ${stat.gradientClass} bg-clip-text text-transparent`}
                     >
                       {stat.isText ? stat.value : counter.count}
                       {stat.suffix}
