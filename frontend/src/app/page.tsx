@@ -3,6 +3,25 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, TrendingUp, Target, Layers } from "lucide-react";
+import { useMemo } from "react";
+
+// ============================================
+// GENERATE STARS (memoized to prevent re-render)
+// ============================================
+
+function useStars(count: number = 100) {
+  return useMemo(() =>
+    Array.from({ length: count }, (_, i) => ({
+      id: i,
+      left: Math.random() * 100,
+      top: Math.random() * 70, // Keep stars in upper 70%
+      size: Math.random() * 2 + 1,
+      duration: Math.random() * 3 + 2, // 2-5s
+      delay: Math.random() * 5,
+    })),
+    [count]
+  );
+}
 
 // ============================================
 // PRODUCT DATA
@@ -58,39 +77,61 @@ const steps = [
 // ============================================
 
 export default function HomePage() {
+  const stars = useStars(100);
+
   return (
     <div className="min-h-screen relative">
       {/* ============================================
-          HERO SECTION
+          KIYOTAKA-STYLE HERO
           ============================================ */}
-      <section className="hero-section">
-        {/* Animated Mesh Background */}
-        <div className="hero-bg-mesh" />
+      <section className="hero-kiyotaka">
+        {/* Gradient Sky Background */}
+        <div className="hero-sky" />
+
+        {/* Twinkling Stars */}
+        <div className="stars-container">
+          {stars.map((star) => (
+            <div
+              key={star.id}
+              className="star"
+              style={{
+                left: `${star.left}%`,
+                top: `${star.top}%`,
+                width: `${star.size}px`,
+                height: `${star.size}px`,
+                // @ts-ignore
+                "--duration": `${star.duration}s`,
+                "--delay": `${star.delay}s`,
+              } as React.CSSProperties}
+            />
+          ))}
+        </div>
+
+        {/* Curved Horizon */}
+        <div className="horizon" />
 
         {/* Hero Content */}
         <motion.div
-          className="hero-content"
-          initial={{ opacity: 0, y: 30 }}
+          className="hero-content-centered"
+          initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
+          transition={{ duration: 1, ease: [0.23, 1, 0.32, 1] }}
         >
-          <h1 className="hero-headline">
-            Quantitative Edge{" "}
-            <span className="gradient-text">for Crypto</span>
+          <h1 className="hero-title-kiyotaka">
+            Trade the future, <em>smarter</em>
           </h1>
 
-          <p className="hero-subtitle">
-            ML-powered signals, fair value models, and institutional analytics — all in one terminal.
+          <p className="hero-subtitle-kiyotaka">
+            Why guess when you can know?
           </p>
 
           <Link href="/auth/signin">
             <motion.button
-              className="hero-cta"
-              whileHover={{ scale: 1.03, y: -2 }}
+              className="hero-cta-light"
+              whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
             >
-              <span>Start Trading Smarter</span>
-              <ArrowRight className="w-5 h-5" />
+              <span>Get Started</span>
             </motion.button>
           </Link>
         </motion.div>
@@ -220,12 +261,12 @@ export default function HomePage() {
 
           <Link href="/auth/signin">
             <motion.button
-              className="hero-cta"
-              whileHover={{ scale: 1.03, y: -2 }}
+              className="hero-cta-light"
+              whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
             >
               <span>Get Started</span>
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRight className="w-4 h-4" />
             </motion.button>
           </Link>
         </motion.div>
