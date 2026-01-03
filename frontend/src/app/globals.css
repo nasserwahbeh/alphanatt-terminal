@@ -537,7 +537,8 @@ body {
 }
 
 .navbar {
-  max-width: 1200px;
+  max-width: 1600px;
+  width: calc(100% - 48px);
   margin: 0 auto;
   padding: 12px 24px;
   background: rgba(12, 15, 26, 0.8);
@@ -1716,21 +1717,34 @@ h3 {
   }
 }
 
-/* Curved Horizon / Planet */
+/* Curved Horizon / Planet - Solid with glowing edge */
 .horizon {
   position: absolute;
-  bottom: -60%;
+  bottom: -50%;
   left: 50%;
   transform: translateX(-50%);
-  width: 250%;
-  height: 100%;
-  background: radial-gradient(
-    ellipse 100% 80% at 50% 0%,
-    transparent 0%,
-    transparent 30%,
-    #0a0a0f 65%
-  );
+  width: 200%;
+  height: 80%;
+  background: #0a0a0f;
   border-radius: 50%;
+  pointer-events: none;
+  box-shadow:
+    0 -60px 120px 20px rgba(139, 92, 246, 0.3),
+    0 -30px 60px 10px rgba(6, 182, 212, 0.2),
+    inset 0 2px 0 0 rgba(139, 92, 246, 0.6);
+}
+
+/* Additional glow rim on horizon */
+.horizon-glow {
+  position: absolute;
+  bottom: calc(-50% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 200%;
+  height: 80%;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 -3px 40px 8px rgba(139, 92, 246, 0.5);
   pointer-events: none;
 }
 
@@ -1764,11 +1778,13 @@ h3 {
   font-weight: 400;
 }
 
+/* CTA Button - Pill with shimmer and glow */
 .hero-cta-light {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 16px 36px;
+  padding: 18px 42px;
   background: rgba(255, 255, 255, 0.95);
   border: none;
   border-radius: 50px;
@@ -1777,13 +1793,129 @@ h3 {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  z-index: 1;
+}
+
+/* Shimmer sweep effect */
+.hero-cta-light::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(139, 92, 246, 0.25) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.hero-cta-light:hover::before {
+  opacity: 1;
+  animation: ctaShimmer 1.5s ease-in-out infinite;
+}
+
+/* Conic glow behind button */
+.hero-cta-light::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(139, 92, 246, 0.5),
+    rgba(6, 182, 212, 0.4),
+    rgba(139, 92, 246, 0.5)
+  );
+  border-radius: 56px;
+  filter: blur(20px);
+  opacity: 0;
+  z-index: -1;
+  transition: opacity 0.3s;
+}
+
+.hero-cta-light:hover::after {
+  opacity: 1;
 }
 
 .hero-cta-light:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+  transform: scale(1.05);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
   background: #ffffff;
+}
+
+@keyframes ctaShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Floating gradient orbs container */
+.hero-orbs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hero-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  animation: orbFloat 20s ease-in-out infinite;
+}
+
+.hero-orb-1 {
+  width: 600px;
+  height: 600px;
+  top: -15%;
+  left: -10%;
+  background: rgba(139, 92, 246, 0.35);
+  animation-delay: 0s;
+}
+
+.hero-orb-2 {
+  width: 500px;
+  height: 500px;
+  top: 20%;
+  right: -15%;
+  background: rgba(6, 182, 212, 0.25);
+  animation-delay: -7s;
+}
+
+.hero-orb-3 {
+  width: 450px;
+  height: 450px;
+  bottom: 20%;
+  left: 25%;
+  background: rgba(217, 70, 239, 0.2);
+  animation-delay: -14s;
+}
+
+@keyframes orbFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(40px, -30px) scale(1.05); }
+  50% { transform: translate(-30px, 40px) scale(0.95); }
+  75% { transform: translate(30px, 20px) scale(1.02); }
+}
+
+/* Hero fade to next section */
+.hero-fade-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 200px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #0a0a0f 100%
+  );
+  pointer-events: none;
+  z-index: 6;
 }
 
 /* Product Showcase Grid */
@@ -1851,9 +1983,12 @@ h3 {
 }
 
 .product-card:hover {
-  transform: translateY(-8px);
-  border-color: rgba(139, 92, 246, 0.3);
-  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.4), 0 0 64px rgba(139, 92, 246, 0.1);
+  transform: translateY(-6px);
+  border-color: rgba(139, 92, 246, 0.35);
+  box-shadow:
+    0 20px 40px -10px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(139, 92, 246, 0.1),
+    0 0 50px rgba(139, 92, 246, 0.1);
 }
 
 /* Shimmer effect on cards */

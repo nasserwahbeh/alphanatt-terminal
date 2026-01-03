@@ -88,6 +88,13 @@ export default function HomePage() {
         {/* Gradient Sky Background */}
         <div className="hero-sky" />
 
+        {/* Floating Gradient Orbs */}
+        <div className="hero-orbs">
+          <div className="hero-orb hero-orb-1" />
+          <div className="hero-orb hero-orb-2" />
+          <div className="hero-orb hero-orb-3" />
+        </div>
+
         {/* Twinkling Stars */}
         <div className="stars-container">
           {stars.map((star) => (
@@ -107,8 +114,12 @@ export default function HomePage() {
           ))}
         </div>
 
-        {/* Curved Horizon */}
+        {/* Curved Horizon with Glow */}
         <div className="horizon" />
+        <div className="horizon-glow" />
+
+        {/* Fade to next section */}
+        <div className="hero-fade-bottom" />
 
         {/* Hero Content */}
         <motion.div
