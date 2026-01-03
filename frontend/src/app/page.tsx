@@ -136,11 +136,11 @@ export default function HomePage() {
           transition={{ duration: 1, ease: [0.23, 1, 0.32, 1] }}
         >
           <h1 className="hero-title-kiyotaka">
-            Trade the future, <em>smarter</em>
+            Trade Smarter. <em>Spend Nothing.</em>
           </h1>
 
           <p className="hero-subtitle-kiyotaka">
-            Why guess when you can know?
+            Why pay for premium signals when you can generate your own?
           </p>
 
           <Link href="/auth/signin">

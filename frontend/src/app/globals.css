@@ -2009,10 +2009,10 @@ h3 {
 
 /* Product Showcase Grid */
 .product-section {
-  padding: 0 24px 120px;  /* Removed top padding for seamless transition */
-  padding-top: 60px;  /* Minimal spacing for content */
+  padding: 0 24px 120px;
+  padding-top: 20px;  /* Reduced - moved section higher */
   position: relative;
-  background: #000000;  /* Match horizon black exactly for seamless transition */
+  background: #000000;
 }
 
 /* Removed white glow for seamless black transition */
@@ -2028,7 +2028,6 @@ h3 {
   letter-spacing: 0.15em;
   text-transform: uppercase;
   color: #ffffff;
-  opacity: 0.6;
   margin-bottom: 16px;
   display: block;
 }
@@ -2043,7 +2042,6 @@ h3 {
 .product-section-subtitle {
   font-size: 1.1rem;
   color: #ffffff;
-  opacity: 0.6;
   max-width: 600px;
   margin: 0 auto;
 }
@@ -2215,14 +2213,12 @@ h3 {
   width: 32px;
   height: 32px;
   color: #ffffff;
-  opacity: 0.9;
 }
 
 .product-card-brand {
   font-size: 15px;
   font-weight: 500;
   color: #ffffff;
-  opacity: 0.8;
   letter-spacing: 0.02em;
 }
 
@@ -2236,7 +2232,6 @@ h3 {
 .product-card-desc {
   font-size: 15px;
   color: #ffffff;
-  opacity: 0.7;
   line-height: 1.7;
   margin-bottom: 20px;
 }
@@ -2248,20 +2243,18 @@ h3 {
   font-size: 14px;
   font-weight: 500;
   color: #ffffff;
-  opacity: 0.6;
   transition: all 0.3s ease;
 }
 
 .product-card-link:hover {
   gap: 12px;
-  opacity: 1;
 }
 
 /* How It Works Section */
 .how-section {
   padding: 120px 24px;
   position: relative;
-  background: linear-gradient(180deg, #050508 0%, #080a10 50%, #050508 100%);
+  background: #000000;
 }
 
 .how-section-header {
@@ -2347,7 +2340,6 @@ h3 {
 .step-desc {
   font-size: 15px;
   color: #ffffff;
-  opacity: 0.6;
   line-height: 1.6;
   max-width: 280px;
   margin: 0 auto;
@@ -2358,9 +2350,7 @@ h3 {
   padding: 120px 24px;
   text-align: center;
   position: relative;
-  background: #050508;
-  /* Subtle glow behind CTA */
-  background-image: radial-gradient(ellipse 60% 40% at 50% 60%, rgba(255, 255, 255, 0.02) 0%, transparent 50%);
+  background: #000000;
 }
 
 .final-cta-title {
@@ -2373,7 +2363,6 @@ h3 {
 .final-cta-subtitle {
   font-size: 1.1rem;
   color: #ffffff;
-  opacity: 0.6;
   margin-bottom: 40px;
   max-width: 500px;
   margin-left: auto;
