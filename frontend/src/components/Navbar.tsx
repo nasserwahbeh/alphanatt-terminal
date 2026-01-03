@@ -55,25 +55,22 @@ export default function Navbar() {
         <div className={`navbar-wrapper ${scrolled ? "navbar-wrapper-scrolled" : ""}`}>
             <nav className={`navbar ${scrolled ? "navbar-scrolled" : ""}`}>
                 <div className="flex items-center justify-between">
-                    {/* Logo */}
-                    <Link href="/" className="flex items-center gap-3 group">
+                    {/* Logo - Kiyotaka style simple white */}
+                    <Link href="/" className="flex items-center gap-2.5 group">
                         <motion.div
                             className="relative"
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
                         >
-                            <div className="w-9 h-9 rounded-lg bg-[rgba(139,92,246,0.1)] border border-[rgba(139,92,246,0.2)] flex items-center justify-center group-hover:border-[rgba(139,92,246,0.4)] transition-all duration-300">
-                                <span className="text-lg font-bold text-violet-500">α</span>
-                            </div>
+                            {/* Simple white diamond/crystal symbol */}
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-white">
+                                <path d="M12 2L22 12L12 22L2 12L12 2Z" fill="currentColor" fillOpacity="0.9"/>
+                                <path d="M12 6L18 12L12 18L6 12L12 6Z" fill="currentColor" fillOpacity="0.3"/>
+                            </svg>
                         </motion.div>
-                        <div className="hidden sm:block">
-                            <div className="text-sm font-semibold tracking-wide text-slate-100 group-hover:text-violet-400 transition-colors duration-200">
-                                ALPHANATT
-                            </div>
-                            <div className="text-[9px] font-medium tracking-[0.2em] text-slate-500">
-                                TERMINAL
-                            </div>
-                        </div>
+                        <span className="text-[15px] font-medium tracking-wide text-white">
+                            Alphanatt
+                        </span>
                     </Link>
 
                     {/* Desktop Navigation - No icons, bigger text, more spacing */}

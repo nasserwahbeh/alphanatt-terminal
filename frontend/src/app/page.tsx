@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { motion } from "framer-motion";
-import { ArrowRight, TrendingUp, Target, Layers } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useMemo } from "react";
 
 // ============================================
@@ -29,28 +30,18 @@ function useStars(count: number = 100) {
 
 const products = [
   {
-    title: "EMRS Strategy",
-    description: "Momentum-based rotation between BTC, Gold, and Cash with adaptive allocation signals.",
-    href: "/emrs",
-    tag: "Live Signals",
-    icon: TrendingUp,
-    accent: "#8b5cf6",
+    title: "Holographic Market Structure",
+    description: "Powered by our proprietary charting engine, capable of rendering real-time market microstructure, order-book heatmaps, and every layer of aggregated market data in one unified view.",
+    href: "/indicators",
+    tag: "Indicators",
+    image: "/indicators/holographic-market-microstructure.png",
   },
   {
     title: "Fair Value Model",
-    description: "Three macro regression models weighted dynamically for Bitcoin's fundamental value.",
+    description: "Three macro regression models weighted dynamically for Bitcoin's fundamental value. Combines M2 money supply, stock-to-flow, and realized cap metrics for institutional-grade valuation.",
     href: "/composite-fair-value",
-    tag: "3 Models",
-    icon: Layers,
-    accent: "#06b6d4",
-  },
-  {
-    title: "DCA Engine",
-    description: "ML determines optimal accumulation periods using multi-factor analysis.",
-    href: "/dca",
-    tag: "92% Confidence",
-    icon: Target,
-    accent: "#d946ef",
+    tag: "Analytics",
+    image: "/indicators/velocity-pressure-index.png",
   },
 ];
 
@@ -169,7 +160,6 @@ export default function HomePage() {
 
         <div className="product-grid">
           {products.map((product, index) => {
-            const Icon = product.icon;
             // Alternate slide direction: left for even indices, right for odd
             const slideDirection = index % 2 === 0 ? -50 : 50;
 
@@ -189,34 +179,20 @@ export default function HomePage() {
                   <div className="product-card">
                     <div className="product-card-inner">
                       <div className="product-card-image">
-                        <div className="product-placeholder">
-                          <div
-                            className="product-placeholder-icon"
-                            style={{
-                              background: `${product.accent}20`,
-                              borderColor: `${product.accent}40`,
-                            }}
-                          >
-                            <Icon
-                              className="w-full h-full"
-                              style={{ color: product.accent }}
-                            />
-                          </div>
-                        </div>
-                        <span
-                          className="product-card-tag"
-                          style={{ background: product.accent }}
-                        >
+                        <Image
+                          src={product.image}
+                          alt={product.title}
+                          fill
+                          className="object-cover"
+                        />
+                        <span className="product-card-tag">
                           {product.tag}
                         </span>
                       </div>
                       <div className="product-card-body">
                         <h3 className="product-card-title">{product.title}</h3>
                         <p className="product-card-desc">{product.description}</p>
-                        <span
-                          className="product-card-link"
-                          style={{ color: product.accent }}
-                        >
+                        <span className="product-card-link">
                           Explore
                           <ArrowRight className="w-4 h-4" />
                         </span>

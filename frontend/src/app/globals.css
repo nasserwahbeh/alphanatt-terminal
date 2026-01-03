@@ -517,7 +517,7 @@ body {
 }
 
 /* ============================================
-   NAVBAR - Kiyotaka-style Bright Frosted Glass
+   NAVBAR - Kiyotaka-style Fully Transparent
    ============================================ */
 
 .navbar-wrapper {
@@ -526,45 +526,44 @@ body {
   left: 0;
   right: 0;
   z-index: 100;
-  padding: 20px 32px;
+  padding: 20px 40px;
   pointer-events: none;
   transition: padding 0.3s ease;
 }
 
 .navbar-wrapper-scrolled {
-  padding: 14px 32px;
+  padding: 16px 40px;
 }
 
 .navbar {
   max-width: 1400px;
-  width: calc(100% - 64px);
+  width: 100%;
   margin: 0 auto;
-  padding: 14px 32px;
-  /* Brighter, whiter frosted glass like Kiyotaka */
-  background: rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
+  padding: 12px 0;
+  /* Fully transparent - no background */
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
+  border-radius: 0;
   pointer-events: auto;
   transition: all 0.3s ease;
-  box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: none;
 }
 
 .navbar-scrolled {
-  padding: 12px 28px;
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.18);
-  box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  padding: 10px 0;
+  /* Slight frosted glass only when scrolled */
+  background: rgba(10, 10, 15, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 12px;
+  padding: 12px 24px;
 }
 
 .nav-link {
   position: relative;
-  color: rgba(255, 255, 255, 0.7);
+  color: #ffffff;
   font-size: 15px;
   font-weight: 500;
   padding: 10px 20px;
@@ -573,18 +572,18 @@ body {
 }
 
 .nav-link:hover {
-  color: rgba(255, 255, 255, 1);
+  color: #ffffff;
   background: rgba(255, 255, 255, 0.1);
 }
 
 .nav-link-active {
-  color: #95d5b2;
-  background: rgba(149, 213, 178, 0.1);
+  color: #ffffff;
+  background: transparent;
 }
 
 .nav-link-active:hover {
-  color: #b7e4c7;
-  background: rgba(149, 213, 178, 0.15);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 /* ============================================
@@ -1679,51 +1678,53 @@ h3 {
   overflow: hidden;
 }
 
-/* Gradient Sky Background - Kiyotaka-style Non-Linear Multi-Zone */
+/* Gradient Sky Background - Kiyotaka-style Purple/Orange/White/Brown */
 .hero-sky {
   position: absolute;
   inset: 0;
-  background: #050d09;
+  background: #0a0a0f;
 }
 
-/* Multiple overlapping radial gradients for non-linear Kiyotaka effect */
+/* Multiple overlapping radial gradients - Kiyotaka exact style */
 .hero-sky::before {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    /* Navy zone - bottom left corner */
-    radial-gradient(ellipse 90% 70% at 0% 100%, #0a192f 0%, transparent 55%),
-    /* Deep teal zone - center-left flowing upward */
-    radial-gradient(ellipse 120% 90% at 25% 65%, #1b4332 0%, transparent 50%),
-    /* Bright mint/cyan - top center spreading right */
-    radial-gradient(ellipse 140% 80% at 55% 15%, #52b788 0%, transparent 45%),
-    /* Light cyan/white wash - right side upper */
-    radial-gradient(ellipse 90% 100% at 100% 30%, #95d5b2 0%, transparent 50%),
-    /* Warm brownish accent - far right middle (subtle) */
-    radial-gradient(ellipse 60% 70% at 95% 60%, rgba(160, 120, 85, 0.35) 0%, transparent 50%),
-    /* Secondary teal glow - middle area */
-    radial-gradient(ellipse 100% 60% at 40% 45%, rgba(64, 145, 108, 0.6) 0%, transparent 45%),
+    /* Purple zone - left side, spreading upward */
+    radial-gradient(ellipse 80% 100% at 0% 30%, #581c87 0%, transparent 50%),
+    radial-gradient(ellipse 60% 80% at 10% 50%, #7c3aed 0%, transparent 45%),
+    /* Orange/warm zone - upper middle area */
+    radial-gradient(ellipse 90% 70% at 45% 5%, #ea580c 0%, transparent 50%),
+    radial-gradient(ellipse 70% 50% at 55% 15%, #f97316 0%, transparent 45%),
+    /* White/bright glow - center where horizon meets sky */
+    radial-gradient(ellipse 120% 40% at 50% 90%, rgba(255, 255, 255, 0.95) 0%, transparent 50%),
+    radial-gradient(ellipse 100% 30% at 50% 85%, rgba(255, 255, 255, 0.7) 0%, transparent 45%),
+    /* Brownish/warm accent - right side */
+    radial-gradient(ellipse 70% 90% at 100% 45%, #92400e 0%, transparent 50%),
+    radial-gradient(ellipse 50% 70% at 90% 55%, #78350f 0%, transparent 45%),
+    /* Subtle pink transition between purple and orange */
+    radial-gradient(ellipse 60% 50% at 25% 20%, #be185d 0%, transparent 40%),
     /* Base dark gradient */
-    linear-gradient(180deg, #050d09 0%, #081c15 40%, #0d2818 100%);
+    linear-gradient(180deg, #0a0a0f 0%, #1a1a2e 50%, #0f0f18 100%);
   z-index: 1;
 }
 
-/* Animated color shift layer for subtle movement */
+/* Animated subtle color shift */
 .hero-sky::after {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 100% 60% at 30% 25%, rgba(82, 183, 136, 0.12) 0%, transparent 50%),
-    radial-gradient(ellipse 80% 50% at 70% 55%, rgba(116, 198, 157, 0.08) 0%, transparent 40%);
-  animation: heroGradientShift 20s ease-in-out infinite;
+    radial-gradient(ellipse 80% 50% at 20% 30%, rgba(124, 58, 237, 0.1) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 40% at 80% 40%, rgba(234, 88, 12, 0.08) 0%, transparent 40%);
+  animation: heroGradientShift 25s ease-in-out infinite;
   z-index: 2;
 }
 
 @keyframes heroGradientShift {
-  0%, 100% { opacity: 0.7; transform: scale(1) rotate(0deg); }
-  50% { opacity: 1; transform: scale(1.03) rotate(0.5deg); }
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.02); }
 }
 
 /* Stars Container */
@@ -1755,43 +1756,46 @@ h3 {
   }
 }
 
-/* Curved Horizon / Planet - Dark Black with White Edge Glow (Kiyotaka-style) */
+/* Curved Horizon / Planet - Dark Black with Smooth Ethereal White Glow */
 .horizon {
   position: absolute;
   bottom: -50%;
   left: 50%;
   transform: translateX(-50%);
-  width: 200%;
-  height: 80%;
+  width: 250%;
+  height: 85%;
   background: #000000;
   border-radius: 50%;
   pointer-events: none;
   z-index: 5;
-  /* Subtle white rim light at the very edge */
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.7),
-    inset 0 2px 0 0 rgba(255, 255, 255, 0.4),
-    inset 0 3px 2px 0 rgba(255, 255, 255, 0.2);
 }
 
-/* Glowing white line at horizon edge */
+/* Smooth ethereal white glow - one seamless transition like Kiyotaka */
 .horizon-glow {
   position: absolute;
-  bottom: calc(-50% + 1px);
+  bottom: calc(-50% + 2px);
   left: 50%;
   transform: translateX(-50%);
-  width: 200%;
-  height: 80%;
+  width: 250%;
+  height: 85%;
   border-radius: 50%;
   background: transparent;
   pointer-events: none;
   z-index: 4;
+  /* Very wide, soft blur layers for smooth ethereal effect */
   box-shadow:
-    0 -1px 0 1px rgba(255, 255, 255, 0.95),
-    0 -2px 8px 1px rgba(255, 255, 255, 0.7),
-    0 -4px 20px 3px rgba(255, 255, 255, 0.4),
-    0 -8px 40px 6px rgba(255, 255, 255, 0.2),
-    0 -15px 80px 10px rgba(149, 213, 178, 0.12);
+    /* Sharp white line at edge */
+    0 -1px 0 0 rgba(255, 255, 255, 1),
+    /* Immediate soft glow */
+    0 0 8px 2px rgba(255, 255, 255, 0.9),
+    0 0 20px 5px rgba(255, 255, 255, 0.7),
+    /* Wide ethereal haze spreading into sky */
+    0 0 60px 15px rgba(255, 255, 255, 0.5),
+    0 0 120px 40px rgba(255, 255, 255, 0.3),
+    0 0 200px 80px rgba(255, 255, 255, 0.15),
+    0 0 350px 150px rgba(255, 255, 255, 0.08),
+    /* Very wide atmospheric glow */
+    0 0 500px 250px rgba(255, 255, 255, 0.03);
 }
 
 /* Hero Content - Centered */
@@ -1803,48 +1807,50 @@ h3 {
 }
 
 .hero-title-kiyotaka {
-  font-size: clamp(2.5rem, 8vw, 5rem);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-size: clamp(3.5rem, 10vw, 6.5rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   color: #ffffff;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
 .hero-title-kiyotaka em {
   font-style: italic;
   font-weight: 400;
-  color: #95d5b2;  /* Light mint */
+  color: #ffffff;
 }
 
 .hero-subtitle-kiyotaka {
-  font-size: clamp(1rem, 2vw, 1.25rem);
-  color: rgba(255, 255, 255, 0.7);
-  margin-bottom: 40px;
+  font-size: clamp(1.1rem, 2.5vw, 1.4rem);
+  color: #ffffff;
+  margin-bottom: 48px;
   font-weight: 400;
 }
 
-/* CTA Button - Pill with mint/teal gradient */
+/* CTA Button - Kiyotaka style large cyan/white button */
 .hero-cta-light {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 18px 42px;
+  gap: 12px;
+  padding: 22px 56px;
   background: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(183, 228, 199, 0.9) 50%,
-    rgba(149, 213, 178, 0.95) 100%
+    #67e8f9 0%,
+    #22d3ee 50%,
+    #06b6d4 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: none;
   border-radius: 50px;
-  color: #1b4332;
-  font-size: 15px;
+  color: #0a0a0f;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+  box-shadow:
+    0 4px 24px rgba(6, 182, 212, 0.4),
+    0 8px 48px rgba(6, 182, 212, 0.2);
   overflow: hidden;
   z-index: 1;
 }
@@ -2001,46 +2007,43 @@ h3 {
 }
 
 .product-section-label {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.15em;
   text-transform: uppercase;
-  color: #52b788;
+  color: #ffffff;
+  opacity: 0.6;
   margin-bottom: 16px;
   display: block;
 }
 
 .product-section-title {
   font-size: clamp(2rem, 5vw, 3rem);
-  font-weight: 700;
-  color: #f8fafc;
+  font-weight: 600;
+  color: #ffffff;
   margin-bottom: 16px;
 }
 
 .product-section-subtitle {
   font-size: 1.1rem;
-  color: #64748b;
-  max-width: 500px;
+  color: #ffffff;
+  opacity: 0.6;
+  max-width: 600px;
   margin: 0 auto;
 }
 
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-  max-width: 1200px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 32px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 
-@media (max-width: 1024px) {
-  .product-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .product-grid {
     grid-template-columns: 1fr;
+    max-width: 700px;
   }
 }
 
@@ -2131,22 +2134,21 @@ h3 {
 /* Inner card wrapper for proper content clipping */
 .product-card-inner {
   position: relative;
-  background: rgba(8, 12, 18, 0.95);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #0f0f14;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 20px;
   overflow: hidden;
   transition: border-color 0.3s ease;
 }
 
 .product-card:hover .product-card-inner {
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .product-card-image {
   position: relative;
-  height: 200px;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.4) 0%, rgba(15, 23, 42, 0.9) 100%);
+  height: 320px;
+  background: #0a0a0f;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2157,50 +2159,46 @@ h3 {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.9;
-  transition: transform 0.5s ease, opacity 0.3s ease;
+  opacity: 1;
+  transition: transform 0.5s ease;
 }
 
 .product-card:hover .product-card-image img {
-  transform: scale(1.05);
-  opacity: 1;
+  transform: scale(1.03);
 }
 
 .product-card-tag {
   position: absolute;
-  top: 16px;
-  left: 16px;
-  padding: 6px 12px;
-  background: rgba(139, 92, 246, 0.9);
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: white;
+  top: 20px;
+  left: 20px;
+  padding: 8px 16px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #ffffff;
   letter-spacing: 0.05em;
-  text-transform: uppercase;
   z-index: 5;
 }
 
 .product-card-body {
-  padding: 24px;
+  padding: 28px;
 }
 
 .product-card-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: #f1f5f9;
-  margin-bottom: 8px;
-  transition: color 0.3s ease;
-}
-
-.product-card:hover .product-card-title {
-  color: #95d5b2;
+  font-size: 22px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 12px;
 }
 
 .product-card-desc {
-  font-size: 14px;
-  color: #94a3b8;
-  line-height: 1.6;
+  font-size: 15px;
+  color: #ffffff;
+  opacity: 0.7;
+  line-height: 1.7;
   margin-bottom: 20px;
 }
 
@@ -2209,14 +2207,15 @@ h3 {
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  font-weight: 600;
-  color: #52b788;
+  font-weight: 500;
+  color: #ffffff;
+  opacity: 0.6;
   transition: all 0.3s ease;
 }
 
 .product-card-link:hover {
   gap: 12px;
-  color: #95d5b2;
+  opacity: 1;
 }
 
 /* How It Works Section */
@@ -2233,8 +2232,8 @@ h3 {
 
 .how-section-title {
   font-size: clamp(2rem, 5vw, 3rem);
-  font-weight: 700;
-  color: #f8fafc;
+  font-weight: 600;
+  color: #ffffff;
 }
 
 .steps-container {
@@ -2261,7 +2260,7 @@ h3 {
   left: 15%;
   right: 15%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(82, 183, 136, 0.3), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
   z-index: 0;
 }
 
@@ -2283,32 +2282,33 @@ h3 {
   justify-content: center;
   width: 80px;
   height: 80px;
-  background: linear-gradient(135deg, rgba(82, 183, 136, 0.15) 0%, rgba(116, 198, 157, 0.1) 100%);
-  border: 1px solid rgba(82, 183, 136, 0.25);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 20px;
   font-size: 28px;
-  font-weight: 800;
-  color: #52b788;
+  font-weight: 700;
+  color: #ffffff;
   margin-bottom: 24px;
   transition: all 0.4s ease;
 }
 
 .step:hover .step-number {
   transform: translateY(-4px);
-  border-color: rgba(82, 183, 136, 0.5);
-  box-shadow: 0 12px 32px rgba(82, 183, 136, 0.2);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 12px 32px rgba(255, 255, 255, 0.1);
 }
 
 .step-title {
   font-size: 20px;
-  font-weight: 700;
-  color: #f1f5f9;
+  font-weight: 600;
+  color: #ffffff;
   margin-bottom: 12px;
 }
 
 .step-desc {
   font-size: 15px;
-  color: #94a3b8;
+  color: #ffffff;
+  opacity: 0.6;
   line-height: 1.6;
   max-width: 280px;
   margin: 0 auto;
@@ -2321,19 +2321,20 @@ h3 {
   position: relative;
   background: #050508;
   /* Subtle glow behind CTA */
-  background-image: radial-gradient(ellipse 60% 40% at 50% 60%, rgba(82, 183, 136, 0.04) 0%, transparent 50%);
+  background-image: radial-gradient(ellipse 60% 40% at 50% 60%, rgba(255, 255, 255, 0.02) 0%, transparent 50%);
 }
 
 .final-cta-title {
   font-size: clamp(2rem, 6vw, 3.5rem);
-  font-weight: 700;
-  color: #f8fafc;
+  font-weight: 600;
+  color: #ffffff;
   margin-bottom: 24px;
 }
 
 .final-cta-subtitle {
   font-size: 1.1rem;
-  color: #64748b;
+  color: #ffffff;
+  opacity: 0.6;
   margin-bottom: 40px;
   max-width: 500px;
   margin-left: auto;
