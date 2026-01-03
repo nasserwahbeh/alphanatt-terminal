@@ -13,7 +13,7 @@ import os
 # Add parent directory to path to import existing modules
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from routers import emrs, dca, fair_value, composite_fair_value, liquidation, seasonality, metrics, iv_heatmap, vwap_momentum, crypto_breadth, market_regime
+from routers import emrs, dca, fair_value, composite_fair_value, liquidation, seasonality, metrics, iv_heatmap, vwap_momentum, crypto_breadth, market_regime, gex_heatmap
 from logging_config import get_logger
 
 log = get_logger("main")
@@ -63,6 +63,7 @@ app.include_router(iv_heatmap.router, prefix="/api/iv-heatmap", tags=["IV Heatma
 app.include_router(vwap_momentum.router, prefix="/api/vwap-momentum", tags=["VWAP Momentum"])
 app.include_router(crypto_breadth.router, prefix="/api/crypto-breadth", tags=["Crypto Breadth"])
 app.include_router(market_regime.router, prefix="/api/market-regime", tags=["Market Regime"])
+app.include_router(gex_heatmap.router, prefix="/api/gex-heatmap", tags=["GEX Heatmap"])
 
 
 @app.get("/")

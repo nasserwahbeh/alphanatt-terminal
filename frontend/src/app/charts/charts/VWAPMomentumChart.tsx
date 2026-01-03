@@ -185,45 +185,6 @@ export default function VWAPMomentumChart() {
                 </div>
             </motion.div>
 
-            {/* Compact Current Value */}
-            {data && (
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: 0.1 }}
-                    className="glass-card p-2 mb-2"
-                >
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <div className="text-[8px] uppercase tracking-wider text-slate-500">
-                                Current Z-Score
-                            </div>
-                            <div
-                                className="text-2xl font-bold"
-                                style={{ color: getZoneColor(data.current_z_score) }}
-                            >
-                                {data.current_z_score.toFixed(3)}σ
-                            </div>
-                        </div>
-                        <div className="text-right">
-                            <div
-                                className="px-2 py-1 rounded-lg text-xs font-semibold"
-                                style={{
-                                    backgroundColor: `${getZoneColor(data.current_z_score)}20`,
-                                    color: getZoneColor(data.current_z_score),
-                                    border: `1px solid ${getZoneColor(data.current_z_score)}40`,
-                                }}
-                            >
-                                {getZoneName(data.current_z_score)}
-                            </div>
-                            <div className="text-[8px] text-slate-500 mt-1">
-                                {data.assets_analyzed} assets • {data.vwap_period}d VWAP
-                            </div>
-                        </div>
-                    </div>
-                </motion.div>
-            )}
-
             {/* Loading */}
             {loading && !data && (
                 <div className="glass-card p-8 text-center flex items-center justify-center" style={{ height: "calc(100vh - 220px)", minHeight: "500px" }}>

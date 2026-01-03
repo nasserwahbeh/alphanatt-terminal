@@ -32,6 +32,7 @@ const chartCategories = [
         items: [
             { id: "liquidation", name: "Liquidation Heatmap", icon: Flame, color: "text-[#95d5b2]" },
             { id: "iv-heatmap", name: "IV Heatmap", icon: Activity, color: "text-[#95d5b2]" },
+            { id: "gex-heatmap", name: "GEX Heatmap", icon: Activity, color: "text-[#95d5b2]" },
         ],
     },
     {

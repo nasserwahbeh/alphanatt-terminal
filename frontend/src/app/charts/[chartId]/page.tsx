@@ -15,11 +15,13 @@ import MetricChart from "../charts/MetricChart";
 import VWAPMomentumChart from "../charts/VWAPMomentumChart";
 import CryptoBreadthChart from "../charts/CryptoBreadthChart";
 import MarketRegimeChart from "../charts/MarketRegimeChart";
+import GEXHeatmapChart from "../charts/GEXHeatmapChart";
 
 // Static chart components (heatmaps and analysis)
 const staticCharts: Record<string, React.ComponentType> = {
     "liquidation": LiquidationChart,
     "iv-heatmap": IVHeatmapChart,
+    "gex-heatmap": GEXHeatmapChart,
     "seasonality": SeasonalityChart,
     "vwap-momentum": VWAPMomentumChart,
     "crypto-breadth": CryptoBreadthChart,
@@ -69,6 +71,7 @@ export default function ChartPage({ params }: PageProps) {
     // Get chart name for display
     const chartNames: Record<string, string> = {
         "iv-heatmap": "IV Heatmap",
+        "gex-heatmap": "GEX Heatmap",
         "liquidation": "Liquidation Heatmap",
         "seasonality": "Seasonality Analysis",
         "vwap-momentum": "VWAP Momentum",
