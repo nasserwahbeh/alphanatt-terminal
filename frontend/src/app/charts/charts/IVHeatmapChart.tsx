@@ -319,7 +319,7 @@ export default function IVHeatmapChart() {
             {/* Loading/Error */}
             {loading && !data && (
                 <div className="glass-card p-12 text-center">
-                    <div className="animate-pulse text-2xl mb-2">📊</div>
+                    <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin mx-auto mb-3" />
                     <p className="text-slate-400 text-sm">Loading IV Heatmap data from Deribit...</p>
                 </div>
             )}
@@ -367,7 +367,7 @@ export default function IVHeatmapChart() {
 
                             <div className="glass-card p-4">
                                 <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">
-                                    🔻 ITM Puts
+                                    ITM Puts
                                 </div>
                                 <div className="text-lg font-bold text-rose-400">
                                     Higher IV
@@ -379,7 +379,7 @@ export default function IVHeatmapChart() {
 
                             <div className="glass-card p-4">
                                 <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">
-                                    🔺 ITM Calls
+                                    ITM Calls
                                 </div>
                                 <div className="text-lg font-bold text-emerald-400">
                                     Lower IV

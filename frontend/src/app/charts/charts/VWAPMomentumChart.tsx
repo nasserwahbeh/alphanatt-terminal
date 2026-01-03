@@ -189,7 +189,7 @@ export default function VWAPMomentumChart() {
             {loading && !data && (
                 <div className="glass-card p-8 text-center flex items-center justify-center" style={{ height: "calc(100vh - 220px)", minHeight: "500px" }}>
                     <div>
-                        <div className="animate-pulse text-2xl mb-2">📊</div>
+                        <RefreshCw className="w-8 h-8 text-green-400 animate-spin mx-auto mb-3" />
                         <p className="text-slate-400 text-sm">Loading VWAP Momentum data...</p>
                     </div>
                 </div>

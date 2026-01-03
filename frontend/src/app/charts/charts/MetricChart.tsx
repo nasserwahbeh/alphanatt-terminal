@@ -126,7 +126,7 @@ export default function MetricChart({ metricId, color = "#22d3ee", refLines = []
         return (
             <div className="p-4 lg:p-6">
                 <div className="glass-card p-12 text-center">
-                    <div className="animate-pulse text-2xl mb-2">📊</div>
+                    <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin mx-auto mb-3" />
                     <p className="text-slate-400 text-sm">Loading {metricId} data...</p>
                 </div>
             </div>

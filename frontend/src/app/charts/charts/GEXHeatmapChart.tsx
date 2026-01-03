@@ -102,6 +102,7 @@ export default function GEXHeatmapChart() {
                     zmid: 0,
                     zmin: data.gex_min,
                     zmax: data.gex_max,
+                    zsmooth: 'best',
                     showscale: true,
                     colorbar: {
                         title: { text: 'GEX', font: { color: '#94a3b8', size: 11 } },
@@ -319,7 +320,7 @@ export default function GEXHeatmapChart() {
             {/* Loading/Error */}
             {loading && !data && (
                 <div className="glass-card p-12 text-center">
-                    <div className="animate-pulse text-2xl mb-2">📊</div>
+                    <RefreshCw className="w-8 h-8 text-green-400 animate-spin mx-auto mb-3" />
                     <p className="text-slate-400 text-sm">Loading GEX Heatmap data from Deribit...</p>
                 </div>
             )}

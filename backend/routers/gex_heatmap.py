@@ -4,6 +4,8 @@ from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime, timezone
 import numpy as np
+from scipy.interpolate import griddata
+from scipy.ndimage import gaussian_filter
 import httpx
 import asyncio
 
@@ -72,7 +74,7 @@ def parse_instrument_name(name: str) -> Optional[dict]:
 
 
 async def build_gex_heatmap(asset: str = "BTC") -> dict:
-    """Build the GEX heatmap data."""
+    """Build the GEX heatmap data with proper 2D interpolation."""
     currency = asset.upper()
 
     # Fetch current price and book summary concurrently
@@ -91,7 +93,7 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
         raise HTTPException(status_code=404, detail="No options data available")
 
     # Fetch tickers for options with OI to get greeks (batch in groups)
-    batch_size = 20
+    batch_size = 30
     all_tickers = []
 
     for i in range(0, len(options_with_oi), batch_size):
@@ -103,9 +105,11 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
         except Exception:
             continue
 
-    # Calculate GEX per strike
-    strike_gex = {}
-    strike_iv = {}
+    # Collect raw data points for interpolation
+    # Each option gives us a (strike, IV, GEX) point
+    raw_points = []  # (strike, iv)
+    raw_gex = []     # gex value at that point
+    strike_gex = {}  # for gamma flip calculation
 
     for ticker in all_tickers:
         instrument = ticker.get("instrument_name", "")
@@ -122,114 +126,104 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
         open_interest = ticker.get("open_interest", 0) or 0
         mark_iv = ticker.get("mark_iv", 0) or 0
 
-        if gamma == 0 or open_interest == 0:
+        if gamma == 0 or open_interest == 0 or mark_iv <= 0:
             continue
 
         # GEX calculation: OI * Gamma * 100 (contract size) * Spot
-        # For calls: positive gamma exposure for dealers (they sell calls)
-        # For puts: negative gamma exposure for dealers (they sell puts)
-        # The sign convention: positive = dealers long gamma, negative = dealers short gamma
-
-        # Standard GEX: assume dealers are net short options
         # Calls contribute positive GEX, Puts contribute negative GEX
         gex = open_interest * gamma * 100 * price
-
         if option_type == "P":
-            gex = -gex  # Puts have opposite effect
+            gex = -gex
 
+        # Store raw point for interpolation
+        raw_points.append([strike, mark_iv])
+        raw_gex.append(gex)
+
+        # Aggregate by strike for gamma flip calc
         if strike not in strike_gex:
             strike_gex[strike] = 0
-            strike_iv[strike] = []
-
         strike_gex[strike] += gex
-        if mark_iv > 0:
-            strike_iv[strike].append(mark_iv)
 
-    if not strike_gex:
-        raise HTTPException(status_code=404, detail="No GEX data calculated")
+    if len(raw_points) < 10:
+        raise HTTPException(status_code=404, detail="Insufficient GEX data for interpolation")
 
-    # Get strikes and sort
-    strikes = sorted(strike_gex.keys())
+    raw_points = np.array(raw_points)
+    raw_gex = np.array(raw_gex)
 
-    # Define price range around current price (±50% for crypto)
-    price_min = price * 0.5
-    price_max = price * 1.5
+    # Define grid bounds
+    # Price range: ±30% from current price
+    price_min = price * 0.7
+    price_max = price * 1.3
 
-    # Filter strikes within range
-    strikes = [s for s in strikes if price_min <= s <= price_max]
+    # IV range: from data or default 30-80
+    iv_min = max(25, np.percentile(raw_points[:, 1], 5))
+    iv_max = min(90, np.percentile(raw_points[:, 1], 95))
 
-    if len(strikes) < 5:
-        # Fall back to all strikes if too few
-        strikes = sorted(strike_gex.keys())
+    # Create dense grid for smooth output
+    n_price = 100
+    n_iv = 50
+    price_levels = np.linspace(price_min, price_max, n_price)
+    iv_levels = np.linspace(iv_min, iv_max, n_iv)
 
-    # Create price levels for Y-axis (more granular)
-    n_price_levels = 50
-    price_levels = np.linspace(min(strikes), max(strikes), n_price_levels).tolist()
+    # Create meshgrid for interpolation
+    price_grid, iv_grid = np.meshgrid(price_levels, iv_levels, indexing='ij')
+    grid_points = np.column_stack([price_grid.ravel(), iv_grid.ravel()])
 
-    # IV levels for X-axis (30 to 80)
-    iv_levels = list(range(30, 81, 2))
-    n_iv_levels = len(iv_levels)
+    # Interpolate using linear method (more stable than cubic for sparse data)
+    # Fill value of 0 for points outside convex hull
+    heatmap_flat = griddata(
+        raw_points,
+        raw_gex,
+        grid_points,
+        method='linear',
+        fill_value=0
+    )
+    heatmap = heatmap_flat.reshape(n_price, n_iv)
 
-    # Build heatmap matrix
-    heatmap = np.zeros((n_price_levels, n_iv_levels))
+    # Fill remaining NaNs with nearest neighbor
+    nan_mask = np.isnan(heatmap)
+    if nan_mask.any():
+        heatmap_nearest = griddata(
+            raw_points,
+            raw_gex,
+            grid_points,
+            method='nearest'
+        ).reshape(n_price, n_iv)
+        heatmap[nan_mask] = heatmap_nearest[nan_mask]
+
+    # Apply Gaussian smoothing for KingFisher-like appearance
+    heatmap = gaussian_filter(heatmap, sigma=3)
 
     # Calculate current ATM IV
-    atm_options = [
-        (s, iv) for s, ivs in strike_iv.items()
-        for iv in ivs
-        if abs(s - price) / price < 0.05  # Within 5% of spot
-    ]
-    current_iv = np.mean([iv for _, iv in atm_options]) if atm_options else 50
+    atm_mask = np.abs(raw_points[:, 0] - price) / price < 0.05
+    current_iv = float(np.mean(raw_points[atm_mask, 1])) if atm_mask.any() else 50.0
 
-    # Interpolate GEX across the grid
-    for i, p_level in enumerate(price_levels):
-        # Find nearest strike and its GEX
-        nearest_strike = min(strikes, key=lambda s: abs(s - p_level))
-        base_gex = strike_gex.get(nearest_strike, 0)
-
-        # Get IV at this strike
-        ivs_at_strike = strike_iv.get(nearest_strike, [current_iv])
-        avg_iv = np.mean(ivs_at_strike) if ivs_at_strike else current_iv
-
-        for j, iv_level in enumerate(iv_levels):
-            # Scale GEX based on IV distance from actual IV
-            # Higher IV = more gamma exposure
-            iv_factor = iv_level / avg_iv if avg_iv > 0 else 1
-
-            # Distance from current price affects GEX magnitude
-            price_factor = 1 - abs(p_level - price) / (max(price_levels) - min(price_levels)) * 0.5
-
-            heatmap[i, j] = base_gex * iv_factor * price_factor
-
-    # Calculate gamma flip (where GEX crosses zero)
+    # Calculate gamma flip (where aggregated GEX crosses zero)
     gamma_flip = None
-    gex_values = [(s, strike_gex[s]) for s in sorted(strike_gex.keys())]
-    for i in range(len(gex_values) - 1):
-        s1, g1 = gex_values[i]
-        s2, g2 = gex_values[i + 1]
+    sorted_strikes = sorted(strike_gex.keys())
+    for i in range(len(sorted_strikes) - 1):
+        s1, s2 = sorted_strikes[i], sorted_strikes[i + 1]
+        g1, g2 = strike_gex[s1], strike_gex[s2]
         if g1 * g2 < 0:  # Sign change
-            # Linear interpolation to find zero crossing
             gamma_flip = s1 + (s2 - s1) * abs(g1) / (abs(g1) + abs(g2))
             break
 
     # Total GEX
     total_gex = sum(strike_gex.values())
 
-    # Get min/max for color scale
-    gex_min = float(np.min(heatmap))
-    gex_max = float(np.max(heatmap))
-
-    # Normalize to make colorscale symmetric around zero
+    # Get min/max for symmetric color scale
+    gex_min = float(np.nanmin(heatmap))
+    gex_max = float(np.nanmax(heatmap))
     abs_max = max(abs(gex_min), abs(gex_max))
     gex_min = -abs_max
     gex_max = abs_max
 
     return {
         "heatmap": heatmap.tolist(),
-        "price_levels": price_levels,
-        "iv_levels": iv_levels,
+        "price_levels": price_levels.tolist(),
+        "iv_levels": iv_levels.tolist(),
         "current_price": price,
-        "current_iv": float(current_iv),
+        "current_iv": current_iv,
         "gex_min": gex_min,
         "gex_max": gex_max,
         "total_gex": total_gex,
@@ -240,7 +234,7 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
 
 
 @router.get("/data")
-async def get_gex_data(asset: str = Query(default="BTC", regex="^(BTC|ETH)$")):
+async def get_gex_data(asset: str = Query(default="BTC", pattern="^(BTC|ETH)$")):
     """Get GEX heatmap data for BTC or ETH."""
     try:
         return await build_gex_heatmap(asset)

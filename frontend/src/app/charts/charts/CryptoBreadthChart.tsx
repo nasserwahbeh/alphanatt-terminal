@@ -142,7 +142,7 @@ export default function CryptoBreadthChart() {
             {/* Loading */}
             {loading && !data && (
                 <div className="glass-card p-8 text-center">
-                    <div className="animate-pulse text-2xl mb-2">📊</div>
+                    <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin mx-auto mb-3" />
                     <p className="text-slate-400 text-sm">Loading Crypto Breadth data...</p>
                 </div>
             )}
