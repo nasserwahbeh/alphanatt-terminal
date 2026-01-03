@@ -86,11 +86,10 @@ html {
 }
 
 body {
-  background: var(--bg-primary);
+  background: #050508;
   background-image:
-    radial-gradient(ellipse 100% 80% at 50% -20%, rgba(82, 183, 136, 0.05) 0%, transparent 50%),
-    radial-gradient(ellipse 80% 60% at 80% 100%, rgba(116, 198, 157, 0.04) 0%, transparent 40%),
-    linear-gradient(180deg, var(--bg-primary) 0%, #0d2818 50%, var(--bg-primary) 100%);
+    radial-gradient(ellipse 100% 80% at 50% -20%, rgba(82, 183, 136, 0.02) 0%, transparent 50%),
+    radial-gradient(ellipse 80% 60% at 80% 100%, rgba(116, 198, 157, 0.015) 0%, transparent 40%);
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   min-height: 100vh;
@@ -518,7 +517,7 @@ body {
 }
 
 /* ============================================
-   NAVBAR - Clean Floating Design
+   NAVBAR - Kiyotaka-style Bright Frosted Glass
    ============================================ */
 
 .navbar-wrapper {
@@ -527,58 +526,65 @@ body {
   left: 0;
   right: 0;
   z-index: 100;
-  padding: 16px 24px;
+  padding: 20px 32px;
   pointer-events: none;
   transition: padding 0.3s ease;
 }
 
 .navbar-wrapper-scrolled {
-  padding: 12px 24px;
+  padding: 14px 32px;
 }
 
 .navbar {
-  max-width: 1600px;
-  width: calc(100% - 48px);
+  max-width: 1400px;
+  width: calc(100% - 64px);
   margin: 0 auto;
-  padding: 12px 24px;
-  background: rgba(12, 15, 26, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, 0.1);
-  border-radius: 12px;
+  padding: 14px 32px;
+  /* Brighter, whiter frosted glass like Kiyotaka */
+  background: rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
   pointer-events: auto;
   transition: all 0.3s ease;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .navbar-scrolled {
-  padding: 10px 20px;
-  background: rgba(12, 15, 26, 0.95);
-  border-color: rgba(148, 163, 184, 0.15);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  padding: 12px 28px;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .nav-link {
   position: relative;
-  color: var(--text-secondary);
-  font-size: 14px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 15px;
   font-weight: 500;
-  padding: 8px 16px;
-  border-radius: 6px;
+  padding: 10px 20px;
+  border-radius: 8px;
   transition: all 0.2s ease;
 }
 
 .nav-link:hover {
-  color: var(--text-primary);
-  background: rgba(148, 163, 184, 0.08);
+  color: rgba(255, 255, 255, 1);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .nav-link-active {
-  color: var(--accent-primary);
+  color: #95d5b2;
+  background: rgba(149, 213, 178, 0.1);
 }
 
 .nav-link-active:hover {
-  color: var(--accent-primary-hover);
+  color: #b7e4c7;
+  background: rgba(149, 213, 178, 0.15);
 }
 
 /* ============================================
@@ -1673,22 +1679,51 @@ h3 {
   overflow: hidden;
 }
 
-/* Gradient Sky Background - Turquoise/Teal Theme */
+/* Gradient Sky Background - Kiyotaka-style Non-Linear Multi-Zone */
 .hero-sky {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    #081c15 0%,
-    #0d2818 12%,
-    #1b4332 28%,
-    #2d6a4f 45%,
-    #40916c 58%,
-    #52b788 70%,
-    #74c69d 82%,
-    #95d5b2 92%,
-    #b7e4c7 100%
-  );
+  background: #050d09;
+}
+
+/* Multiple overlapping radial gradients for non-linear Kiyotaka effect */
+.hero-sky::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    /* Navy zone - bottom left corner */
+    radial-gradient(ellipse 90% 70% at 0% 100%, #0a192f 0%, transparent 55%),
+    /* Deep teal zone - center-left flowing upward */
+    radial-gradient(ellipse 120% 90% at 25% 65%, #1b4332 0%, transparent 50%),
+    /* Bright mint/cyan - top center spreading right */
+    radial-gradient(ellipse 140% 80% at 55% 15%, #52b788 0%, transparent 45%),
+    /* Light cyan/white wash - right side upper */
+    radial-gradient(ellipse 90% 100% at 100% 30%, #95d5b2 0%, transparent 50%),
+    /* Warm brownish accent - far right middle (subtle) */
+    radial-gradient(ellipse 60% 70% at 95% 60%, rgba(160, 120, 85, 0.35) 0%, transparent 50%),
+    /* Secondary teal glow - middle area */
+    radial-gradient(ellipse 100% 60% at 40% 45%, rgba(64, 145, 108, 0.6) 0%, transparent 45%),
+    /* Base dark gradient */
+    linear-gradient(180deg, #050d09 0%, #081c15 40%, #0d2818 100%);
+  z-index: 1;
+}
+
+/* Animated color shift layer for subtle movement */
+.hero-sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 100% 60% at 30% 25%, rgba(82, 183, 136, 0.12) 0%, transparent 50%),
+    radial-gradient(ellipse 80% 50% at 70% 55%, rgba(116, 198, 157, 0.08) 0%, transparent 40%);
+  animation: heroGradientShift 20s ease-in-out infinite;
+  z-index: 2;
+}
+
+@keyframes heroGradientShift {
+  0%, 100% { opacity: 0.7; transform: scale(1) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.03) rotate(0.5deg); }
 }
 
 /* Stars Container */
@@ -1697,6 +1732,7 @@ h3 {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  z-index: 3;
 }
 
 /* Individual Star */
@@ -1719,7 +1755,7 @@ h3 {
   }
 }
 
-/* Curved Horizon / Planet - Solid with glowing teal edge */
+/* Curved Horizon / Planet - Dark Black with White Edge Glow (Kiyotaka-style) */
 .horizon {
   position: absolute;
   bottom: -50%;
@@ -1727,28 +1763,35 @@ h3 {
   transform: translateX(-50%);
   width: 200%;
   height: 80%;
-  background: #081c15;
+  background: #000000;
   border-radius: 50%;
   pointer-events: none;
+  z-index: 5;
+  /* Subtle white rim light at the very edge */
   box-shadow:
-    0 -80px 150px 30px rgba(116, 198, 157, 0.35),
-    0 -40px 80px 15px rgba(82, 183, 136, 0.3),
-    0 -20px 40px 5px rgba(149, 213, 178, 0.25),
-    inset 0 2px 0 0 rgba(183, 228, 199, 0.6);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.7),
+    inset 0 2px 0 0 rgba(255, 255, 255, 0.4),
+    inset 0 3px 2px 0 rgba(255, 255, 255, 0.2);
 }
 
-/* Additional glow rim on horizon */
+/* Glowing white line at horizon edge */
 .horizon-glow {
   position: absolute;
-  bottom: calc(-50% + 2px);
+  bottom: calc(-50% + 1px);
   left: 50%;
   transform: translateX(-50%);
   width: 200%;
   height: 80%;
   border-radius: 50%;
   background: transparent;
-  box-shadow: 0 -4px 50px 10px rgba(149, 213, 178, 0.5);
   pointer-events: none;
+  z-index: 4;
+  box-shadow:
+    0 -1px 0 1px rgba(255, 255, 255, 0.95),
+    0 -2px 8px 1px rgba(255, 255, 255, 0.7),
+    0 -4px 20px 3px rgba(255, 255, 255, 0.4),
+    0 -8px 40px 6px rgba(255, 255, 255, 0.2),
+    0 -15px 80px 10px rgba(149, 213, 178, 0.12);
 }
 
 /* Hero Content - Centered */
@@ -1930,11 +1973,12 @@ h3 {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 200px;
+  height: 250px;
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    #0a0a0f 100%
+    rgba(5, 5, 8, 0.5) 40%,
+    #050508 100%
   );
   pointer-events: none;
   z-index: 6;
@@ -1944,6 +1988,11 @@ h3 {
 .product-section {
   padding: 120px 24px;
   position: relative;
+  background: #050508;
+  /* Subtle ambient glow */
+  background-image:
+    radial-gradient(ellipse 80% 50% at 20% 20%, rgba(82, 183, 136, 0.03) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 40% at 80% 80%, rgba(149, 213, 178, 0.02) 0%, transparent 40%);
 }
 
 .product-section-header {
@@ -1995,31 +2044,77 @@ h3 {
   }
 }
 
-.product-card {
-  position: relative;
-  background: rgba(8, 28, 21, 0.7);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(149, 213, 178, 0.12);
-  border-radius: 20px;
-  overflow: hidden;
-  transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+/* ============================================
+   PRODUCT CARD - Kiyotaka Rotating Border + Backquant Glow
+   ============================================ */
+
+/* Register custom property for border angle animation */
+@property --border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
 }
 
-/* Animated gradient border on hover */
+.product-card {
+  position: relative;
+  border-radius: 20px;
+  transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+  z-index: 1;
+}
+
+/* Rotating border animation - Kiyotaka style */
+.product-card::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 22px;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--border-angle),
+    transparent 0%,
+    transparent 25%,
+    rgba(255, 255, 255, 0.8) 35%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(255, 255, 255, 0.8) 65%,
+    transparent 75%,
+    transparent 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: rotateBorder 4s linear infinite;
+  opacity: 0.5;
+  transition: opacity 0.4s ease;
+  z-index: -1;
+}
+
+.product-card:hover::before {
+  opacity: 1;
+}
+
+@keyframes rotateBorder {
+  from { --border-angle: 0deg; }
+  to { --border-angle: 360deg; }
+}
+
+/* Hover glow effect - Backquant style */
 .product-card::after {
   content: '';
   position: absolute;
-  inset: -1px;
-  border-radius: 21px;
-  background: linear-gradient(
-    135deg,
-    rgba(82, 183, 136, 0.6),
-    rgba(116, 198, 157, 0.4),
-    rgba(64, 145, 108, 0.6)
+  inset: -30px;
+  border-radius: 50px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(149, 213, 178, 0.15) 0%,
+    rgba(82, 183, 136, 0.08) 30%,
+    transparent 70%
   );
   opacity: 0;
-  z-index: -1;
-  transition: opacity 0.4s;
+  transition: opacity 0.5s ease;
+  z-index: -2;
+  pointer-events: none;
 }
 
 .product-card:hover::after {
@@ -2028,38 +2123,24 @@ h3 {
 
 .product-card:hover {
   transform: translateY(-8px);
-  border-color: transparent;
   box-shadow:
     0 25px 50px -12px rgba(0, 0, 0, 0.5),
-    0 0 80px rgba(82, 183, 136, 0.15);
+    0 0 60px rgba(149, 213, 178, 0.1);
 }
 
-/* Shimmer effect on cards */
-.product-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.03) 50%,
-    transparent 80%
-  );
-  background-size: 200% 100%;
-  opacity: 0;
-  transition: opacity 0.3s;
-  pointer-events: none;
-  z-index: 10;
+/* Inner card wrapper for proper content clipping */
+.product-card-inner {
+  position: relative;
+  background: rgba(8, 12, 18, 0.95);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 20px;
+  overflow: hidden;
+  transition: border-color 0.3s ease;
 }
 
-.product-card:hover::before {
-  opacity: 1;
-  animation: cardShimmer 2s ease-in-out infinite;
-}
-
-@keyframes cardShimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+.product-card:hover .product-card-inner {
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .product-card-image {
@@ -2142,6 +2223,7 @@ h3 {
 .how-section {
   padding: 120px 24px;
   position: relative;
+  background: linear-gradient(180deg, #050508 0%, #080a10 50%, #050508 100%);
 }
 
 .how-section-header {
@@ -2237,6 +2319,9 @@ h3 {
   padding: 120px 24px;
   text-align: center;
   position: relative;
+  background: #050508;
+  /* Subtle glow behind CTA */
+  background-image: radial-gradient(ellipse 60% 40% at 50% 60%, rgba(82, 183, 136, 0.04) 0%, transparent 50%);
 }
 
 .final-cta-title {

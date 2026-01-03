@@ -170,48 +170,57 @@ export default function HomePage() {
         <div className="product-grid">
           {products.map((product, index) => {
             const Icon = product.icon;
+            // Alternate slide direction: left for even indices, right for odd
+            const slideDirection = index % 2 === 0 ? -50 : 50;
+
             return (
               <motion.div
                 key={product.title}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
+                initial={{ opacity: 0, x: slideDirection }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, margin: "-100px" }}
+                transition={{
+                  duration: 0.7,
+                  delay: index * 0.15,
+                  ease: [0.23, 1, 0.32, 1]
+                }}
               >
                 <Link href={product.href} className="block">
                   <div className="product-card">
-                    <div className="product-card-image">
-                      <div className="product-placeholder">
-                        <div
-                          className="product-placeholder-icon"
-                          style={{
-                            background: `${product.accent}20`,
-                            borderColor: `${product.accent}40`,
-                          }}
-                        >
-                          <Icon
-                            className="w-full h-full"
-                            style={{ color: product.accent }}
-                          />
+                    <div className="product-card-inner">
+                      <div className="product-card-image">
+                        <div className="product-placeholder">
+                          <div
+                            className="product-placeholder-icon"
+                            style={{
+                              background: `${product.accent}20`,
+                              borderColor: `${product.accent}40`,
+                            }}
+                          >
+                            <Icon
+                              className="w-full h-full"
+                              style={{ color: product.accent }}
+                            />
+                          </div>
                         </div>
+                        <span
+                          className="product-card-tag"
+                          style={{ background: product.accent }}
+                        >
+                          {product.tag}
+                        </span>
                       </div>
-                      <span
-                        className="product-card-tag"
-                        style={{ background: product.accent }}
-                      >
-                        {product.tag}
-                      </span>
-                    </div>
-                    <div className="product-card-body">
-                      <h3 className="product-card-title">{product.title}</h3>
-                      <p className="product-card-desc">{product.description}</p>
-                      <span
-                        className="product-card-link"
-                        style={{ color: product.accent }}
-                      >
-                        Explore
-                        <ArrowRight className="w-4 h-4" />
-                      </span>
+                      <div className="product-card-body">
+                        <h3 className="product-card-title">{product.title}</h3>
+                        <p className="product-card-desc">{product.description}</p>
+                        <span
+                          className="product-card-link"
+                          style={{ color: product.accent }}
+                        >
+                          Explore
+                          <ArrowRight className="w-4 h-4" />
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </Link>

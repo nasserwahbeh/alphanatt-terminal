@@ -7,17 +7,8 @@ import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSession, signOut } from "next-auth/react";
 import {
-    TrendingUp,
-    LineChart,
-    Target,
-    Flame,
-    Calendar,
-    BarChart3,
     Menu,
     X,
-    Layers,
-    Activity,
-    Sparkles,
     LogIn,
     LogOut,
     User,
@@ -25,11 +16,11 @@ import {
 } from "lucide-react";
 
 const navItems = [
-    { name: "Charts", href: "/charts", icon: BarChart3 },
-    { name: "Indicators", href: "/indicators", icon: Sparkles },
-    { name: "DCA", href: "/dca", icon: Target },
-    { name: "EMRS", href: "/emrs", icon: TrendingUp },
-    { name: "Fair Value", href: "/composite-fair-value", icon: Layers },
+    { name: "Charts", href: "/charts" },
+    { name: "Indicators", href: "/indicators" },
+    { name: "DCA", href: "/dca" },
+    { name: "EMRS", href: "/emrs" },
+    { name: "Fair Value", href: "/composite-fair-value" },
 ];
 
 
@@ -85,19 +76,17 @@ export default function Navbar() {
                         </div>
                     </Link>
 
-                    {/* Desktop Navigation */}
-                    <div className="hidden md:flex items-center gap-1">
+                    {/* Desktop Navigation - No icons, bigger text, more spacing */}
+                    <div className="hidden md:flex items-center gap-2">
                         {navItems.map((item) => {
                             const isActive = pathname === item.href;
-                            const Icon = item.icon;
                             return (
                                 <Link
                                     key={item.name}
                                     href={item.href}
-                                    className={`nav-link flex items-center gap-1.5 ${isActive ? "nav-link-active" : ""}`}
+                                    className={`nav-link ${isActive ? "nav-link-active" : ""}`}
                                 >
-                                    <Icon className="w-3.5 h-3.5" />
-                                    <span className="text-sm">{item.name}</span>
+                                    {item.name}
                                 </Link>
                             );
                         })}
@@ -203,7 +192,6 @@ export default function Navbar() {
                             <div className="pt-4 pb-2 space-y-1">
                                 {navItems.map((item, index) => {
                                     const isActive = pathname === item.href;
-                                    const Icon = item.icon;
                                     return (
                                         <motion.div
                                             key={item.name}
@@ -214,13 +202,12 @@ export default function Navbar() {
                                             <Link
                                                 href={item.href}
                                                 onClick={() => setMobileOpen(false)}
-                                                className={`flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 ${isActive
-                                                    ? "bg-violet-500/10 text-violet-400 border border-violet-500/20"
-                                                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                                                className={`block px-4 py-3 rounded-lg transition-all duration-200 font-medium ${isActive
+                                                    ? "bg-[rgba(149,213,178,0.1)] text-[#95d5b2] border border-[rgba(149,213,178,0.2)]"
+                                                    : "text-white/70 hover:text-white hover:bg-white/5"
                                                     }`}
                                             >
-                                                <Icon className="w-4 h-4" />
-                                                <span className="font-medium text-sm">{item.name}</span>
+                                                {item.name}
                                             </Link>
                                         </motion.div>
                                     );
