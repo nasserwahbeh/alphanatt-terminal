@@ -25,23 +25,38 @@ function useStars(count: number = 100) {
 }
 
 // ============================================
-// PRODUCT DATA
+// PRODUCT DATA - Kiyotaka style with logo + brand
 // ============================================
 
 const products = [
   {
-    title: "Holographic Market Structure",
+    brand: "Alphanatt",
+    title: "Charts",
     description: "Powered by our proprietary charting engine, capable of rendering real-time market microstructure, order-book heatmaps, and every layer of aggregated market data in one unified view.",
-    href: "/indicators",
-    tag: "Indicators",
+    href: "/charts",
     image: "/indicators/holographic-market-microstructure.png",
+    // Chart line icon SVG
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="product-card-logo">
+        <path d="M3 3v18h18" />
+        <path d="M7 12l4-4 4 4 5-5" />
+      </svg>
+    ),
   },
   {
-    title: "Fair Value Model",
-    description: "Three macro regression models weighted dynamically for Bitcoin's fundamental value. Combines M2 money supply, stock-to-flow, and realized cap metrics for institutional-grade valuation.",
-    href: "/composite-fair-value",
-    tag: "Analytics",
+    brand: "Alphanatt",
+    title: "Indicators",
+    description: "A collection of proprietary indicators designed for professional traders. From momentum oscillators to on-chain metrics, each indicator is built for precision and clarity.",
+    href: "/indicators",
     image: "/indicators/velocity-pressure-index.png",
+    // Layers/stack icon SVG
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="product-card-logo">
+        <path d="M12 2L2 7l10 5 10-5-10-5z" />
+        <path d="M2 17l10 5 10-5" />
+        <path d="M2 12l10 5 10-5" />
+      </svg>
+    ),
   },
 ];
 
@@ -185,11 +200,13 @@ export default function HomePage() {
                           fill
                           className="object-cover"
                         />
-                        <span className="product-card-tag">
-                          {product.tag}
-                        </span>
                       </div>
                       <div className="product-card-body">
+                        {/* Kiyotaka-style header with icon + brand */}
+                        <div className="product-card-header">
+                          {product.icon}
+                          <span className="product-card-brand">{product.brand}</span>
+                        </div>
                         <h3 className="product-card-title">{product.title}</h3>
                         <p className="product-card-desc">{product.description}</p>
                         <span className="product-card-link">

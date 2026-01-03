@@ -1678,35 +1678,40 @@ h3 {
   overflow: hidden;
 }
 
-/* Gradient Sky Background - Kiyotaka-style Purple/Orange/White/Brown */
+/* Gradient Sky Background - Turquoise/Teal Theme with Complexity */
 .hero-sky {
   position: absolute;
   inset: 0;
-  background: #0a0a0f;
+  background: #081c15;
 }
 
-/* Multiple overlapping radial gradients - Kiyotaka exact style */
+/* Multiple overlapping radial gradients - Turquoise theme with non-linear complexity */
 .hero-sky::before {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    /* Purple zone - left side, spreading upward */
-    radial-gradient(ellipse 80% 100% at 0% 30%, #581c87 0%, transparent 50%),
-    radial-gradient(ellipse 60% 80% at 10% 50%, #7c3aed 0%, transparent 45%),
-    /* Orange/warm zone - upper middle area */
-    radial-gradient(ellipse 90% 70% at 45% 5%, #ea580c 0%, transparent 50%),
-    radial-gradient(ellipse 70% 50% at 55% 15%, #f97316 0%, transparent 45%),
-    /* White/bright glow - center where horizon meets sky */
-    radial-gradient(ellipse 120% 40% at 50% 90%, rgba(255, 255, 255, 0.95) 0%, transparent 50%),
-    radial-gradient(ellipse 100% 30% at 50% 85%, rgba(255, 255, 255, 0.7) 0%, transparent 45%),
-    /* Brownish/warm accent - right side */
-    radial-gradient(ellipse 70% 90% at 100% 45%, #92400e 0%, transparent 50%),
-    radial-gradient(ellipse 50% 70% at 90% 55%, #78350f 0%, transparent 45%),
-    /* Subtle pink transition between purple and orange */
-    radial-gradient(ellipse 60% 50% at 25% 20%, #be185d 0%, transparent 40%),
-    /* Base dark gradient */
-    linear-gradient(180deg, #0a0a0f 0%, #1a1a2e 50%, #0f0f18 100%);
+    /* Primary teal zone - center spreading upward */
+    radial-gradient(ellipse 120% 80% at 50% 35%, #40916c 0%, transparent 55%),
+    /* Bright mint/cyan - upper left area */
+    radial-gradient(ellipse 100% 70% at 25% 10%, #52b788 0%, transparent 50%),
+    /* Light teal wash - upper right */
+    radial-gradient(ellipse 90% 80% at 85% 15%, #74c69d 0%, transparent 50%),
+    /* Deep teal - left side */
+    radial-gradient(ellipse 70% 90% at 0% 45%, #1b4332 0%, transparent 55%),
+    /* Emerald glow - right side */
+    radial-gradient(ellipse 80% 80% at 100% 50%, #2d6a4f 0%, transparent 50%),
+    /* Light mint near top center */
+    radial-gradient(ellipse 60% 50% at 55% 5%, #95d5b2 0%, transparent 45%),
+    /* White/bright glow - where horizon meets sky */
+    radial-gradient(ellipse 100% 35% at 50% 90%, rgba(183, 228, 199, 0.9) 0%, transparent 50%),
+    radial-gradient(ellipse 80% 25% at 50% 85%, rgba(255, 255, 255, 0.7) 0%, transparent 45%),
+    /* Subtle warm accent - far right (complementary) */
+    radial-gradient(ellipse 40% 60% at 95% 55%, rgba(180, 140, 100, 0.15) 0%, transparent 45%),
+    /* Deep cyan accent - lower left */
+    radial-gradient(ellipse 50% 50% at 10% 70%, rgba(6, 95, 70, 0.6) 0%, transparent 45%),
+    /* Base dark teal gradient */
+    linear-gradient(180deg, #081c15 0%, #0d2818 40%, #1b4332 100%);
   z-index: 1;
 }
 
@@ -1716,8 +1721,8 @@ h3 {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 80% 50% at 20% 30%, rgba(124, 58, 237, 0.1) 0%, transparent 50%),
-    radial-gradient(ellipse 60% 40% at 80% 40%, rgba(234, 88, 12, 0.08) 0%, transparent 40%);
+    radial-gradient(ellipse 80% 50% at 20% 30%, rgba(82, 183, 136, 0.12) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 40% at 80% 40%, rgba(116, 198, 157, 0.1) 0%, transparent 40%);
   animation: heroGradientShift 25s ease-in-out infinite;
   z-index: 2;
 }
@@ -1756,14 +1761,14 @@ h3 {
   }
 }
 
-/* Curved Horizon / Planet - Dark Black with Smooth Ethereal White Glow */
+/* Curved Horizon / Planet - More rounded/concave like Kiyotaka's */
 .horizon {
   position: absolute;
-  bottom: -50%;
+  bottom: -55%;
   left: 50%;
   transform: translateX(-50%);
-  width: 250%;
-  height: 85%;
+  width: 280%;
+  height: 90%;
   background: #000000;
   border-radius: 50%;
   pointer-events: none;
@@ -1773,11 +1778,11 @@ h3 {
 /* Smooth ethereal white glow - one seamless transition like Kiyotaka */
 .horizon-glow {
   position: absolute;
-  bottom: calc(-50% + 2px);
+  bottom: calc(-55% + 2px);
   left: 50%;
   transform: translateX(-50%);
-  width: 250%;
-  height: 85%;
+  width: 280%;
+  height: 90%;
   border-radius: 50%;
   background: transparent;
   pointer-events: none;
@@ -1798,12 +1803,13 @@ h3 {
     0 0 500px 250px rgba(255, 255, 255, 0.03);
 }
 
-/* Hero Content - Centered */
+/* Hero Content - Centered, positioned higher in gradient zone */
 .hero-content-centered {
   position: relative;
   z-index: 10;
   text-align: center;
   padding: 0 24px;
+  margin-bottom: 18vh; /* Push content UP away from black horizon */
 }
 
 .hero-title-kiyotaka {
@@ -1818,7 +1824,7 @@ h3 {
 .hero-title-kiyotaka em {
   font-style: italic;
   font-weight: 400;
-  color: #ffffff;
+  color: #95d5b2;
 }
 
 .hero-subtitle-kiyotaka {
@@ -1828,7 +1834,7 @@ h3 {
   font-weight: 400;
 }
 
-/* CTA Button - Kiyotaka style large cyan/white button */
+/* CTA Button - Turquoise/Teal gradient button */
 .hero-cta-light {
   position: relative;
   display: inline-flex;
@@ -1837,20 +1843,20 @@ h3 {
   padding: 22px 56px;
   background: linear-gradient(
     135deg,
-    #67e8f9 0%,
-    #22d3ee 50%,
-    #06b6d4 100%
+    #95d5b2 0%,
+    #74c69d 50%,
+    #52b788 100%
   );
   border: none;
   border-radius: 50px;
-  color: #0a0a0f;
+  color: #081c15;
   font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
   box-shadow:
-    0 4px 24px rgba(6, 182, 212, 0.4),
-    0 8px 48px rgba(6, 182, 212, 0.2);
+    0 4px 24px rgba(82, 183, 136, 0.4),
+    0 8px 48px rgba(82, 183, 136, 0.2);
   overflow: hidden;
   z-index: 1;
 }
@@ -1900,7 +1906,9 @@ h3 {
 
 .hero-cta-light:hover {
   transform: scale(1.05);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  box-shadow:
+    0 8px 32px rgba(82, 183, 136, 0.5),
+    0 0 60px rgba(149, 213, 178, 0.3);
   background: linear-gradient(
     135deg,
     rgba(255, 255, 255, 1) 0%,
@@ -2185,6 +2193,29 @@ h3 {
 
 .product-card-body {
   padding: 28px;
+}
+
+/* Kiyotaka-style card header with logo + brand name */
+.product-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.product-card-logo {
+  width: 32px;
+  height: 32px;
+  color: #ffffff;
+  opacity: 0.9;
+}
+
+.product-card-brand {
+  font-size: 15px;
+  font-weight: 500;
+  color: #ffffff;
+  opacity: 0.8;
+  letter-spacing: 0.02em;
 }
 
 .product-card-title {
