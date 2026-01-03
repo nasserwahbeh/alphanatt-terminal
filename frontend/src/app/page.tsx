@@ -15,7 +15,7 @@ function useStars(count: number = 100) {
     Array.from({ length: count }, (_, i) => ({
       id: i,
       left: Math.random() * 100,
-      top: Math.random() * 70, // Keep stars in upper 70%
+      top: Math.random() * 85, // Keep stars in upper 85%
       size: Math.random() * 2 + 1,
       duration: Math.random() * 3 + 2, // 2-5s
       delay: Math.random() * 5,

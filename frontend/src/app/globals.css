@@ -1670,6 +1670,8 @@ h3 {
 .hero-kiyotaka {
   position: relative;
   min-height: 100vh;
+  margin-top: -80px;  /* Pull hero behind navbar */
+  padding-top: 80px;  /* Compensate for content positioning */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1683,7 +1685,7 @@ h3 {
   background: #081c15;
 }
 
-/* Multiple overlapping radial gradients - Rich non-linear blending like Kiyotaka */
+/* Multiple overlapping radial gradients - Pure Turquoise Palette */
 .hero-sky::before {
   content: '';
   position: absolute;
@@ -1694,44 +1696,44 @@ h3 {
     /* Bright mint/cyan - upper center */
     radial-gradient(ellipse 100% 70% at 45% 15%, rgba(82, 183, 136, 0.85) 0%, transparent 45%),
 
-    /* PURPLE/VIOLET accent - left side (Kiyotaka style) */
-    radial-gradient(ellipse 70% 100% at -5% 35%, rgba(88, 28, 135, 0.5) 0%, transparent 50%),
-    radial-gradient(ellipse 50% 70% at 10% 25%, rgba(124, 58, 237, 0.35) 0%, transparent 45%),
+    /* Deep teal accent - left side */
+    radial-gradient(ellipse 70% 100% at -5% 35%, rgba(27, 67, 50, 0.6) 0%, transparent 50%),
+    radial-gradient(ellipse 50% 70% at 10% 25%, rgba(45, 106, 79, 0.5) 0%, transparent 45%),
 
-    /* ORANGE/BROWN accent - right side (Kiyotaka style) */
-    radial-gradient(ellipse 80% 90% at 105% 40%, rgba(180, 83, 9, 0.45) 0%, transparent 50%),
-    radial-gradient(ellipse 60% 70% at 90% 30%, rgba(217, 119, 6, 0.3) 0%, transparent 45%),
+    /* Light teal accent - right side */
+    radial-gradient(ellipse 80% 90% at 105% 40%, rgba(116, 198, 157, 0.5) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 70% at 90% 30%, rgba(149, 213, 178, 0.4) 0%, transparent 45%),
 
     /* Light teal wash - upper right blending */
     radial-gradient(ellipse 90% 60% at 75% 10%, rgba(116, 198, 157, 0.6) 0%, transparent 50%),
     /* Deep teal - left side accent */
     radial-gradient(ellipse 60% 80% at 5% 55%, rgba(27, 67, 50, 0.8) 0%, transparent 50%),
     /* Light mint near top */
-    radial-gradient(ellipse 70% 50% at 55% 0%, rgba(149, 213, 178, 0.5) 0%, transparent 45%),
+    radial-gradient(ellipse 70% 50% at 55% 0%, rgba(183, 228, 199, 0.5) 0%, transparent 45%),
 
-    /* WHITE/BRIGHT glow at horizon - Kiyotaka style */
+    /* WHITE/BRIGHT glow at horizon */
     radial-gradient(ellipse 120% 40% at 50% 92%, rgba(255, 255, 255, 0.95) 0%, transparent 45%),
     radial-gradient(ellipse 100% 35% at 50% 88%, rgba(183, 228, 199, 0.8) 0%, transparent 50%),
     radial-gradient(ellipse 80% 25% at 50% 85%, rgba(255, 255, 255, 0.6) 0%, transparent 45%),
 
-    /* Warm brown transition near horizon right */
-    radial-gradient(ellipse 60% 50% at 85% 70%, rgba(120, 53, 15, 0.25) 0%, transparent 40%),
+    /* Deep emerald transitions near horizon */
+    radial-gradient(ellipse 60% 50% at 85% 70%, rgba(45, 106, 79, 0.4) 0%, transparent 40%),
     /* Deep emerald - lower left */
     radial-gradient(ellipse 50% 60% at 15% 75%, rgba(6, 95, 70, 0.5) 0%, transparent 45%),
 
-    /* Base dark gradient */
+    /* Base dark gradient - turquoise spectrum */
     linear-gradient(180deg, #050a08 0%, #081c15 30%, #0d2818 60%, #1b4332 100%);
   z-index: 1;
 }
 
-/* Animated subtle color shift */
+/* Animated subtle color shift - Pure turquoise */
 .hero-sky::after {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 80% 50% at 15% 35%, rgba(124, 58, 237, 0.08) 0%, transparent 50%),
-    radial-gradient(ellipse 70% 45% at 85% 35%, rgba(217, 119, 6, 0.06) 0%, transparent 45%),
+    radial-gradient(ellipse 80% 50% at 15% 35%, rgba(45, 106, 79, 0.1) 0%, transparent 50%),
+    radial-gradient(ellipse 70% 45% at 85% 35%, rgba(116, 198, 157, 0.08) 0%, transparent 45%),
     radial-gradient(ellipse 90% 60% at 50% 50%, rgba(82, 183, 136, 0.1) 0%, transparent 50%);
   animation: heroGradientShift 25s ease-in-out infinite;
   z-index: 2;
@@ -1774,11 +1776,11 @@ h3 {
 /* Curved Horizon / Planet - Very rounded like Kiyotaka's */
 .horizon {
   position: absolute;
-  bottom: -60%;
+  bottom: -45%;
   left: 50%;
   transform: translateX(-50%);
-  width: 300%;
-  height: 95%;
+  width: 250%;
+  height: 75%;
   background: #000000;
   border-radius: 50%;
   pointer-events: none;
@@ -1788,29 +1790,28 @@ h3 {
 /* Smooth ethereal white glow - above horizon into sky */
 .horizon-glow {
   position: absolute;
-  bottom: calc(-60% + 2px);
+  bottom: calc(-45% + 2px);
   left: 50%;
   transform: translateX(-50%);
-  width: 300%;
-  height: 95%;
+  width: 250%;
+  height: 75%;
   border-radius: 50%;
   background: transparent;
   pointer-events: none;
   z-index: 4;
-  /* Very wide, soft blur layers for smooth ethereal effect */
+  /* Enhanced atmospheric glow like Kiyotaka's */
   box-shadow:
     /* Sharp white line at edge */
-    0 -1px 0 0 rgba(255, 255, 255, 1),
+    0 -2px 0 0 rgba(255, 255, 255, 0.8),
     /* Immediate soft glow */
-    0 0 8px 2px rgba(255, 255, 255, 0.9),
-    0 0 20px 5px rgba(255, 255, 255, 0.7),
+    0 0 15px 5px rgba(255, 255, 255, 0.6),
+    0 0 40px 15px rgba(255, 255, 255, 0.4),
     /* Wide ethereal haze spreading into sky */
-    0 0 60px 15px rgba(255, 255, 255, 0.5),
-    0 0 120px 40px rgba(255, 255, 255, 0.3),
-    0 0 200px 80px rgba(255, 255, 255, 0.15),
-    0 0 350px 150px rgba(255, 255, 255, 0.08),
+    0 0 80px 30px rgba(255, 255, 255, 0.25),
+    0 0 150px 60px rgba(255, 255, 255, 0.15),
+    0 0 250px 100px rgba(255, 255, 255, 0.08),
     /* Very wide atmospheric glow */
-    0 0 500px 250px rgba(255, 255, 255, 0.03);
+    0 0 400px 180px rgba(255, 255, 255, 0.04);
 }
 
 /* Hero Content - Centered, positioned higher in gradient zone */
@@ -1991,26 +1992,15 @@ h3 {
   75% { transform: translate(30px, 20px) scale(1.02); }
 }
 
-/* Hero fade to next section */
+/* Hero fade to next section - Hidden for seamless transition */
 .hero-fade-bottom {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 250px;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgba(5, 5, 8, 0.5) 40%,
-    #050508 100%
-  );
-  pointer-events: none;
-  z-index: 6;
+  display: none;
 }
 
 /* Product Showcase Grid */
 .product-section {
-  padding: 80px 24px 120px;
+  padding: 0 24px 120px;  /* Removed top padding for seamless transition */
+  padding-top: 60px;  /* Minimal spacing for content */
   position: relative;
   background: #050508;
   /* Subtle ambient glow */
