@@ -187,10 +187,10 @@ export default function IndicatorsPage() {
                             initial={{ opacity: 0, scale: 0.8 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ delay: 0.1, duration: 0.5 }}
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[rgba(168,85,247,0.08)] border border-[rgba(168,85,247,0.25)] mb-8"
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[rgba(82,183,136,0.08)] border border-[rgba(82,183,136,0.25)] mb-8"
                         >
-                            <Sparkles className="w-4 h-4 text-[#a855f7]" />
-                            <span className="text-xs font-semibold text-[#a855f7] tracking-[0.15em] uppercase">
+                            <Sparkles className="w-4 h-4 text-[#52b788]" />
+                            <span className="text-xs font-semibold text-[#52b788] tracking-[0.15em] uppercase">
                                 TradingView Scripts
                             </span>
                         </motion.div>
@@ -199,9 +199,9 @@ export default function IndicatorsPage() {
                             <span className="text-white">TradingView </span>
                             <span className="gradient-text">Indicators</span>
                         </h1>
-                        <p className="text-[#a1a1aa] text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
+                        <p className="text-white text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
                             Professional-grade technical indicators developed by AlphaNatt.
-                            These indicators are <span className="text-[#4ecdc4]">completely free to use</span> and
+                            These indicators are <span className="text-[#95d5b2]">completely free to use</span> and
                             designed to enhance your trading strategies with institutional-quality analysis.
                         </p>
                     </motion.div>
@@ -213,8 +213,8 @@ export default function IndicatorsPage() {
                         transition={{ delay: 0.3, duration: 0.5 }}
                         className="text-center mb-12"
                     >
-                        <span className="text-[#52525b] text-sm">
-                            Showing <span className="text-[#4ecdc4] font-semibold">{indicators.length}</span> indicators
+                        <span className="text-white text-sm">
+                            Showing <span className="text-[#95d5b2] font-semibold">{indicators.length}</span> indicators
                         </span>
                     </motion.div>
 
@@ -244,15 +244,15 @@ export default function IndicatorsPage() {
                                             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                                         />
                                         {/* Glow overlay on hover */}
-                                        <div className="absolute inset-0 bg-gradient-to-br from-[rgba(78,205,196,0.1)] to-[rgba(168,85,247,0.1)] opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-20" />
+                                        <div className="absolute inset-0 bg-gradient-to-br from-[rgba(82,183,136,0.1)] to-[rgba(149,213,178,0.1)] opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-20" />
                                     </div>
 
                                     {/* Content */}
                                     <div className="p-6 flex-1 flex flex-col">
-                                        <h3 className="text-lg font-bold text-white mb-3 group-hover:text-[#4ecdc4] transition-colors duration-300">
+                                        <h3 className="text-lg font-bold text-white mb-3 group-hover:text-[#95d5b2] transition-colors duration-300">
                                             {indicator.title}
                                         </h3>
-                                        <p className="text-[#a1a1aa] text-sm leading-relaxed mb-6 flex-1 line-clamp-3">
+                                        <p className="text-white text-sm leading-relaxed mb-6 flex-1 line-clamp-3">
                                             {indicator.description}
                                         </p>
 
@@ -280,8 +280,8 @@ export default function IndicatorsPage() {
                         className="text-center mt-16"
                     >
                         <div className="inline-flex items-center gap-3 px-6 py-3 rounded-full bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)]">
-                            <div className="w-2 h-2 rounded-full bg-[#a855f7] animate-pulse" />
-                            <span className="text-[#52525b] text-sm">More indicators coming soon</span>
+                            <div className="w-2 h-2 rounded-full bg-[#52b788] animate-pulse" />
+                            <span className="text-white text-sm">More indicators coming soon</span>
                         </div>
                     </motion.div>
                 </div>
@@ -290,10 +290,10 @@ export default function IndicatorsPage() {
             {/* Footer */}
             <footer className="relative z-10 border-t border-[rgba(255,255,255,0.04)] py-16 px-6">
                 <div className="max-w-7xl mx-auto text-center">
-                    <div className="text-sm text-[#a1a1aa] mb-3 font-medium tracking-tight">
+                    <div className="text-sm text-white mb-3 font-medium tracking-tight">
                         AlphaNatt Terminal
                     </div>
-                    <div className="text-xs text-[#52525b]">
+                    <div className="text-xs text-white">
                         All indicators are free to use. Not financial advice.
                     </div>
                 </div>

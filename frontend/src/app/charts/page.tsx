@@ -10,43 +10,43 @@ const chartInfo: Record<string, { name: string; description: string; color: stri
     "liquidation": {
         name: "Liquidation Heatmap",
         description: "Price levels where leveraged positions are likely to be liquidated",
-        color: "text-red-400",
+        color: "text-[#95d5b2]",
         icon: Flame,
     },
     "iv-heatmap": {
         name: "Implied Volatility Heatmap",
         description: "BTC Options IV by Moneyness with price overlay",
-        color: "text-cyan-400",
+        color: "text-[#95d5b2]",
         icon: Activity,
     },
     "seasonality": {
         name: "Seasonality Analysis",
         description: "Historical performance patterns and monthly returns",
-        color: "text-emerald-400",
+        color: "text-[#95d5b2]",
         icon: Calendar,
     },
     "metrics": {
         name: "BTC Metrics",
         description: "On-chain proxy indicators and market analysis",
-        color: "text-purple-400",
+        color: "text-[#95d5b2]",
         icon: BarChart3,
     },
     "vwap-momentum": {
         name: "VWAP Momentum",
         description: "Combined MVRV Z-Score across top cryptocurrencies",
-        color: "text-green-400",
+        color: "text-[#95d5b2]",
         icon: Activity,
     },
     "crypto-breadth": {
         name: "Crypto Breadth",
         description: "Percentage of altcoins above their 50 and 200 day moving averages",
-        color: "text-green-400",
+        color: "text-[#95d5b2]",
         icon: Users,
     },
     "market-regime": {
         name: "Market Regime",
         description: "Detect trending vs mean-reverting market conditions",
-        color: "text-purple-400",
+        color: "text-[#95d5b2]",
         icon: Activity,
     },
 };
@@ -69,8 +69,8 @@ export default function ChartsPage() {
                         className="text-center max-w-2xl"
                     >
                         {/* Icon */}
-                        <div className="w-20 h-20 mx-auto mb-8 rounded-2xl bg-[rgba(78,205,196,0.08)] border border-[rgba(78,205,196,0.2)] flex items-center justify-center">
-                            <BarChart3 className="w-10 h-10 text-[#4ecdc4]" />
+                        <div className="w-20 h-20 mx-auto mb-8 rounded-2xl bg-[rgba(82,183,136,0.08)] border border-[rgba(82,183,136,0.2)] flex items-center justify-center">
+                            <BarChart3 className="w-10 h-10 text-[#52b788]" />
                         </div>
 
                         {/* Title */}
@@ -80,7 +80,7 @@ export default function ChartsPage() {
                         </h1>
 
                         {/* Description */}
-                        <p className="text-white/70 text-sm mb-12 leading-relaxed">
+                        <p className="text-white text-sm mb-12 leading-relaxed">
                             Select a chart from the sidebar to explore heatmaps, analysis tools, and market metrics.
                             Each visualization provides unique insights into market dynamics.
                         </p>
@@ -93,7 +93,7 @@ export default function ChartsPage() {
                                     <Link
                                         key={id}
                                         href={`/charts/${id}`}
-                                        className="group p-4 rounded-xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] hover:border-[rgba(78,205,196,0.3)] hover:bg-[rgba(78,205,196,0.04)] transition-all duration-300 text-left"
+                                        className="group p-4 rounded-xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] hover:border-[rgba(82,183,136,0.3)] hover:bg-[rgba(82,183,136,0.04)] transition-all duration-300 text-left"
                                     >
                                         <div className="flex items-center gap-2 mb-2">
                                             <Icon className={`w-4 h-4 ${chart.color}`} />
@@ -101,10 +101,10 @@ export default function ChartsPage() {
                                                 {chart.name}
                                             </span>
                                         </div>
-                                        <div className="text-[10px] text-white/60 line-clamp-2">
+                                        <div className="text-[10px] text-white line-clamp-2">
                                             {chart.description}
                                         </div>
-                                        <div className="mt-3 flex items-center gap-1 text-[10px] text-[#4ecdc4] opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <div className="mt-3 flex items-center gap-1 text-[10px] text-[#52b788] opacity-0 group-hover:opacity-100 transition-opacity">
                                             <span>View Chart</span>
                                             <ArrowRight className="w-3 h-3" />
                                         </div>

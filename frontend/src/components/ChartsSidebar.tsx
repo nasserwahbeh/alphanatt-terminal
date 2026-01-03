@@ -30,8 +30,8 @@ const chartCategories = [
         name: "HEATMAPS",
         icon: Flame,
         items: [
-            { id: "liquidation", name: "Liquidation Heatmap", icon: Flame, color: "text-red-400" },
-            { id: "iv-heatmap", name: "IV Heatmap", icon: Activity, color: "text-cyan-400" },
+            { id: "liquidation", name: "Liquidation Heatmap", icon: Flame, color: "text-[#95d5b2]" },
+            { id: "iv-heatmap", name: "IV Heatmap", icon: Activity, color: "text-[#95d5b2]" },
         ],
     },
     {
@@ -39,9 +39,9 @@ const chartCategories = [
         name: "ANALYSIS",
         icon: Calendar,
         items: [
-            { id: "seasonality", name: "Seasonality Analysis", icon: Calendar, color: "text-emerald-400" },
-            { id: "crypto-breadth", name: "Crypto Breadth", icon: Users, color: "text-green-400" },
-            { id: "market-regime", name: "Market Regime", icon: Activity, color: "text-purple-400" },
+            { id: "seasonality", name: "Seasonality Analysis", icon: Calendar, color: "text-[#95d5b2]" },
+            { id: "crypto-breadth", name: "Crypto Breadth", icon: Users, color: "text-[#95d5b2]" },
+            { id: "market-regime", name: "Market Regime", icon: Activity, color: "text-[#95d5b2]" },
         ],
     },
     {
@@ -49,7 +49,7 @@ const chartCategories = [
         name: "ON-CHAIN & TECHNICAL",
         icon: BarChart3,
         items: [
-            { id: "vwap-momentum", name: "VWAP Momentum", icon: Activity, color: "text-cyan-400" },
+            { id: "vwap-momentum", name: "VWAP Momentum", icon: Activity, color: "text-[#95d5b2]" },
         ],
     },
 ];
@@ -83,9 +83,9 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
             {/* Mobile toggle button */}
             <button
                 onClick={onToggle}
-                className="lg:hidden fixed top-24 left-4 z-50 p-2.5 rounded-xl bg-slate-900/90 border border-amber-500/20 backdrop-blur-xl hover:border-amber-500/40 transition-all"
+                className="lg:hidden fixed top-24 left-4 z-50 p-2.5 rounded-xl bg-black/90 border border-[#52b788]/20 backdrop-blur-xl hover:border-[#52b788]/40 transition-all"
             >
-                <LayoutGrid className="w-5 h-5 text-amber-500" />
+                <LayoutGrid className="w-5 h-5 text-[#52b788]" />
             </button>
 
             {/* Sidebar */}
@@ -99,14 +99,14 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                         className="charts-sidebar"
                     >
                         {/* Sidebar Header */}
-                        <div className="p-4 border-b border-slate-700/30">
+                        <div className="p-4 border-b border-white/10">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-                                    <BarChart3 className="w-4 h-4 text-amber-500" />
+                                <div className="w-8 h-8 rounded-lg bg-[#52b788]/10 border border-[#52b788]/20 flex items-center justify-center">
+                                    <BarChart3 className="w-4 h-4 text-[#52b788]" />
                                 </div>
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-100">Charts</h2>
-                                    <p className="text-[10px] text-slate-400">Analytics & Visualizations</p>
+                                    <h2 className="text-sm font-bold text-white">Charts</h2>
+                                    <p className="text-[10px] text-white">Analytics & Visualizations</p>
                                 </div>
                             </div>
                         </div>
@@ -122,21 +122,21 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                                         {/* Category Header */}
                                         <button
                                             onClick={() => toggleCategory(category.id)}
-                                            className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-amber-500/5 transition-colors group"
+                                            className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-[#52b788]/5 transition-colors group"
                                         >
                                             <div className="flex items-center gap-2">
-                                                <CategoryIcon className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-500 transition-colors" />
-                                                <span className="text-[10px] font-semibold tracking-[0.15em] text-slate-300 group-hover:text-amber-500 transition-colors">
+                                                <CategoryIcon className="w-3.5 h-3.5 text-white group-hover:text-[#52b788] transition-colors" />
+                                                <span className="text-[10px] font-semibold tracking-[0.15em] text-white group-hover:text-[#52b788] transition-colors">
                                                     {category.name}
                                                 </span>
-                                                <span className="text-[9px] text-slate-500 ml-1">
+                                                <span className="text-[9px] text-white ml-1">
                                                     ({category.items.length})
                                                 </span>
                                             </div>
                                             {isExpanded ? (
-                                                <ChevronDown className="w-3 h-3 text-slate-400" />
+                                                <ChevronDown className="w-3 h-3 text-white" />
                                             ) : (
-                                                <ChevronRight className="w-3 h-3 text-slate-400" />
+                                                <ChevronRight className="w-3 h-3 text-white" />
                                             )}
                                         </button>
 
@@ -161,8 +161,8 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                                                                     href={`/charts/${item.id}`}
                                                                     className={`chart-sidebar-item ${isActive ? "chart-sidebar-item-active" : ""}`}
                                                                 >
-                                                                    <ItemIcon className={`w-3.5 h-3.5 ${isActive ? item.color : "text-slate-500"}`} />
-                                                                    <span className={`text-[11px] font-medium ${isActive ? "text-slate-100" : "text-slate-300"}`}>
+                                                                    <ItemIcon className={`w-3.5 h-3.5 ${isActive ? item.color : "text-white"}`} />
+                                                                    <span className={`text-[11px] font-medium ${isActive ? "text-white" : "text-white"}`}>
                                                                         {item.name}
                                                                     </span>
                                                                 </Link>
@@ -178,10 +178,10 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                         </nav>
 
                         {/* Sidebar Footer */}
-                        <div className="p-3 border-t border-slate-700/30">
-                            <div className="px-3 py-2 rounded-lg bg-amber-500/5 border border-amber-500/15">
-                                <div className="text-[10px] text-slate-400 mb-1">Total Charts</div>
-                                <div className="text-lg font-bold text-amber-500">{totalCharts}</div>
+                        <div className="p-3 border-t border-white/10">
+                            <div className="px-3 py-2 rounded-lg bg-[#52b788]/5 border border-[#52b788]/15">
+                                <div className="text-[10px] text-white mb-1">Total Charts</div>
+                                <div className="text-lg font-bold text-[#52b788]">{totalCharts}</div>
                             </div>
                         </div>
                     </motion.aside>

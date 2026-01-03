@@ -52,21 +52,21 @@ export default function Footer() {
                                 whileHover={{ scale: 1.02 }}
                                 whileTap={{ scale: 0.98 }}
                             >
-                                <div className="w-10 h-10 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center group-hover:border-violet-500/40 transition-all duration-200">
-                                    <span className="text-xl font-bold text-violet-500">α</span>
+                                <div className="w-10 h-10 rounded-lg bg-[#52b788]/10 border border-[#52b788]/20 flex items-center justify-center group-hover:border-[#52b788]/40 transition-all duration-200">
+                                    <span className="text-xl font-bold text-[#52b788]">α</span>
                                 </div>
                             </motion.div>
                             <div>
-                                <div className="text-sm font-semibold tracking-wide text-slate-100 group-hover:text-violet-400 transition-colors duration-200">
+                                <div className="text-sm font-semibold tracking-wide text-white group-hover:text-[#95d5b2] transition-colors duration-200">
                                     ALPHANATT
                                 </div>
-                                <div className="text-[9px] font-medium tracking-[0.2em] text-slate-500">
+                                <div className="text-[9px] font-medium tracking-[0.2em] text-white">
                                     TERMINAL
                                 </div>
                             </div>
                         </Link>
 
-                        <p className="text-sm text-slate-400 max-w-sm mb-8 leading-relaxed">
+                        <p className="text-sm text-white max-w-sm mb-8 leading-relaxed">
                             Institutional-grade quantitative trading analytics and signals powered by machine learning. Monitor markets, execute strategies, and maximize returns with precision.
                         </p>
 
@@ -76,7 +76,7 @@ export default function Footer() {
                                 href="https://x.com/AlphaNatt"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="w-9 h-9 rounded-lg bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-100 hover:border-slate-600 hover:bg-slate-800 transition-all duration-200"
+                                className="w-9 h-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-white hover:text-[#95d5b2] hover:border-white/20 hover:bg-white/10 transition-all duration-200"
                                 aria-label="Follow us on X (Twitter)"
                             >
                                 <XIcon />
@@ -85,7 +85,7 @@ export default function Footer() {
                                 href="https://www.tradingview.com/u/AlphaNatt/#published-scripts"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="w-9 h-9 rounded-lg bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-100 hover:border-slate-600 hover:bg-slate-800 transition-all duration-200"
+                                className="w-9 h-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-white hover:text-[#95d5b2] hover:border-white/20 hover:bg-white/10 transition-all duration-200"
                                 aria-label="View our TradingView scripts"
                             >
                                 <TradingViewIcon />
@@ -95,7 +95,7 @@ export default function Footer() {
 
                     {/* Navigation Section */}
                     <div>
-                        <h4 className="text-xs font-semibold tracking-[0.15em] text-slate-400 uppercase mb-6">
+                        <h4 className="text-xs font-semibold tracking-[0.15em] text-white uppercase mb-6">
                             Navigation
                         </h4>
                         <ul className="space-y-3">
@@ -118,7 +118,7 @@ export default function Footer() {
 
                     {/* Legal & Contact Section */}
                     <div>
-                        <h4 className="text-xs font-semibold tracking-[0.15em] text-slate-400 uppercase mb-6">
+                        <h4 className="text-xs font-semibold tracking-[0.15em] text-white uppercase mb-6">
                             Legal & Contact
                         </h4>
                         <ul className="space-y-3">
@@ -147,12 +147,12 @@ export default function Footer() {
             </div>
 
             {/* Bottom Bar */}
-            <div className="border-t border-slate-800/50 py-6 px-6 md:px-12 lg:px-20">
+            <div className="border-t border-white/10 py-6 px-6 md:px-12 lg:px-20">
                 <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-white">
                         © {new Date().getFullYear()} AlphaNatt. All rights reserved.
                     </p>
-                    <p className="text-xs text-slate-500 text-center md:text-right">
+                    <p className="text-xs text-white text-center md:text-right">
                         Data provided for informational purposes only. Not financial advice.
                     </p>
                 </div>

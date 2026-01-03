@@ -82,7 +82,7 @@ export default function CompositeFairValuePage() {
         switch (valuation) {
             case "UNDERVALUED": return "#22d3ee";
             case "OVERVALUED": return "#ec4899";
-            default: return "#a855f7";
+            default: return "#52b788";
         }
     };
 
@@ -100,16 +100,16 @@ export default function CompositeFairValuePage() {
         if (active && payload && payload.length) {
             const point = payload[0]?.payload;
             return (
-                <div className="bg-slate-900/95 border border-white/10 rounded-lg p-3 backdrop-blur-sm">
-                    <p className="text-xs text-slate-400 mb-1">{label}</p>
+                <div className="bg-black/95 border border-white/10 rounded-lg p-3 backdrop-blur-sm">
+                    <p className="text-xs text-white mb-1">{label}</p>
                     <p className="text-sm font-semibold text-white">
                         Price: ${point?.price?.toLocaleString()}
                     </p>
-                    <p className="text-sm text-green-400">
+                    <p className="text-sm text-[#52b788]">
                         Fair Value: ${point?.fair_value?.toLocaleString()}
                     </p>
                     {point?.z_score !== undefined && (
-                        <p className="text-[10px] text-white/60 mt-1">
+                        <p className="text-[10px] text-white mt-1">
                             Z-Score: {point?.z_score?.toFixed(2)}
                         </p>
                     )}
@@ -123,12 +123,12 @@ export default function CompositeFairValuePage() {
         if (active && payload && payload.length) {
             const point = payload[0]?.payload;
             return (
-                <div className="bg-slate-900/95 border border-white/10 rounded-lg p-2 backdrop-blur-sm">
-                    <p className="text-xs text-slate-400">{label}</p>
+                <div className="bg-black/95 border border-white/10 rounded-lg p-2 backdrop-blur-sm">
+                    <p className="text-xs text-white">{label}</p>
                     <p className="text-xs text-white">
                         Price: ${point?.price?.toLocaleString()}
                     </p>
-                    <p className="text-xs text-purple-400">
+                    <p className="text-xs text-[#52b788]">
                         FV: ${point?.fair_value?.toLocaleString()}
                     </p>
                 </div>
@@ -149,7 +149,7 @@ export default function CompositeFairValuePage() {
                 >
                     <Link
                         href="/"
-                        className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors text-sm mb-3"
+                        className="inline-flex items-center gap-2 text-white hover:text-[#95d5b2] transition-colors text-sm mb-3"
                     >
                         <ArrowLeft className="w-3 h-3" />
                         <span>Back to Terminal</span>
@@ -157,15 +157,15 @@ export default function CompositeFairValuePage() {
 
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500/20 to-violet-500/20 border border-purple-500/30 flex items-center justify-center">
-                                <Layers className="w-5 h-5 text-purple-400" />
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#52b788]/20 to-[#40916c]/20 border border-[#52b788]/30 flex items-center justify-center">
+                                <Layers className="w-5 h-5 text-[#52b788]" />
                             </div>
                             <div>
                                 <h1 className="text-2xl font-bold">
-                                    <span className="text-purple-400">Bitcoin</span>{" "}
+                                    <span className="text-[#52b788]">Bitcoin</span>{" "}
                                     <span className="text-white">Fair Value Model</span>
                                 </h1>
-                                <p className="text-xs text-white/60">
+                                <p className="text-xs text-white">
                                     Composite model combining M2, S&P 500, and Gold indicators
                                 </p>
                             </div>
@@ -180,7 +180,7 @@ export default function CompositeFairValuePage() {
                                 disabled={loading}
                                 className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
                             >
-                                <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? "animate-spin" : ""}`} />
+                                <RefreshCw className={`w-4 h-4 text-white ${loading ? "animate-spin" : ""}`} />
                             </button>
                         </div>
                     </div>
@@ -191,11 +191,11 @@ export default function CompositeFairValuePage() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.4, delay: 0.05 }}
-                    className="glass-card p-3 mb-4 text-xs text-slate-400 leading-relaxed"
+                    className="glass-card p-3 mb-4 text-xs text-white leading-relaxed"
                 >
-                    This model combines <span className="text-purple-400">M2 Money Supply</span>,{" "}
+                    This model combines <span className="text-[#95d5b2]">M2 Money Supply</span>,{" "}
                     <span className="text-blue-400">S&P 500</span>, and{" "}
-                    <span className="text-yellow-400">Gold</span> fair value models using <span className="text-purple-400">weighted averaging</span>.
+                    <span className="text-yellow-400">Gold</span> fair value models using <span className="text-[#95d5b2]">weighted averaging</span>.
                     Weights are based on each model&apos;s recent performance, updated daily.
                 </motion.div>
 
@@ -203,7 +203,7 @@ export default function CompositeFairValuePage() {
                 {loading && !data && (
                     <div className="glass-card p-12 text-center">
                         <div className="animate-pulse text-2xl mb-2">📊</div>
-                        <p className="text-slate-400 text-sm">Loading Composite Fair Value data...</p>
+                        <p className="text-white text-sm">Loading Composite Fair Value data...</p>
                     </div>
                 )}
 
@@ -241,13 +241,13 @@ export default function CompositeFairValuePage() {
                                         </span>
                                     </div>
                                     <div>
-                                        <div className="text-[10px] uppercase tracking-wider text-white/60 mb-0.5">
+                                        <div className="text-[10px] uppercase tracking-wider text-white mb-0.5">
                                             Valuation Status
                                         </div>
                                         <div className="text-xl font-bold" style={{ color: getValuationColor(data.valuation) }}>
                                             {data.valuation}
                                         </div>
-                                        <div className="text-xs text-white/60">
+                                        <div className="text-xs text-white">
                                             {deviation > 0 ? "+" : ""}{deviation.toFixed(1)}% from fair value
                                         </div>
                                     </div>

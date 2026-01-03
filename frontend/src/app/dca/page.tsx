@@ -92,12 +92,12 @@ export default function DCAPage() {
             const z = point?.zscore || 0;
             const color = z <= -1.5 ? "#22d3ee" : z >= 1.5 ? "#f97316" : "#64748b";
             return (
-                <div className="bg-slate-900/95 border border-white/10 rounded-lg p-3 backdrop-blur-sm">
-                    <p className="text-xs text-slate-400 mb-1">{label}</p>
+                <div className="bg-black/95 border border-white/10 rounded-lg p-3 backdrop-blur-sm">
+                    <p className="text-xs text-white mb-1">{label}</p>
                     <p className="text-sm font-semibold" style={{ color }}>
                         Z-Score: {z.toFixed(2)}
                     </p>
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm text-white">
                         Price: ${point?.price?.toLocaleString()}
                     </p>
                 </div>
@@ -119,7 +119,7 @@ export default function DCAPage() {
                 >
                     <Link
                         href="/"
-                        className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors text-sm mb-3"
+                        className="inline-flex items-center gap-2 text-white hover:text-[#95d5b2] transition-colors text-sm mb-3"
                     >
                         <ArrowLeft className="w-3 h-3" />
                         <span>Back to Terminal</span>
@@ -127,15 +127,15 @@ export default function DCAPage() {
 
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-500/30 flex items-center justify-center">
-                                <Coins className="w-5 h-5 text-amber-400" />
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#52b788]/20 to-[#40916c]/20 border border-[#52b788]/30 flex items-center justify-center">
+                                <Coins className="w-5 h-5 text-[#52b788]" />
                             </div>
                             <div>
                                 <h1 className="text-2xl font-bold">
-                                    <span className="text-amber-400">Bitcoin</span>{" "}
+                                    <span className="text-[#52b788]">Bitcoin</span>{" "}
                                     <span className="text-white">DCA Engine</span>
                                 </h1>
-                                <p className="text-xs text-white/60">
+                                <p className="text-xs text-white">
                                     Multi-system valuation with ML-optimized DCA periods
                                 </p>
                             </div>
@@ -150,7 +150,7 @@ export default function DCAPage() {
                                 disabled={loading}
                                 className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
                             >
-                                <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? "animate-spin" : ""}`} />
+                                <RefreshCw className={`w-4 h-4 text-white ${loading ? "animate-spin" : ""}`} />
                             </button>
                         </div>
                     </div>
@@ -161,20 +161,20 @@ export default function DCAPage() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.4, delay: 0.05 }}
-                    className="glass-card p-3 mb-4 text-xs text-slate-400 leading-relaxed"
+                    className="glass-card p-3 mb-4 text-xs text-white leading-relaxed"
                 >
-                    <span className="text-slate-300 font-medium">How it works:</span>{" "}
+                    <span className="text-white font-medium">How it works:</span>{" "}
                     The DCA Engine combines multiple valuation models (Rainbow Chart, Power Law, Realized Price bands) into a composite Z-score.
                     When Z &lt; -1.5, Bitcoin is statistically undervalued — optimal for DCA buying.
                     When Z &gt; 1.5, it&apos;s overvalued — consider reducing exposure.
-                    The signal uses the <span className="text-amber-400">confirmed daily close</span> to avoid intraday noise.
+                    The signal uses the <span className="text-[#95d5b2]">confirmed daily close</span> to avoid intraday noise.
                 </motion.div>
 
                 {/* Loading/Error */}
                 {loading && !data && (
                     <div className="glass-card p-12 text-center">
                         <div className="animate-pulse text-2xl mb-2">📊</div>
-                        <p className="text-slate-400 text-sm">Loading DCA data...</p>
+                        <p className="text-white text-sm">Loading DCA data...</p>
                     </div>
                 )}
 
@@ -212,13 +212,13 @@ export default function DCAPage() {
                                         </span>
                                     </div>
                                     <div>
-                                        <div className="text-[10px] uppercase tracking-wider text-white/60 mb-0.5">
+                                        <div className="text-[10px] uppercase tracking-wider text-white mb-0.5">
                                             Signal
                                         </div>
                                         <div className="text-xl font-bold" style={{ color: data.signal.color }}>
                                             {data.signal.label}
                                         </div>
-                                        <div className="text-xs text-white/60">
+                                        <div className="text-xs text-white">
                                             {data.signal.signal_type === "BUY" ? "Accumulate BTC" :
                                                 data.signal.signal_type === "SELL" ? "Consider reducing" : "Hold position"}
                                         </div>
@@ -236,18 +236,18 @@ export default function DCAPage() {
                                     <div className="text-3xl font-bold" style={{ color: data.signal.color }}>
                                         {currentZScore.toFixed(2)}
                                     </div>
-                                    <div className="text-[10px] text-white/60 mt-0.5">
+                                    <div className="text-[10px] text-white mt-0.5">
                                         Confirmed {data.confirmed_date}
                                     </div>
                                 </div>
 
                                 {/* BTC Price */}
                                 <div className="col-span-4 glass-card p-4 text-center">
-                                    <div className="text-[10px] uppercase tracking-wider text-white/60 mb-1">BTC Price</div>
+                                    <div className="text-[10px] uppercase tracking-wider text-white mb-1">BTC Price</div>
                                     <div className="text-2xl font-bold text-white">
                                         ${data.current_price.toLocaleString()}
                                     </div>
-                                    <div className="text-[10px] text-white/60 mt-0.5">Confirmed Close</div>
+                                    <div className="text-[10px] text-white mt-0.5">Confirmed Close</div>
                                 </div>
                             </div>
 
@@ -264,15 +264,15 @@ export default function DCAPage() {
                                     <div className="flex items-center gap-3 text-[10px]">
                                         <div className="flex items-center gap-1">
                                             <div className="w-2 h-2 rounded-full bg-cyan-400" />
-                                            <span className="text-slate-400">Undervalued (&lt;-1.5)</span>
+                                            <span className="text-white">Undervalued (&lt;-1.5)</span>
                                         </div>
                                         <div className="flex items-center gap-1">
                                             <div className="w-2 h-2 rounded-full bg-orange-400" />
-                                            <span className="text-slate-400">Overvalued (&gt;1.5)</span>
+                                            <span className="text-white">Overvalued (&gt;1.5)</span>
                                         </div>
                                         <div className="flex items-center gap-1">
-                                            <div className="w-6 h-0.5 bg-amber-500/40" />
-                                            <span className="text-slate-400">BTC Price</span>
+                                            <div className="w-6 h-0.5 bg-[#52b788]/40" />
+                                            <span className="text-white">BTC Price</span>
                                         </div>
                                     </div>
                                 </div>
@@ -327,7 +327,7 @@ export default function DCAPage() {
                                                 yAxisId="right"
                                                 type="monotone"
                                                 dataKey="price"
-                                                stroke="#f59e0b"
+                                                stroke="#52b788"
                                                 strokeWidth={1}
                                                 strokeOpacity={0.35}
                                                 dot={false}
@@ -363,16 +363,16 @@ export default function DCAPage() {
                                         <TrendingDown className="w-4 h-4 text-cyan-400" />
                                         <span className="text-sm font-medium text-cyan-400">Undervalued</span>
                                     </div>
-                                    <div className="text-[10px] text-white/60">
+                                    <div className="text-[10px] text-white">
                                         Z-Score &lt; -1.5 • Statistically cheap • Optimal DCA zone
                                     </div>
                                 </div>
-                                <div className="glass-card p-3 border-slate-600/20">
+                                <div className="glass-card p-3 border-[#52b788]/20">
                                     <div className="flex items-center gap-2 mb-1">
-                                        <Minus className="w-4 h-4 text-slate-400" />
-                                        <span className="text-sm font-medium text-slate-400">Fair Value</span>
+                                        <Minus className="w-4 h-4 text-[#52b788]" />
+                                        <span className="text-sm font-medium text-[#52b788]">Fair Value</span>
                                     </div>
-                                    <div className="text-[10px] text-white/60">
+                                    <div className="text-[10px] text-white">
                                         -1.5 &lt; Z &lt; 1.5 • Normal range • Hold or regular DCA
                                     </div>
                                 </div>
@@ -381,7 +381,7 @@ export default function DCAPage() {
                                         <TrendingUp className="w-4 h-4 text-orange-400" />
                                         <span className="text-sm font-medium text-orange-400">Overvalued</span>
                                     </div>
-                                    <div className="text-[10px] text-white/60">
+                                    <div className="text-[10px] text-white">
                                         Z-Score &gt; 1.5 • Statistically expensive • Consider taking profits
                                     </div>
                                 </div>

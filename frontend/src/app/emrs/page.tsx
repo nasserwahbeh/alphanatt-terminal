@@ -51,9 +51,9 @@ interface EMRSData {
 
 // Color mapping for allocations
 const ALLOCATION_COLORS = {
-    crypto: "#22d3ee",  // Cyan
+    crypto: "#52b788",  // Turquoise
     gold: "#fbbf24",    // Gold/Amber
-    cash: "#64748b",    // Gray
+    cash: "#ffffff",    // White
     warmup: "#334155",  // Dark gray
 };
 
@@ -108,16 +108,16 @@ export default function EMRSPage() {
             };
         } else if (allocation === "crypto") {
             return {
-                borderColor: "#22d3ee",
-                boxShadow: "0 0 40px rgba(34, 211, 238, 0.4), 0 0 80px rgba(34, 211, 238, 0.2), inset 0 0 30px rgba(34, 211, 238, 0.05)",
-                background: "linear-gradient(135deg, rgba(34, 211, 238, 0.08) 0%, rgba(6, 182, 212, 0.05) 100%)",
+                borderColor: "#52b788",
+                boxShadow: "0 0 40px rgba(82, 183, 136, 0.4), 0 0 80px rgba(82, 183, 136, 0.2), inset 0 0 30px rgba(82, 183, 136, 0.05)",
+                background: "linear-gradient(135deg, rgba(82, 183, 136, 0.08) 0%, rgba(64, 145, 108, 0.05) 100%)",
             };
         } else {
-            // Cash - grey theme
+            // Cash - white/neutral theme
             return {
-                borderColor: "#64748b",
-                boxShadow: "0 0 20px rgba(100, 116, 139, 0.2)",
-                background: "linear-gradient(135deg, rgba(100, 116, 139, 0.08) 0%, rgba(71, 85, 105, 0.05) 100%)",
+                borderColor: "#ffffff",
+                boxShadow: "0 0 20px rgba(255, 255, 255, 0.2)",
+                background: "linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(200, 200, 200, 0.05) 100%)",
             };
         }
     };
@@ -154,12 +154,12 @@ export default function EMRSPage() {
             const color = getAllocationColor(allocation);
 
             return (
-                <div className="bg-slate-900/95 border border-white/10 rounded-lg p-3 backdrop-blur-sm">
-                    <p className="text-xs text-slate-400 mb-1">{label}</p>
+                <div className="bg-black/95 border border-white/10 rounded-lg p-3 backdrop-blur-sm">
+                    <p className="text-xs text-white mb-1">{label}</p>
                     <p className="text-sm font-semibold" style={{ color }}>
                         System: {point?.equity?.toFixed(2)}
                     </p>
-                    <p className="text-sm text-white/60">
+                    <p className="text-sm text-white">
                         BTC B&H: {point?.benchmark?.toFixed(2)}
                     </p>
                     <div className="mt-1.5 pt-1.5 border-t border-white/10">
@@ -188,7 +188,7 @@ export default function EMRSPage() {
                 >
                     <Link
                         href="/"
-                        className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors text-sm mb-3"
+                        className="inline-flex items-center gap-2 text-white hover:text-[#95d5b2] transition-colors text-sm mb-3"
                     >
                         <ArrowLeft className="w-3 h-3" />
                         <span>Back to Terminal</span>
@@ -196,18 +196,18 @@ export default function EMRSPage() {
 
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-500/20 border border-cyan-500/30 flex items-center justify-center">
-                                <TrendingUp className="w-5 h-5 text-cyan-400" />
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#52b788]/20 to-[#40916c]/20 border border-[#52b788]/30 flex items-center justify-center">
+                                <TrendingUp className="w-5 h-5 text-[#52b788]" />
                             </div>
                             <div>
                                 <h1 className="text-2xl font-bold">
                                     <span className="gradient-text">Extended Majors</span>{" "}
                                     <span className="text-white">Rotation System</span>
                                 </h1>
-                                <p className="text-xs text-white/60">
+                                <p className="text-xs text-white">
                                     Multi-layered relative strength analysis with adaptive filtering • Cross-validated for out-of-sample performance
                                 </p>
-                                <p className="text-xs text-white/60">
+                                <p className="text-xs text-white">
                                     Asset pool: BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, HYPE, SUI, GOLD (XAUT)
                                 </p>
                             </div>
@@ -222,7 +222,7 @@ export default function EMRSPage() {
                                 disabled={loading}
                                 className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
                             >
-                                <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? "animate-spin" : ""}`} />
+                                <RefreshCw className={`w-4 h-4 text-white ${loading ? "animate-spin" : ""}`} />
                             </button>
                         </div>
                     </div>
@@ -232,7 +232,7 @@ export default function EMRSPage() {
                 {loading && !data && (
                     <div className="glass-card p-12 text-center">
                         <div className="animate-pulse text-2xl mb-2">📊</div>
-                        <p className="text-slate-400 text-sm">Loading EMRS data...</p>
+                        <p className="text-white text-sm">Loading EMRS data...</p>
                     </div>
                 )}
 
@@ -263,20 +263,20 @@ export default function EMRSPage() {
                                 {/* Legend */}
                                 <div className="flex items-center gap-4 mb-2 text-xs">
                                     <div className="flex items-center gap-1.5">
-                                        <div className="w-6 h-0.5 bg-slate-500 opacity-60" style={{ backgroundImage: "repeating-linear-gradient(90deg, #64748b 0, #64748b 4px, transparent 4px, transparent 8px)" }} />
-                                        <span className="text-slate-400">Bitcoin B&H</span>
+                                        <div className="w-6 h-0.5 bg-white/40" style={{ backgroundImage: "repeating-linear-gradient(90deg, rgba(255,255,255,0.6) 0, rgba(255,255,255,0.6) 4px, transparent 4px, transparent 8px)" }} />
+                                        <span className="text-white">Bitcoin B&H</span>
                                     </div>
                                     <div className="flex items-center gap-1.5">
-                                        <div className="w-2 h-2 rounded-full bg-cyan-400" />
-                                        <span className="text-slate-400">Crypto</span>
+                                        <div className="w-2 h-2 rounded-full bg-[#52b788]" />
+                                        <span className="text-white">Crypto</span>
                                     </div>
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-2 h-2 rounded-full bg-amber-400" />
-                                        <span className="text-slate-400">Gold</span>
+                                        <span className="text-white">Gold</span>
                                     </div>
                                     <div className="flex items-center gap-1.5">
-                                        <div className="w-2 h-2 rounded-full bg-slate-500" />
-                                        <span className="text-slate-400">Cash</span>
+                                        <div className="w-2 h-2 rounded-full bg-white/50" />
+                                        <span className="text-white">Cash</span>
                                     </div>
                                 </div>
 
@@ -325,11 +325,11 @@ export default function EMRSPage() {
                                                 connectNulls
                                             />
 
-                                            {/* System equity - cyan/blue */}
+                                            {/* System equity - turquoise */}
                                             <Line
                                                 type="monotone"
                                                 dataKey="equity"
-                                                stroke="#22d3ee"
+                                                stroke="#52b788"
                                                 strokeWidth={2}
                                                 dot={false}
                                                 connectNulls
@@ -338,7 +338,7 @@ export default function EMRSPage() {
                                     </ResponsiveContainer>
                                 </div>
 
-                                <div className="text-center text-xs text-white/60 mt-1">Date</div>
+                                <div className="text-center text-xs text-white mt-1">Date</div>
                             </div>
 
                             {/* Bottom Section - Metrics + Signal */}
@@ -346,38 +346,38 @@ export default function EMRSPage() {
                                 {/* Left: Metrics */}
                                 <div className="col-span-8 grid grid-cols-5 gap-2">
                                     {/* Net Profit */}
-                                    <div className="glass-card p-3 text-center border-cyan-500/20" style={{ boxShadow: "0 0 20px rgba(34, 211, 238, 0.1)" }}>
-                                        <div className="text-[9px] uppercase tracking-wider text-white/60 mb-0.5">Net Profit</div>
-                                        <div className="text-lg font-bold text-cyan-400">
+                                    <div className="glass-card p-3 text-center border-[#52b788]/20" style={{ boxShadow: "0 0 20px rgba(82, 183, 136, 0.1)" }}>
+                                        <div className="text-[9px] uppercase tracking-wider text-white mb-0.5">Net Profit</div>
+                                        <div className="text-lg font-bold text-[#52b788]">
                                             +{data.metrics.net_profit.toLocaleString(undefined, { maximumFractionDigits: 1 })}%
                                         </div>
-                                        <div className="text-[9px] text-slate-600">To Date</div>
+                                        <div className="text-[9px] text-white">To Date</div>
                                     </div>
 
                                     {/* Max Drawdown */}
                                     <div className="glass-card p-3 text-center">
-                                        <div className="text-[9px] uppercase tracking-wider text-white/60 mb-0.5">Max DD</div>
+                                        <div className="text-[9px] uppercase tracking-wider text-white mb-0.5">Max DD</div>
                                         <div className="text-lg font-bold text-rose-400">
                                             -{data.metrics.max_drawdown.toFixed(1)}%
                                         </div>
-                                        <div className="text-[9px] text-slate-600">Conservative</div>
+                                        <div className="text-[9px] text-white">Conservative</div>
                                     </div>
 
                                     {/* Omega */}
                                     <div className="glass-card p-3 text-center">
-                                        <div className="text-[9px] uppercase tracking-wider text-white/60 mb-0.5">Omega</div>
+                                        <div className="text-[9px] uppercase tracking-wider text-white mb-0.5">Omega</div>
                                         <div className="text-lg font-bold text-white">{(data.metrics.omega_ratio || 1.82).toFixed(2)}</div>
                                     </div>
 
                                     {/* Sortino */}
                                     <div className="glass-card p-3 text-center">
-                                        <div className="text-[9px] uppercase tracking-wider text-white/60 mb-0.5">Sortino</div>
+                                        <div className="text-[9px] uppercase tracking-wider text-white mb-0.5">Sortino</div>
                                         <div className="text-lg font-bold text-white">{data.metrics.sortino_ratio.toFixed(2)}</div>
                                     </div>
 
                                     {/* Sharpe */}
                                     <div className="glass-card p-3 text-center">
-                                        <div className="text-[9px] uppercase tracking-wider text-white/60 mb-0.5">Sharpe</div>
+                                        <div className="text-[9px] uppercase tracking-wider text-white mb-0.5">Sharpe</div>
                                         <div className="text-lg font-bold text-white">{data.metrics.sharpe_ratio.toFixed(2)}</div>
                                     </div>
                                 </div>
@@ -391,7 +391,7 @@ export default function EMRSPage() {
                                             style={getSignalStyle(currentAllocation)}
                                         >
                                             <div className="flex items-center justify-between mb-2">
-                                                <span className="text-[9px] uppercase tracking-wider text-white/60">
+                                                <span className="text-[9px] uppercase tracking-wider text-white">
                                                     Today&apos;s Allocation
                                                 </span>
                                                 <span
@@ -422,7 +422,7 @@ export default function EMRSPage() {
                                                 <span style={{ color: getAllocationColor(currentAllocation) }} className="text-sm font-bold">
                                                     {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "").toUpperCase()} 100%
                                                 </span>
-                                                <span className="text-[10px] text-white/60">
+                                                <span className="text-[10px] text-white">
                                                     {data.current_signal.signal.replace("MRS_", "").replace("MDS_", "")}
                                                 </span>
                                             </div>
