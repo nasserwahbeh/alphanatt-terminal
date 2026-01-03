@@ -83,13 +83,11 @@
 
 html {
   scroll-behavior: smooth;
+  background: #050508;
 }
 
 body {
-  background: #050508;
-  background-image:
-    radial-gradient(ellipse 100% 80% at 50% -20%, rgba(82, 183, 136, 0.02) 0%, transparent 50%),
-    radial-gradient(ellipse 80% 60% at 80% 100%, rgba(116, 198, 157, 0.015) 0%, transparent 40%);
+  background: transparent;
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   min-height: 100vh;
@@ -1678,40 +1676,51 @@ h3 {
   overflow: hidden;
 }
 
-/* Gradient Sky Background - Turquoise/Teal Theme with Complexity */
+/* Gradient Sky Background - Turquoise/Teal Theme with Kiyotaka-style Complexity */
 .hero-sky {
   position: absolute;
   inset: 0;
   background: #081c15;
 }
 
-/* Multiple overlapping radial gradients - Turquoise theme with non-linear complexity */
+/* Multiple overlapping radial gradients - Rich non-linear blending like Kiyotaka */
 .hero-sky::before {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    /* Primary teal zone - center spreading upward */
-    radial-gradient(ellipse 120% 80% at 50% 35%, #40916c 0%, transparent 55%),
-    /* Bright mint/cyan - upper left area */
-    radial-gradient(ellipse 100% 70% at 25% 10%, #52b788 0%, transparent 50%),
-    /* Light teal wash - upper right */
-    radial-gradient(ellipse 90% 80% at 85% 15%, #74c69d 0%, transparent 50%),
-    /* Deep teal - left side */
-    radial-gradient(ellipse 70% 90% at 0% 45%, #1b4332 0%, transparent 55%),
-    /* Emerald glow - right side */
-    radial-gradient(ellipse 80% 80% at 100% 50%, #2d6a4f 0%, transparent 50%),
-    /* Light mint near top center */
-    radial-gradient(ellipse 60% 50% at 55% 5%, #95d5b2 0%, transparent 45%),
-    /* White/bright glow - where horizon meets sky */
-    radial-gradient(ellipse 100% 35% at 50% 90%, rgba(183, 228, 199, 0.9) 0%, transparent 50%),
-    radial-gradient(ellipse 80% 25% at 50% 85%, rgba(255, 255, 255, 0.7) 0%, transparent 45%),
-    /* Subtle warm accent - far right (complementary) */
-    radial-gradient(ellipse 40% 60% at 95% 55%, rgba(180, 140, 100, 0.15) 0%, transparent 45%),
-    /* Deep cyan accent - lower left */
-    radial-gradient(ellipse 50% 50% at 10% 70%, rgba(6, 95, 70, 0.6) 0%, transparent 45%),
-    /* Base dark teal gradient */
-    linear-gradient(180deg, #081c15 0%, #0d2818 40%, #1b4332 100%);
+    /* PRIMARY TEAL - dominant center zone */
+    radial-gradient(ellipse 130% 90% at 50% 40%, rgba(64, 145, 108, 0.9) 0%, transparent 50%),
+    /* Bright mint/cyan - upper center */
+    radial-gradient(ellipse 100% 70% at 45% 15%, rgba(82, 183, 136, 0.85) 0%, transparent 45%),
+
+    /* PURPLE/VIOLET accent - left side (Kiyotaka style) */
+    radial-gradient(ellipse 70% 100% at -5% 35%, rgba(88, 28, 135, 0.5) 0%, transparent 50%),
+    radial-gradient(ellipse 50% 70% at 10% 25%, rgba(124, 58, 237, 0.35) 0%, transparent 45%),
+
+    /* ORANGE/BROWN accent - right side (Kiyotaka style) */
+    radial-gradient(ellipse 80% 90% at 105% 40%, rgba(180, 83, 9, 0.45) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 70% at 90% 30%, rgba(217, 119, 6, 0.3) 0%, transparent 45%),
+
+    /* Light teal wash - upper right blending */
+    radial-gradient(ellipse 90% 60% at 75% 10%, rgba(116, 198, 157, 0.6) 0%, transparent 50%),
+    /* Deep teal - left side accent */
+    radial-gradient(ellipse 60% 80% at 5% 55%, rgba(27, 67, 50, 0.8) 0%, transparent 50%),
+    /* Light mint near top */
+    radial-gradient(ellipse 70% 50% at 55% 0%, rgba(149, 213, 178, 0.5) 0%, transparent 45%),
+
+    /* WHITE/BRIGHT glow at horizon - Kiyotaka style */
+    radial-gradient(ellipse 120% 40% at 50% 92%, rgba(255, 255, 255, 0.95) 0%, transparent 45%),
+    radial-gradient(ellipse 100% 35% at 50% 88%, rgba(183, 228, 199, 0.8) 0%, transparent 50%),
+    radial-gradient(ellipse 80% 25% at 50% 85%, rgba(255, 255, 255, 0.6) 0%, transparent 45%),
+
+    /* Warm brown transition near horizon right */
+    radial-gradient(ellipse 60% 50% at 85% 70%, rgba(120, 53, 15, 0.25) 0%, transparent 40%),
+    /* Deep emerald - lower left */
+    radial-gradient(ellipse 50% 60% at 15% 75%, rgba(6, 95, 70, 0.5) 0%, transparent 45%),
+
+    /* Base dark gradient */
+    linear-gradient(180deg, #050a08 0%, #081c15 30%, #0d2818 60%, #1b4332 100%);
   z-index: 1;
 }
 
@@ -1721,8 +1730,9 @@ h3 {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 80% 50% at 20% 30%, rgba(82, 183, 136, 0.12) 0%, transparent 50%),
-    radial-gradient(ellipse 60% 40% at 80% 40%, rgba(116, 198, 157, 0.1) 0%, transparent 40%);
+    radial-gradient(ellipse 80% 50% at 15% 35%, rgba(124, 58, 237, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse 70% 45% at 85% 35%, rgba(217, 119, 6, 0.06) 0%, transparent 45%),
+    radial-gradient(ellipse 90% 60% at 50% 50%, rgba(82, 183, 136, 0.1) 0%, transparent 50%);
   animation: heroGradientShift 25s ease-in-out infinite;
   z-index: 2;
 }
@@ -1761,28 +1771,28 @@ h3 {
   }
 }
 
-/* Curved Horizon / Planet - More rounded/concave like Kiyotaka's */
+/* Curved Horizon / Planet - Very rounded like Kiyotaka's */
 .horizon {
   position: absolute;
-  bottom: -55%;
+  bottom: -60%;
   left: 50%;
   transform: translateX(-50%);
-  width: 280%;
-  height: 90%;
+  width: 300%;
+  height: 95%;
   background: #000000;
   border-radius: 50%;
   pointer-events: none;
   z-index: 5;
 }
 
-/* Smooth ethereal white glow - one seamless transition like Kiyotaka */
+/* Smooth ethereal white glow - above horizon into sky */
 .horizon-glow {
   position: absolute;
-  bottom: calc(-55% + 2px);
+  bottom: calc(-60% + 2px);
   left: 50%;
   transform: translateX(-50%);
-  width: 280%;
-  height: 90%;
+  width: 300%;
+  height: 95%;
   border-radius: 50%;
   background: transparent;
   pointer-events: none;
@@ -2000,13 +2010,32 @@ h3 {
 
 /* Product Showcase Grid */
 .product-section {
-  padding: 120px 24px;
+  padding: 80px 24px 120px;
   position: relative;
   background: #050508;
   /* Subtle ambient glow */
   background-image:
     radial-gradient(ellipse 80% 50% at 20% 20%, rgba(82, 183, 136, 0.03) 0%, transparent 50%),
     radial-gradient(ellipse 60% 40% at 80% 80%, rgba(149, 213, 178, 0.02) 0%, transparent 40%);
+}
+
+/* White glow continuation from horizon into product section */
+.product-section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 300px;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.04) 30%,
+    rgba(255, 255, 255, 0.01) 60%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 1;
 }
 
 .product-section-header {

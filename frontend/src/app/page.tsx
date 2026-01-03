@@ -34,7 +34,7 @@ const products = [
     title: "Charts",
     description: "Powered by our proprietary charting engine, capable of rendering real-time market microstructure, order-book heatmaps, and every layer of aggregated market data in one unified view.",
     href: "/charts",
-    image: "/indicators/holographic-market-microstructure.png",
+    image: "/charts/mvrv-momentum.png",
     // Chart line icon SVG
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="product-card-logo">
@@ -48,7 +48,7 @@ const products = [
     title: "Indicators",
     description: "A collection of proprietary indicators designed for professional traders. From momentum oscillators to on-chain metrics, each indicator is built for precision and clarity.",
     href: "/indicators",
-    image: "/indicators/velocity-pressure-index.png",
+    image: "/indicators/holographic-market-microstructure.png",
     // Layers/stack icon SVG
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="product-card-logo">
