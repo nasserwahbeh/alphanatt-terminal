@@ -6,17 +6,17 @@
    Inspired by BackQuant, Kiyotaka, ChartInspect
    ============================================ */
 
-/* Tailwind v4 Theme Configuration */
+/* Tailwind v4 Theme Configuration - Teal/Mint */
 @theme {
-  --color-bg-primary: #0a0a0f;
-  --color-bg-secondary: #0f1117;
-  --color-bg-tertiary: #161b26;
-  --color-bg-card: rgba(22, 27, 38, 0.6);
+  --color-bg-primary: #081c15;
+  --color-bg-secondary: #0d2818;
+  --color-bg-tertiary: #1b4332;
+  --color-bg-card: rgba(8, 28, 21, 0.6);
 
-  --color-accent-violet: #8b5cf6;
-  --color-accent-violet-hover: #a78bfa;
-  --color-accent-cyan: #06b6d4;
-  --color-accent-fuchsia: #d946ef;
+  --color-accent-violet: #52b788;
+  --color-accent-violet-hover: #74c69d;
+  --color-accent-cyan: #40916c;
+  --color-accent-fuchsia: #95d5b2;
 
   --color-text-primary: #f8fafc;
   --color-text-secondary: #94a3b8;
@@ -24,29 +24,29 @@
 }
 
 :root {
-  /* Core Colors - Deep Rich Darks */
-  --bg-primary: #0a0a0f;
-  --bg-secondary: #0f1117;
-  --bg-tertiary: #161b26;
-  --bg-elevated: #1a1f2e;
-  --bg-card: rgba(22, 27, 38, 0.6);
+  /* Core Colors - Deep Teal Darks */
+  --bg-primary: #081c15;
+  --bg-secondary: #0d2818;
+  --bg-tertiary: #1b4332;
+  --bg-elevated: #2d6a4f;
+  --bg-card: rgba(8, 28, 21, 0.6);
 
-  /* Accent Colors - Purple/Cyan Gradient Focus */
-  --accent-primary: #8b5cf6;
-  --accent-primary-hover: #a78bfa;
-  --accent-secondary: #06b6d4;
-  --accent-secondary-hover: #22d3ee;
-  --accent-tertiary: #d946ef;
+  /* Accent Colors - Teal/Mint Focus */
+  --accent-primary: #52b788;
+  --accent-primary-hover: #74c69d;
+  --accent-secondary: #40916c;
+  --accent-secondary-hover: #52b788;
+  --accent-tertiary: #95d5b2;
 
   /* Gradient colors */
-  --gradient-start: #8b5cf6;
-  --gradient-mid: #7c3aed;
-  --gradient-end: #06b6d4;
+  --gradient-start: #52b788;
+  --gradient-mid: #74c69d;
+  --gradient-end: #95d5b2;
 
   /* Legacy aliases for compatibility */
-  --accent-violet: #8b5cf6;
-  --accent-cyan: #06b6d4;
-  --accent-fuchsia: #d946ef;
+  --accent-violet: #52b788;
+  --accent-cyan: #74c69d;
+  --accent-fuchsia: #95d5b2;
 
   /* Text Colors */
   --text-primary: #f8fafc;
@@ -88,9 +88,9 @@ html {
 body {
   background: var(--bg-primary);
   background-image:
-    radial-gradient(ellipse 100% 80% at 50% -20%, rgba(139, 92, 246, 0.05) 0%, transparent 50%),
-    radial-gradient(ellipse 80% 60% at 80% 100%, rgba(6, 182, 212, 0.04) 0%, transparent 40%),
-    linear-gradient(180deg, var(--bg-primary) 0%, #0c0c14 50%, var(--bg-primary) 100%);
+    radial-gradient(ellipse 100% 80% at 50% -20%, rgba(82, 183, 136, 0.05) 0%, transparent 50%),
+    radial-gradient(ellipse 80% 60% at 80% 100%, rgba(116, 198, 157, 0.04) 0%, transparent 40%),
+    linear-gradient(180deg, var(--bg-primary) 0%, #0d2818 50%, var(--bg-primary) 100%);
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   min-height: 100vh;
@@ -421,9 +421,9 @@ body {
 
 .gradient-text {
   background: linear-gradient(135deg,
-    var(--accent-primary) 0%,
-    var(--accent-secondary) 50%,
-    var(--accent-primary) 100%);
+    #52b788 0%,
+    #74c69d 50%,
+    #95d5b2 100%);
   background-size: 200% 200%;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -1673,19 +1673,21 @@ h3 {
   overflow: hidden;
 }
 
-/* Gradient Sky Background */
+/* Gradient Sky Background - Turquoise/Teal Theme */
 .hero-sky {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     180deg,
-    #0a0a0f 0%,
-    #0f0a1a 15%,
-    #1e1b4b 35%,
-    #4c1d95 55%,
-    #7c3aed 72%,
-    #8b5cf6 85%,
-    #06b6d4 100%
+    #081c15 0%,
+    #0d2818 12%,
+    #1b4332 28%,
+    #2d6a4f 45%,
+    #40916c 58%,
+    #52b788 70%,
+    #74c69d 82%,
+    #95d5b2 92%,
+    #b7e4c7 100%
   );
 }
 
@@ -1717,7 +1719,7 @@ h3 {
   }
 }
 
-/* Curved Horizon / Planet - Solid with glowing edge */
+/* Curved Horizon / Planet - Solid with glowing teal edge */
 .horizon {
   position: absolute;
   bottom: -50%;
@@ -1725,13 +1727,14 @@ h3 {
   transform: translateX(-50%);
   width: 200%;
   height: 80%;
-  background: #0a0a0f;
+  background: #081c15;
   border-radius: 50%;
   pointer-events: none;
   box-shadow:
-    0 -60px 120px 20px rgba(139, 92, 246, 0.3),
-    0 -30px 60px 10px rgba(6, 182, 212, 0.2),
-    inset 0 2px 0 0 rgba(139, 92, 246, 0.6);
+    0 -80px 150px 30px rgba(116, 198, 157, 0.35),
+    0 -40px 80px 15px rgba(82, 183, 136, 0.3),
+    0 -20px 40px 5px rgba(149, 213, 178, 0.25),
+    inset 0 2px 0 0 rgba(183, 228, 199, 0.6);
 }
 
 /* Additional glow rim on horizon */
@@ -1744,7 +1747,7 @@ h3 {
   height: 80%;
   border-radius: 50%;
   background: transparent;
-  box-shadow: 0 -3px 40px 8px rgba(139, 92, 246, 0.5);
+  box-shadow: 0 -4px 50px 10px rgba(149, 213, 178, 0.5);
   pointer-events: none;
 }
 
@@ -1768,7 +1771,7 @@ h3 {
 .hero-title-kiyotaka em {
   font-style: italic;
   font-weight: 400;
-  color: #c4b5fd;
+  color: #95d5b2;  /* Light mint */
 }
 
 .hero-subtitle-kiyotaka {
@@ -1778,17 +1781,22 @@ h3 {
   font-weight: 400;
 }
 
-/* CTA Button - Pill with shimmer and glow */
+/* CTA Button - Pill with mint/teal gradient */
 .hero-cta-light {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
   padding: 18px 42px;
-  background: rgba(255, 255, 255, 0.95);
-  border: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(183, 228, 199, 0.9) 50%,
+    rgba(149, 213, 178, 0.95) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 50px;
-  color: #1e1b4b;
+  color: #1b4332;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
@@ -1806,7 +1814,7 @@ h3 {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(139, 92, 246, 0.25) 50%,
+    rgba(82, 183, 136, 0.3) 50%,
     transparent 100%
   );
   background-size: 200% 100%;
@@ -1826,9 +1834,9 @@ h3 {
   inset: -6px;
   background: conic-gradient(
     from 0deg,
-    rgba(139, 92, 246, 0.5),
-    rgba(6, 182, 212, 0.4),
-    rgba(139, 92, 246, 0.5)
+    rgba(82, 183, 136, 0.5),
+    rgba(116, 198, 157, 0.4),
+    rgba(82, 183, 136, 0.5)
   );
   border-radius: 56px;
   filter: blur(20px);
@@ -1844,7 +1852,12 @@ h3 {
 .hero-cta-light:hover {
   transform: scale(1.05);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-  background: #ffffff;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(183, 228, 199, 1) 50%,
+    rgba(149, 213, 178, 1) 100%
+  );
 }
 
 @keyframes ctaShimmer {
@@ -1873,7 +1886,7 @@ h3 {
   height: 600px;
   top: -15%;
   left: -10%;
-  background: rgba(139, 92, 246, 0.35);
+  background: rgba(82, 183, 136, 0.4);  /* Teal green */
   animation-delay: 0s;
 }
 
@@ -1882,7 +1895,7 @@ h3 {
   height: 500px;
   top: 20%;
   right: -15%;
-  background: rgba(6, 182, 212, 0.25);
+  background: rgba(64, 145, 108, 0.35);  /* Emerald */
   animation-delay: -7s;
 }
 
@@ -1891,8 +1904,17 @@ h3 {
   height: 450px;
   bottom: 20%;
   left: 25%;
-  background: rgba(217, 70, 239, 0.2);
+  background: rgba(116, 198, 157, 0.3);  /* Light teal */
   animation-delay: -14s;
+}
+
+.hero-orb-4 {
+  width: 400px;
+  height: 400px;
+  top: 40%;
+  right: 30%;
+  background: rgba(45, 106, 79, 0.25);  /* Dark teal accent */
+  animation-delay: -10s;
 }
 
 @keyframes orbFloat {
@@ -1934,7 +1956,7 @@ h3 {
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #8b5cf6;
+  color: #52b788;
   margin-bottom: 16px;
   display: block;
 }
@@ -1975,20 +1997,41 @@ h3 {
 
 .product-card {
   position: relative;
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(148, 163, 184, 0.08);
+  background: rgba(8, 28, 21, 0.7);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(149, 213, 178, 0.12);
   border-radius: 20px;
   overflow: hidden;
   transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+/* Animated gradient border on hover */
+.product-card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 21px;
+  background: linear-gradient(
+    135deg,
+    rgba(82, 183, 136, 0.6),
+    rgba(116, 198, 157, 0.4),
+    rgba(64, 145, 108, 0.6)
+  );
+  opacity: 0;
+  z-index: -1;
+  transition: opacity 0.4s;
+}
+
+.product-card:hover::after {
+  opacity: 1;
+}
+
 .product-card:hover {
-  transform: translateY(-6px);
-  border-color: rgba(139, 92, 246, 0.35);
+  transform: translateY(-8px);
+  border-color: transparent;
   box-shadow:
-    0 20px 40px -10px rgba(0, 0, 0, 0.45),
-    0 0 0 1px rgba(139, 92, 246, 0.1),
-    0 0 50px rgba(139, 92, 246, 0.1);
+    0 25px 50px -12px rgba(0, 0, 0, 0.5),
+    0 0 80px rgba(82, 183, 136, 0.15);
 }
 
 /* Shimmer effect on cards */
@@ -2070,7 +2113,7 @@ h3 {
 }
 
 .product-card:hover .product-card-title {
-  color: #a78bfa;
+  color: #95d5b2;
 }
 
 .product-card-desc {
@@ -2086,13 +2129,13 @@ h3 {
   gap: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #8b5cf6;
+  color: #52b788;
   transition: all 0.3s ease;
 }
 
 .product-card-link:hover {
   gap: 12px;
-  color: #a78bfa;
+  color: #95d5b2;
 }
 
 /* How It Works Section */
@@ -2136,7 +2179,7 @@ h3 {
   left: 15%;
   right: 15%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.3), transparent);
+  background: linear-gradient(90deg, transparent, rgba(82, 183, 136, 0.3), transparent);
   z-index: 0;
 }
 
@@ -2158,20 +2201,20 @@ h3 {
   justify-content: center;
   width: 80px;
   height: 80px;
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(6, 182, 212, 0.1) 100%);
-  border: 1px solid rgba(139, 92, 246, 0.25);
+  background: linear-gradient(135deg, rgba(82, 183, 136, 0.15) 0%, rgba(116, 198, 157, 0.1) 100%);
+  border: 1px solid rgba(82, 183, 136, 0.25);
   border-radius: 20px;
   font-size: 28px;
   font-weight: 800;
-  color: #8b5cf6;
+  color: #52b788;
   margin-bottom: 24px;
   transition: all 0.4s ease;
 }
 
 .step:hover .step-number {
   transform: translateY(-4px);
-  border-color: rgba(139, 92, 246, 0.5);
-  box-shadow: 0 12px 32px rgba(139, 92, 246, 0.2);
+  border-color: rgba(82, 183, 136, 0.5);
+  box-shadow: 0 12px 32px rgba(82, 183, 136, 0.2);
 }
 
 .step-title {

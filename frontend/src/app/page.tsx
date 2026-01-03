@@ -93,6 +93,7 @@ export default function HomePage() {
           <div className="hero-orb hero-orb-1" />
           <div className="hero-orb hero-orb-2" />
           <div className="hero-orb hero-orb-3" />
+          <div className="hero-orb hero-orb-4" />
         </div>
 
         {/* Twinkling Stars */}
