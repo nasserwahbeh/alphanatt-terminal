@@ -74,7 +74,7 @@ def parse_instrument_name(name: str) -> Optional[dict]:
 
 
 async def build_gex_heatmap(asset: str = "BTC") -> dict:
-    """Build the GEX heatmap data with proper 2D interpolation."""
+    """Build the GEX heatmap data using 1D price profile approach like KingFisher."""
     currency = asset.upper()
 
     # Fetch current price and book summary concurrently
@@ -105,11 +105,9 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
         except Exception:
             continue
 
-    # Collect raw data points for interpolation
-    # Each option gives us a (strike, IV, GEX) point
-    raw_points = []  # (strike, iv)
-    raw_gex = []     # gex value at that point
-    strike_gex = {}  # for gamma flip calculation
+    # Aggregate GEX by strike price (1D profile approach)
+    strike_gex = {}  # strike -> total GEX at that strike
+    all_ivs = []     # collect IVs for range calculation
 
     for ticker in all_tickers:
         instrument = ticker.get("instrument_name", "")
@@ -126,8 +124,11 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
         open_interest = ticker.get("open_interest", 0) or 0
         mark_iv = ticker.get("mark_iv", 0) or 0
 
-        if gamma == 0 or open_interest == 0 or mark_iv <= 0:
+        if gamma == 0 or open_interest == 0:
             continue
+
+        if mark_iv > 0:
+            all_ivs.append(mark_iv)
 
         # GEX calculation: OI * Gamma * 100 (contract size) * Spot
         # Calls contribute positive GEX, Puts contribute negative GEX
@@ -135,81 +136,73 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
         if option_type == "P":
             gex = -gex
 
-        # Store raw point for interpolation
-        raw_points.append([strike, mark_iv])
-        raw_gex.append(gex)
-
-        # Aggregate by strike for gamma flip calc
+        # Aggregate by strike
         if strike not in strike_gex:
             strike_gex[strike] = 0
         strike_gex[strike] += gex
 
-    if len(raw_points) < 10:
-        raise HTTPException(status_code=404, detail="Insufficient GEX data for interpolation")
+    if len(strike_gex) < 5:
+        raise HTTPException(status_code=404, detail="Insufficient GEX data")
 
-    raw_points = np.array(raw_points)
-    raw_gex = np.array(raw_gex)
+    # Sort strikes and get corresponding GEX values
+    sorted_strikes = np.array(sorted(strike_gex.keys()))
+    sorted_gex = np.array([strike_gex[s] for s in sorted_strikes])
 
     # Define grid bounds
-    # Price range: ±30% from current price
-    price_min = price * 0.7
-    price_max = price * 1.3
+    # Price range: ±25% from current price
+    price_min = price * 0.75
+    price_max = price * 1.25
 
-    # IV range: from data or default 30-80
-    iv_min = max(25, np.percentile(raw_points[:, 1], 5))
-    iv_max = min(90, np.percentile(raw_points[:, 1], 95))
+    # IV range from data
+    if all_ivs:
+        iv_min = max(20, np.percentile(all_ivs, 10))
+        iv_max = min(100, np.percentile(all_ivs, 90))
+    else:
+        iv_min, iv_max = 30, 70
 
-    # Create dense grid for smooth output
-    n_price = 100
+    # Create dense grids
+    n_price = 200  # Dense for smooth vertical gradients
     n_iv = 50
     price_levels = np.linspace(price_min, price_max, n_price)
     iv_levels = np.linspace(iv_min, iv_max, n_iv)
 
-    # Create meshgrid for interpolation
-    price_grid, iv_grid = np.meshgrid(price_levels, iv_levels, indexing='ij')
-    grid_points = np.column_stack([price_grid.ravel(), iv_grid.ravel()])
-
-    # Interpolate using linear method (more stable than cubic for sparse data)
-    # Fill value of 0 for points outside convex hull
-    heatmap_flat = griddata(
-        raw_points,
-        raw_gex,
-        grid_points,
-        method='linear',
-        fill_value=0
+    # Interpolate 1D GEX profile to dense price grid
+    # Use linear interpolation with zero padding outside strike range
+    gex_profile = np.interp(
+        price_levels,
+        sorted_strikes,
+        sorted_gex,
+        left=0,
+        right=0
     )
-    heatmap = heatmap_flat.reshape(n_price, n_iv)
 
-    # Fill remaining NaNs with nearest neighbor
-    nan_mask = np.isnan(heatmap)
-    if nan_mask.any():
-        heatmap_nearest = griddata(
-            raw_points,
-            raw_gex,
-            grid_points,
-            method='nearest'
-        ).reshape(n_price, n_iv)
-        heatmap[nan_mask] = heatmap_nearest[nan_mask]
+    # Extend to 2D grid - replicate across IV axis
+    # Apply subtle IV modulation: higher IV slightly amplifies GEX magnitude
+    iv_center = (iv_min + iv_max) / 2
+    iv_factors = 1 + 0.15 * (iv_levels - iv_center) / (iv_max - iv_center)
 
-    # No Gaussian smoothing - KingFisher uses discrete rectangular cells
-    # heatmap = gaussian_filter(heatmap, sigma=1.5)
+    # Create 2D heatmap: outer product with IV modulation
+    heatmap = np.outer(gex_profile, iv_factors)
+
+    # Apply asymmetric Gaussian smoothing for clean vertical gradients
+    # More smoothing in price direction (vertical), less in IV direction
+    heatmap = gaussian_filter(heatmap, sigma=[4, 1.5])
 
     # Calculate current ATM IV
-    atm_mask = np.abs(raw_points[:, 0] - price) / price < 0.05
-    current_iv = float(np.mean(raw_points[atm_mask, 1])) if atm_mask.any() else 50.0
+    atm_ivs = [iv for iv in all_ivs if abs(sorted_strikes[np.argmin(np.abs(sorted_strikes - price))] - price) / price < 0.1]
+    current_iv = float(np.mean(atm_ivs)) if atm_ivs else float(np.mean(all_ivs)) if all_ivs else 50.0
 
     # Calculate gamma flip (where aggregated GEX crosses zero)
     gamma_flip = None
-    sorted_strikes = sorted(strike_gex.keys())
     for i in range(len(sorted_strikes) - 1):
-        s1, s2 = sorted_strikes[i], sorted_strikes[i + 1]
-        g1, g2 = strike_gex[s1], strike_gex[s2]
+        g1, g2 = sorted_gex[i], sorted_gex[i + 1]
         if g1 * g2 < 0:  # Sign change
-            gamma_flip = s1 + (s2 - s1) * abs(g1) / (abs(g1) + abs(g2))
+            s1, s2 = sorted_strikes[i], sorted_strikes[i + 1]
+            gamma_flip = float(s1 + (s2 - s1) * abs(g1) / (abs(g1) + abs(g2)))
             break
 
     # Total GEX
-    total_gex = sum(strike_gex.values())
+    total_gex = float(np.sum(sorted_gex))
 
     # Get min/max for symmetric color scale
     gex_min = float(np.nanmin(heatmap))
