@@ -191,8 +191,8 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
         ).reshape(n_price, n_iv)
         heatmap[nan_mask] = heatmap_nearest[nan_mask]
 
-    # Apply Gaussian smoothing for KingFisher-like appearance
-    heatmap = gaussian_filter(heatmap, sigma=3)
+    # Apply light Gaussian smoothing - sigma=1.5 for clean but readable appearance
+    heatmap = gaussian_filter(heatmap, sigma=1.5)
 
     # Calculate current ATM IV
     atm_mask = np.abs(raw_points[:, 0] - price) / price < 0.05
