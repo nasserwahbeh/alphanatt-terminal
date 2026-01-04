@@ -204,7 +204,7 @@ export default function CryptoBreadthChart() {
                     <div
                         className="absolute top-[15px] bottom-[60px] w-[2px] z-20 rounded-sm"
                         style={{
-                            left: "100px",
+                            left: "98px",
                             background: "linear-gradient(to bottom, #dc3545 0%, #fd7e14 25%, #c4a000 50%, #198754 75%, #0f5132 100%)"
                         }}
                     />
@@ -320,17 +320,15 @@ export default function CryptoBreadthChart() {
                                     />
                                 ))}
 
-                                {/* Breadth Area */}
+                                {/* Breadth Line */}
                                 <Area
                                     yAxisId="left"
                                     type="monotone"
                                     dataKey="breadth"
                                     stroke="url(#breadthStroke)"
                                     strokeWidth={1.5}
-                                    fill="url(#breadthGradient)"
-                                    fillOpacity={1}
+                                    fill="none"
                                     isAnimationActive={false}
-                                    baseValue={0}
                                 />
 
                                 {/* BTC Price Line */}
