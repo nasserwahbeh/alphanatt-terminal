@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 const navItems = [
+    { name: "Home", href: "/" },
     { name: "Charts", href: "/charts" },
     { name: "Indicators", href: "/indicators" },
     { name: "DCA", href: "/dca" },
