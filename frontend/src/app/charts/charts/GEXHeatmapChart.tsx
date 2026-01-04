@@ -102,7 +102,7 @@ export default function GEXHeatmapChart() {
                     zmid: 0,
                     zmin: data.gex_min,
                     zmax: data.gex_max,
-                    zsmooth: 'fast',  // 'fast' for cleaner look, not 'best' which is too blurry
+                    zsmooth: false,  // No smoothing - clean rectangular cells like KingFisher
                     showscale: true,
                     colorbar: {
                         title: { text: 'GEX', font: { color: '#94a3b8', size: 11 } },
