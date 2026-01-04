@@ -6,21 +6,11 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
     Flame,
-    Activity,
     Calendar,
     BarChart3,
     ChevronDown,
     ChevronRight,
     LayoutGrid,
-    TrendingUp,
-    Percent,
-    Target,
-    Zap,
-    CircleDot,
-    LineChart,
-    PieChart,
-    ArrowDownRight,
-    Users,
 } from "lucide-react";
 
 // Chart category and item definitions
@@ -30,9 +20,9 @@ const chartCategories = [
         name: "HEATMAPS",
         icon: Flame,
         items: [
-            { id: "liquidation", name: "Liquidation Heatmap", icon: Flame, color: "text-[#95d5b2]" },
-            { id: "iv-heatmap", name: "IV Heatmap", icon: Activity, color: "text-[#95d5b2]" },
-            { id: "gex-heatmap", name: "GEX Heatmap", icon: Activity, color: "text-[#95d5b2]" },
+            { id: "liquidation", name: "Liquidation Heatmap" },
+            { id: "iv-heatmap", name: "IV Heatmap" },
+            { id: "gex-heatmap", name: "GEX Heatmap" },
         ],
     },
     {
@@ -40,9 +30,9 @@ const chartCategories = [
         name: "ANALYSIS",
         icon: Calendar,
         items: [
-            { id: "seasonality", name: "Seasonality Analysis", icon: Calendar, color: "text-[#95d5b2]" },
-            { id: "crypto-breadth", name: "Crypto Breadth", icon: Users, color: "text-[#95d5b2]" },
-            { id: "market-regime", name: "Market Regime", icon: Activity, color: "text-[#95d5b2]" },
+            { id: "seasonality", name: "Seasonality Analysis" },
+            { id: "crypto-breadth", name: "Crypto Breadth" },
+            { id: "market-regime", name: "Market Regime" },
         ],
     },
     {
@@ -50,7 +40,7 @@ const chartCategories = [
         name: "ON-CHAIN & TECHNICAL",
         icon: BarChart3,
         items: [
-            { id: "vwap-momentum", name: "VWAP Momentum", icon: Activity, color: "text-[#95d5b2]" },
+            { id: "vwap-momentum", name: "VWAP Momentum" },
         ],
     },
 ];
@@ -153,7 +143,6 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                                                 >
                                                     <div className="pl-2 space-y-0.5">
                                                         {category.items.map((item) => {
-                                                            const ItemIcon = item.icon;
                                                             const isActive = isActiveChart(item.id);
 
                                                             return (
@@ -162,7 +151,6 @@ export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) 
                                                                     href={`/charts/${item.id}`}
                                                                     className={`chart-sidebar-item ${isActive ? "chart-sidebar-item-active" : ""}`}
                                                                 >
-                                                                    <ItemIcon className={`w-3.5 h-3.5 ${isActive ? item.color : "text-white"}`} />
                                                                     <span className={`text-[11px] font-medium ${isActive ? "text-white" : "text-white"}`}>
                                                                         {item.name}
                                                                     </span>

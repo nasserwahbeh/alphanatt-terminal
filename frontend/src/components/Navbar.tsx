@@ -69,7 +69,7 @@ export default function Navbar() {
                             </svg>
                         </motion.div>
                         <span className="text-[15px] font-medium tracking-wide text-white">
-                            Alphanatt
+                            AlphaNatt
                         </span>
                     </Link>
 

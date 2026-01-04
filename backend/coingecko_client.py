@@ -409,6 +409,130 @@ class CoinGeckoDB:
     def get_global_data(self) -> Dict:
         return self._api("/global")
 
+    # ─────────────────────────────────────────────────────────────────────────
+    # Breadth Calculation Methods
+    # ─────────────────────────────────────────────────────────────────────────
+
+    def get_top_coins_list(self, n: int = 250) -> List[Dict]:
+        """
+        Get top N coins by market cap with basic info.
+
+        Args:
+            n: Number of coins to fetch (max 250 per page)
+
+        Returns:
+            List of dicts with id, symbol, name, market_cap_rank
+        """
+        return self._api("/coins/markets", {
+            "vs_currency": "usd",
+            "order": "market_cap_desc",
+            "per_page": min(n, 250),
+            "page": 1,
+            "sparkline": "false"
+        })
+
+    def get_coin_historical_prices(self, coin_id: str, from_ts: int, to_ts: int) -> pd.DataFrame:
+        """
+        Get historical daily prices for a coin using market_chart/range.
+
+        CoinGecko Pro API: /coins/{id}/market_chart/range
+        - interval=daily gives daily data points
+        - from/to are Unix timestamps
+
+        Args:
+            coin_id: CoinGecko coin ID (e.g., "bitcoin", "ethereum")
+            from_ts: Start Unix timestamp
+            to_ts: End Unix timestamp
+
+        Returns:
+            DataFrame with columns: [date, price]
+        """
+        try:
+            data = self._api(f"/coins/{coin_id}/market_chart/range", {
+                "vs_currency": "usd",
+                "from": from_ts,
+                "to": to_ts,
+                "interval": "daily",
+                "precision": "full"
+            })
+
+            if not data or "prices" not in data:
+                return pd.DataFrame()
+
+            df = pd.DataFrame(data["prices"], columns=["ts", "price"])
+            df["date"] = pd.to_datetime(df["ts"], unit="ms").dt.date
+            df = df.drop(columns=["ts"])
+            df = df.drop_duplicates(subset=["date"]).sort_values("date")
+            return df.reset_index(drop=True)
+
+        except Exception as e:
+            log.warning(f"Failed to fetch historical prices for {coin_id}: {e}")
+            return pd.DataFrame()
+
+    def save_breadth_prices(self, coin_id: str, df: pd.DataFrame) -> int:
+        """
+        Save historical prices for breadth calculation to database.
+
+        Args:
+            coin_id: CoinGecko coin ID
+            df: DataFrame with date, price columns
+
+        Returns:
+            Number of rows saved
+        """
+        if df.empty:
+            return 0
+
+        with sqlite3.connect(self.db) as conn:
+            # Ensure table exists
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS breadth_prices (
+                    coin_id TEXT,
+                    date TEXT,
+                    price REAL,
+                    PRIMARY KEY (coin_id, date)
+                )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_breadth_coin ON breadth_prices(coin_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_breadth_date ON breadth_prices(date)")
+
+            rows = [(coin_id, str(row.date), row.price) for row in df.itertuples()]
+            conn.executemany(
+                "INSERT OR REPLACE INTO breadth_prices VALUES (?,?,?)",
+                rows
+            )
+        return len(rows)
+
+    def get_breadth_prices(self, coin_id: str, start_date: str = None) -> pd.DataFrame:
+        """
+        Get cached historical prices for a coin from the breadth_prices table.
+
+        Args:
+            coin_id: CoinGecko coin ID
+            start_date: Optional start date filter (YYYY-MM-DD)
+
+        Returns:
+            DataFrame with date, price columns
+        """
+        with sqlite3.connect(self.db) as conn:
+            # Check if table exists
+            table_exists = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='breadth_prices'"
+            ).fetchone()
+
+            if not table_exists:
+                return pd.DataFrame()
+
+            query = "SELECT date, price FROM breadth_prices WHERE coin_id = ?"
+            params = [coin_id]
+
+            if start_date:
+                query += " AND date >= ?"
+                params.append(start_date)
+
+            query += " ORDER BY date"
+            return pd.read_sql_query(query, conn, params=params)
+
 
 # Singleton
 _db: Optional[CoinGeckoDB] = None

@@ -68,7 +68,7 @@ def run_ohlc_sync():
     print("\n" + "=" * 70, flush=True)
     print("RUNNING OHLC DATA SYNC", flush=True)
     print("=" * 70, flush=True)
-    
+
     try:
         print("  Importing daily_sync_ohlc...", flush=True)
         from daily_sync_ohlc import main as sync_main
@@ -78,6 +78,25 @@ def run_ohlc_sync():
         return True
     except Exception as e:
         print(f"\n❌ OHLC sync failed: {e}", flush=True)
+        traceback.print_exc()
+        return False
+
+
+def run_breadth_update():
+    """Run the Crypto Breadth50 update."""
+    print("\n" + "=" * 70, flush=True)
+    print("RUNNING CRYPTO BREADTH50 UPDATE", flush=True)
+    print("=" * 70, flush=True)
+
+    try:
+        print("  Importing daily_update_breadth...", flush=True)
+        from daily_update_breadth import main as breadth_main
+        print("  Import successful, running update...", flush=True)
+        breadth_main()
+        print("\n✅ Crypto Breadth50 update completed successfully!", flush=True)
+        return True
+    except Exception as e:
+        print(f"\n❌ Crypto Breadth50 update failed: {e}", flush=True)
         traceback.print_exc()
         return False
 
@@ -99,7 +118,10 @@ def main():
     
     # Run OHLC data sync
     results['OHLC_Sync'] = run_ohlc_sync()
-    
+
+    # Run Crypto Breadth50 update
+    results['Breadth50'] = run_breadth_update()
+
     # Summary
     end_time = datetime.now(timezone.utc)
     duration = (end_time - start_time).total_seconds()
