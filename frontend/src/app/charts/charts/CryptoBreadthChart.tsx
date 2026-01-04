@@ -297,7 +297,7 @@ export default function CryptoBreadthChart() {
                                     fontSize={9}
                                     domain={["dataMin", "dataMax"]}
                                     scale="log"
-                                    axisLine={{ stroke: "#ffffff", strokeWidth: 1 }}
+                                    axisLine={false}
                                     tickLine={{ stroke: "#666" }}
                                     tick={{ fill: "#ffffff" }}
                                     tickFormatter={(v) => {

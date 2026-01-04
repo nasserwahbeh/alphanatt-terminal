@@ -31,7 +31,6 @@ const chartCategories = [
         icon: Calendar,
         items: [
             { id: "seasonality", name: "Seasonality Analysis" },
-            { id: "crypto-breadth", name: "Crypto Breadth" },
             { id: "market-regime", name: "Market Regime" },
         ],
     },
@@ -40,6 +39,7 @@ const chartCategories = [
         name: "ON-CHAIN & TECHNICAL",
         icon: BarChart3,
         items: [
+            { id: "crypto-breadth", name: "Crypto Breadth" },
             { id: "vwap-momentum", name: "VWAP Momentum" },
         ],
     },
