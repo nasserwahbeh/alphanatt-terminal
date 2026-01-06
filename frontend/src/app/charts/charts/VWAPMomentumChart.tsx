@@ -317,7 +317,7 @@ export default function VWAPMomentumChart() {
                                 <Area yAxisId="left" type="monotone" dataKey="zScore" stroke="url(#oscillatorStrokeFS)" strokeWidth={2} fill="url(#oscillatorGradientFS)" baseValue={0} />
                                 <Line yAxisId="right" type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={2} dot={false} connectNulls />
                                 {refAreaLeft && refAreaRight && (
-                                    <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="rgba(78, 205, 196, 0.3)" fillOpacity={0.3} />
+                                    <ReferenceArea x1={refAreaLeft} x2={refAreaRight} stroke="rgba(78, 205, 196, 0.8)" strokeWidth={1} fill="rgba(78, 205, 196, 0.2)" fillOpacity={0.3} />
                                 )}
                             </ComposedChart>
                         </ResponsiveContainer>
@@ -522,8 +522,9 @@ export default function VWAPMomentumChart() {
                                     <ReferenceArea
                                         x1={refAreaLeft}
                                         x2={refAreaRight}
-                                        strokeOpacity={0.3}
-                                        fill="rgba(78, 205, 196, 0.3)"
+                                        stroke="rgba(78, 205, 196, 0.8)"
+                                        strokeWidth={1}
+                                        fill="rgba(78, 205, 196, 0.2)"
                                         fillOpacity={0.3}
                                     />
                                 )}

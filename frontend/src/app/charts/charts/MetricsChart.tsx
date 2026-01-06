@@ -458,8 +458,9 @@ export default function MetricsChart() {
                                         <ReferenceArea
                                             x1={refAreaLeft}
                                             x2={refAreaRight}
-                                            strokeOpacity={0.3}
-                                            fill="rgba(78, 205, 196, 0.3)"
+                                            stroke="rgba(78, 205, 196, 0.8)"
+                                            strokeWidth={1}
+                                            fill="rgba(78, 205, 196, 0.2)"
                                             fillOpacity={0.3}
                                         />
                                     )}

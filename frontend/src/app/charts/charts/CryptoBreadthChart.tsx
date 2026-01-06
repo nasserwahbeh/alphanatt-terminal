@@ -306,7 +306,7 @@ export default function CryptoBreadthChart() {
                                 <Area yAxisId="left" type="monotone" dataKey="breadth" stroke="url(#breadthStrokeFS)" strokeWidth={2} fill="none" />
                                 <Line yAxisId="right" type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={2} dot={false} connectNulls />
                                 {refAreaLeft && refAreaRight && (
-                                    <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="rgba(78, 205, 196, 0.3)" fillOpacity={0.3} />
+                                    <ReferenceArea x1={refAreaLeft} x2={refAreaRight} stroke="rgba(78, 205, 196, 0.8)" strokeWidth={1} fill="rgba(78, 205, 196, 0.2)" fillOpacity={0.3} />
                                 )}
                             </ComposedChart>
                         </ResponsiveContainer>
@@ -478,8 +478,9 @@ export default function CryptoBreadthChart() {
                                     <ReferenceArea
                                         x1={refAreaLeft}
                                         x2={refAreaRight}
-                                        strokeOpacity={0.3}
-                                        fill="rgba(78, 205, 196, 0.3)"
+                                        stroke="rgba(78, 205, 196, 0.8)"
+                                        strokeWidth={1}
+                                        fill="rgba(78, 205, 196, 0.2)"
                                         fillOpacity={0.3}
                                     />
                                 )}

@@ -2,12 +2,16 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import pandas as pd
 import numpy as np
 from scipy import stats
+import yfinance as yf
 from coingecko_client import get_db
 from cache import cached
+from logging_config import get_logger
+
+log = get_logger("power_law")
 
 router = APIRouter()
 
@@ -38,20 +42,61 @@ class PowerLawResponse(BaseModel):
 
 
 def get_full_btc_history() -> pd.DataFrame:
-    """Fetch maximum BTC history available (back to ~2010-2011)."""
+    """
+    Fetch full BTC history by combining:
+    - yfinance: 2011-01-01 to 10 years ago (historical data)
+    - CoinGecko: last 10 years (recent data)
+    """
     try:
-        # Request 5500 days (~15 years) to get back to Bitcoin's early days
-        df = get_db().get_ohlc("bitcoin", "daily", 5500)
-        if df.empty:
-            raise ValueError("No BTC data available")
+        # Calculate 10 years ago
+        today = datetime.now(timezone.utc)
+        ten_years_ago = today - timedelta(days=3650)
+        ten_years_ago_str = ten_years_ago.strftime("%Y-%m-%d")
 
-        # Rename columns for consistency
-        df = df.rename(columns={
+        # 1. Fetch historical data from yfinance (2011 to 10 years ago)
+        log.info(f"Fetching historical BTC data from yfinance (2011-01-01 to {ten_years_ago_str})")
+        btc = yf.Ticker("BTC-USD")
+        df_historical = btc.history(start="2011-01-01", end=ten_years_ago_str)
+
+        if not df_historical.empty:
+            df_historical = df_historical[["Close"]].copy()
+            df_historical.index = pd.to_datetime(df_historical.index).tz_localize(None)
+            log.info(f"Got {len(df_historical)} historical data points from yfinance")
+        else:
+            df_historical = pd.DataFrame(columns=["Close"])
+            log.warning("No historical data from yfinance")
+
+        # 2. Fetch recent data from CoinGecko (last 10 years)
+        log.info("Fetching recent BTC data from CoinGecko (last 10 years)")
+        df_recent = get_db().get_ohlc("bitcoin", "daily", 3650)
+
+        if df_recent.empty:
+            raise ValueError("No recent BTC data from CoinGecko")
+
+        # Rename CoinGecko columns for consistency
+        df_recent = df_recent.rename(columns={
             "open": "Open", "high": "High", "low": "Low",
             "close": "Close", "volume": "Volume"
         })
-        return df[["Close"]]
+        df_recent = df_recent[["Close"]].copy()
+        df_recent.index = pd.to_datetime(df_recent.index).tz_localize(None)
+        log.info(f"Got {len(df_recent)} recent data points from CoinGecko")
+
+        # 3. Combine datasets
+        df_combined = pd.concat([df_historical, df_recent])
+
+        # Remove duplicates (keep CoinGecko data for overlapping dates - more reliable)
+        df_combined = df_combined[~df_combined.index.duplicated(keep='last')]
+
+        # Sort by date
+        df_combined = df_combined.sort_index()
+
+        log.info(f"Combined dataset: {len(df_combined)} total data points from {df_combined.index[0]} to {df_combined.index[-1]}")
+
+        return df_combined
+
     except Exception as e:
+        log.error(f"Failed to fetch BTC data: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to fetch BTC data: {str(e)}")
 
 
@@ -102,17 +147,29 @@ def calculate_power_law(df: pd.DataFrame) -> dict:
     current_percentile = float(df["deviation_percentile"].iloc[-1])
     fair_value = float(df["predicted_price"].iloc[-1])
 
-    # Prepare data points for response
+    # Sample data for display (target ~1000-1500 points to avoid rendering issues)
+    # Keep all data for regression, but sample for frontend display
+    target_points = 1200
+    total_points = len(df)
+    sample_interval = max(1, total_points // target_points)
+
+    log.info(f"Sampling {total_points} data points with interval {sample_interval} for display")
+
+    # Prepare data points for response (sampled)
     data_points = []
-    for idx, row in df.iterrows():
-        data_points.append(PowerLawDataPoint(
-            date=idx.strftime("%Y-%m-%d"),
-            price=round(float(row["Close"]), 2),
-            days_since_genesis=int(row["days_since_genesis"]),
-            predicted_price=round(float(row["predicted_price"]), 2),
-            log_deviation=round(float(row["log_deviation"]), 4),
-            deviation_percentile=round(float(row["deviation_percentile"]), 1),
-        ))
+    for i, (idx, row) in enumerate(df.iterrows()):
+        # Include every nth point, plus always include the last point
+        if i % sample_interval == 0 or i == total_points - 1:
+            data_points.append(PowerLawDataPoint(
+                date=idx.strftime("%Y-%m-%d"),
+                price=round(float(row["Close"]), 2),
+                days_since_genesis=int(row["days_since_genesis"]),
+                predicted_price=round(float(row["predicted_price"]), 2),
+                log_deviation=round(float(row["log_deviation"]), 4),
+                deviation_percentile=round(float(row["deviation_percentile"]), 1),
+            ))
+
+    log.info(f"Returning {len(data_points)} sampled data points")
 
     return {
         "data": data_points,
