@@ -362,7 +362,7 @@ export default function HomePage() {
                 <p className="text-[#71717a] mb-6">Access all charts and indicators</p>
 
                 <ul className="space-y-3 mb-8">
-                  {["All charts & heatmaps", "All on-chain indicators", "Daily data updates"].map((feature, index) => (
+                  {["All charts & heatmaps", "All Technical Indicators", "Daily data updates"].map((feature, index) => (
                     <li key={index} className="flex items-start gap-3">
                       <Check className="w-5 h-5 text-slate-500 mt-0.5 shrink-0" />
                       <span className="text-slate-300">{feature}</span>

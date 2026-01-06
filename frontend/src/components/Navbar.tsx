@@ -102,7 +102,21 @@ export default function Navbar() {
                         {status === "loading" ? (
                             <div className="w-8 h-8 rounded-lg bg-slate-800 animate-pulse" />
                         ) : session?.user ? (
-                            // Logged in - User Menu
+                            // Logged in - Upgrade button + User Menu
+                            <>
+                            {/* Upgrade Button - show for free users */}
+                            {!((session.user as any)?.isPremium) && (
+                                <Link href="https://whop.com/checkout/plan_zREqzUE0FGuSf" target="_blank">
+                                    <motion.button
+                                        className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-gradient-to-r from-[#4ecdc4] to-[#a855f7] rounded-lg hover:opacity-90 transition-all duration-200"
+                                        whileHover={{ scale: 1.02 }}
+                                        whileTap={{ scale: 0.98 }}
+                                    >
+                                        <Crown className="w-3.5 h-3.5" />
+                                        <span>Upgrade to Premium</span>
+                                    </motion.button>
+                                </Link>
+                            )}
                             <div className="relative" ref={userMenuRef}>
                                 <motion.button
                                     onClick={() => setUserMenuOpen(!userMenuOpen)}
@@ -166,6 +180,7 @@ export default function Navbar() {
                                     )}
                                 </AnimatePresence>
                             </div>
+                            </>
                         ) : (
                             // Not logged in - Sign In + Sign Up Buttons
                             <div className="flex items-center gap-2">
@@ -267,6 +282,18 @@ export default function Navbar() {
                                                     <p className="text-xs text-slate-500">{session.user.email}</p>
                                                 </div>
                                             </div>
+                                            {/* Upgrade Button - show for free users */}
+                                            {!((session.user as any)?.isPremium) && (
+                                                <Link
+                                                    href="https://whop.com/checkout/plan_zREqzUE0FGuSf"
+                                                    target="_blank"
+                                                    onClick={() => setMobileOpen(false)}
+                                                    className="flex items-center gap-3 px-4 py-2.5 text-white bg-gradient-to-r from-[#4ecdc4] to-[#a855f7] rounded-lg transition-colors duration-200 mx-2"
+                                                >
+                                                    <Crown className="w-4 h-4" />
+                                                    <span className="font-medium text-sm">Upgrade to Premium</span>
+                                                </Link>
+                                            )}
                                             <Link
                                                 href="/account"
                                                 onClick={() => setMobileOpen(false)}

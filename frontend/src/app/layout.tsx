@@ -12,7 +12,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "AlphaNatt Terminal | Quantitative Trading Dashboard",
+  title: "AlphaNatt",
   description: "Production-grade quantitative trading dashboard with EMRS momentum rotation, Bitcoin DCA engine, fair value models, and institutional-grade analytics.",
   keywords: ["trading", "bitcoin", "crypto", "DCA", "quantitative", "analytics"],
 };
