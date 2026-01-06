@@ -238,26 +238,39 @@ export default function TreasuryChart() {
                             <span className="text-[10px] text-white/50 uppercase tracking-wider">Avg Entry</span>
                         </div>
                         <p className="text-lg font-bold text-white">
-                            {formatNumber(selectedEntityData.avg_entry_price)}
+                            {selectedEntityData.avg_entry_price > 0
+                                ? formatNumber(selectedEntityData.avg_entry_price)
+                                : <span className="text-white/40">N/A</span>}
                         </p>
+                        {selectedEntityData.avg_entry_price === 0 && (
+                            <p className="text-[9px] text-white/30 mt-0.5">Seized assets</p>
+                        )}
                     </div>
 
                     {/* P&L */}
                     <div className="p-3 rounded-xl bg-white/5 border border-white/10">
                         <div className="flex items-center gap-2 mb-1">
-                            {selectedEntityData.unrealized_pnl >= 0 ? (
-                                <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+                            {selectedEntityData.avg_entry_price > 0 ? (
+                                selectedEntityData.unrealized_pnl >= 0 ? (
+                                    <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+                                ) : (
+                                    <TrendingDown className="w-3.5 h-3.5 text-red-400" />
+                                )
                             ) : (
-                                <TrendingDown className="w-3.5 h-3.5 text-red-400" />
+                                <BarChart3 className="w-3.5 h-3.5 text-white/40" />
                             )}
                             <span className="text-[10px] text-white/50 uppercase tracking-wider">Unrealized P&L</span>
                         </div>
-                        <p className={`text-lg font-bold ${selectedEntityData.unrealized_pnl >= 0 ? "text-emerald-400" : "text-red-400"}`}>
-                            {selectedEntityData.unrealized_pnl >= 0 ? "+" : ""}{formatNumber(selectedEntityData.unrealized_pnl)}
-                            <span className="text-xs ml-1">
-                                ({selectedEntityData.unrealized_pnl_pct >= 0 ? "+" : ""}{selectedEntityData.unrealized_pnl_pct.toFixed(1)}%)
-                            </span>
-                        </p>
+                        {selectedEntityData.avg_entry_price > 0 ? (
+                            <p className={`text-lg font-bold ${selectedEntityData.unrealized_pnl >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                                {selectedEntityData.unrealized_pnl >= 0 ? "+" : ""}{formatNumber(selectedEntityData.unrealized_pnl)}
+                                <span className="text-xs ml-1">
+                                    ({selectedEntityData.unrealized_pnl_pct >= 0 ? "+" : ""}{selectedEntityData.unrealized_pnl_pct.toFixed(1)}%)
+                                </span>
+                            </p>
+                        ) : (
+                            <p className="text-lg font-bold text-white/40">N/A</p>
+                        )}
                     </div>
                 </motion.div>
             )}

@@ -52,8 +52,11 @@ export default function Footer() {
                                 whileHover={{ scale: 1.02 }}
                                 whileTap={{ scale: 0.98 }}
                             >
-                                <div className="w-10 h-10 rounded-lg bg-[#52b788]/10 border border-[#52b788]/20 flex items-center justify-center group-hover:border-[#52b788]/40 transition-all duration-200">
-                                    <span className="text-xl font-bold text-[#52b788]">α</span>
+                                <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center group-hover:border-white/20 transition-all duration-200">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-white">
+                                        <path d="M12 2L22 12L12 22L2 12L12 2Z" fill="currentColor" fillOpacity="0.9"/>
+                                        <path d="M12 6L18 12L12 18L6 12L12 6Z" fill="currentColor" fillOpacity="0.3"/>
+                                    </svg>
                                 </div>
                             </motion.div>
                             <div>

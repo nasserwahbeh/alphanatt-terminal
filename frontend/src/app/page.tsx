@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, Zap, Crown, ExternalLink } from "lucide-react";
+import { ArrowRight, Check, Zap, Crown, ExternalLink, Lock } from "lucide-react";
 import { useMemo } from "react";
 
 // ============================================
@@ -35,6 +35,7 @@ const products = [
     description: "Powered by our proprietary charting engine, capable of rendering real-time market microstructure, order-book heatmaps, and every layer of aggregated market data in one unified view.",
     href: "/charts",
     image: "/charts/mvrv-momentum.png",
+    wide: false,
     // Chart line icon SVG
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="product-card-logo">
@@ -49,12 +50,29 @@ const products = [
     description: "A collection of proprietary indicators designed for professional traders. From momentum oscillators to on-chain metrics, each indicator is built for precision and clarity.",
     href: "/indicators",
     image: "/indicators/holographic-market-microstructure.png",
+    wide: false,
     // Layers/stack icon SVG
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="product-card-logo">
         <path d="M12 2L2 7l10 5 10-5-10-5z" />
         <path d="M2 17l10 5 10-5" />
         <path d="M2 12l10 5 10-5" />
+      </svg>
+    ),
+  },
+  {
+    brand: "Alphanatt",
+    title: "Premium Tools",
+    description: "Unlock quantitative trading systems: EMRS rotation strategy for crypto majors, DCA Engine with Z-score valuation timing, and Fair Value models combining M2 money supply with on-chain metrics.",
+    href: "/pricing",
+    image: "/premium/premium-tools.png",
+    wide: true,
+    premium: true,
+    // Crown icon SVG
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="product-card-logo">
+        <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z" />
+        <path d="M4 18h16v2H4z" />
       </svg>
     ),
   },
@@ -69,7 +87,7 @@ const steps = [
   {
     number: "02",
     title: "Analyze",
-    description: "Access ML-powered signals and fair value models.",
+    description: "Access charts, heatmaps, and quantitative analytics tools.",
   },
   {
     number: "03",
@@ -177,31 +195,40 @@ export default function HomePage() {
           {products.map((product, index) => {
             // Alternate slide direction: left for even indices, right for odd
             const slideDirection = index % 2 === 0 ? -50 : 50;
+            const isWide = 'wide' in product && product.wide;
+            const isPremium = 'premium' in product && product.premium;
 
             return (
               <motion.div
                 key={product.title}
-                initial={{ opacity: 0, x: slideDirection }}
-                whileInView={{ opacity: 1, x: 0 }}
+                initial={{ opacity: 0, x: isWide ? 0 : slideDirection, y: isWide ? 30 : 0 }}
+                whileInView={{ opacity: 1, x: 0, y: 0 }}
                 viewport={{ once: true, margin: "-100px" }}
                 transition={{
                   duration: 0.7,
                   delay: index * 0.15,
                   ease: [0.23, 1, 0.32, 1]
                 }}
+                className={isWide ? "md:col-span-2" : ""}
               >
-                <Link href={product.href} className="block">
-                  <div className="product-card">
-                    <div className="product-card-inner">
-                      <div className="product-card-image">
+                <Link href={product.href} className="block h-full">
+                  <div className={`product-card h-full ${isWide ? "product-card-wide" : ""} ${isPremium ? "product-card-premium" : ""}`}>
+                    <div className={`product-card-inner ${isWide ? "md:flex-row" : ""}`}>
+                      <div className={`product-card-image ${isWide ? "md:w-1/2 md:min-h-full" : ""}`}>
                         <Image
                           src={product.image}
                           alt={product.title}
                           fill
                           className="object-cover"
                         />
+                        {isPremium && (
+                          <div className="absolute top-4 right-4 px-3 py-1 rounded-full bg-gradient-to-r from-[#4ecdc4] to-[#a855f7] text-white text-xs font-medium flex items-center gap-1.5">
+                            <Crown className="w-3 h-3" />
+                            Premium
+                          </div>
+                        )}
                       </div>
-                      <div className="product-card-body">
+                      <div className={`product-card-body ${isWide ? "md:w-1/2 md:flex md:flex-col md:justify-center" : ""}`}>
                         {/* Kiyotaka-style header with icon + brand */}
                         <div className="product-card-header">
                           {product.icon}
@@ -210,7 +237,7 @@ export default function HomePage() {
                         <h3 className="product-card-title">{product.title}</h3>
                         <p className="product-card-desc">{product.description}</p>
                         <span className="product-card-link">
-                          Explore
+                          {isPremium ? "View Plans" : "Explore"}
                           <ArrowRight className="w-4 h-4" />
                         </span>
                       </div>

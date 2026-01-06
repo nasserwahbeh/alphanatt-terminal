@@ -2249,6 +2249,60 @@ h3 {
   gap: 12px;
 }
 
+/* Wide Premium Card Styles */
+.product-card-wide .product-card-inner {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  .product-card-wide .product-card-inner {
+    flex-direction: row;
+    min-height: 320px;
+  }
+
+  .product-card-wide .product-card-image {
+    width: 50%;
+    height: auto;
+    min-height: 320px;
+  }
+
+  .product-card-wide .product-card-body {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 40px;
+  }
+}
+
+.product-card-premium::before {
+  background: conic-gradient(
+    from var(--border-angle, 0deg),
+    transparent 0%,
+    #4ecdc4 25%,
+    #a855f7 50%,
+    #4ecdc4 75%,
+    transparent 100%
+  ) !important;
+}
+
+.product-card-premium::after {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(78, 205, 196, 0.15) 0%,
+    rgba(168, 85, 247, 0.08) 40%,
+    transparent 70%
+  ) !important;
+}
+
+.product-card-premium:hover {
+  box-shadow:
+    0 25px 50px -12px rgba(0, 0, 0, 0.5),
+    0 0 60px rgba(78, 205, 196, 0.15),
+    0 0 80px rgba(168, 85, 247, 0.1) !important;
+}
+
 /* How It Works Section */
 .how-section {
   padding: 120px 24px;
