@@ -140,19 +140,6 @@ export default function SeasonalityChart() {
                 </div>
             </motion.div>
 
-            {/* Description */}
-            <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: 0.05 }}
-                className="glass-card p-3 mb-4 text-xs text-white/80 leading-relaxed"
-            >
-                <span className="text-white font-medium">How it works:</span>{" "}
-                Bitcoin Seasonality shows historical monthly return patterns based on 10+ years of data.
-                <span className="text-green-400"> Green months</span> have historically performed well, while <span className="text-red-400">red months</span> have shown weakness.
-                Use this as a timing guide — not a guarantee of future performance.
-            </motion.div>
-
             {/* Loading/Error */}
             {loading && !data && (
                 <div className="glass-card p-12 text-center">
@@ -232,7 +219,7 @@ export default function SeasonalityChart() {
                                 <>
                                     <div className="h-[280px] relative overflow-hidden">
                                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
-                                            <span className="text-[60px] font-bold text-white/[0.02] tracking-wider">
+                                            <span className="text-[60px] font-bold text-white/[0.06] tracking-wider">
                                                 AlphaNatt
                                             </span>
                                         </div>
@@ -393,6 +380,38 @@ export default function SeasonalityChart() {
                                 </div>
                             )}
                         </div>
+                    </motion.div>
+
+                    {/* Description Section */}
+                    <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, delay: 0.2 }}
+                        className="mt-4 p-4 rounded-xl border border-white/10 bg-black/30"
+                    >
+                        <h3 className="text-sm font-semibold text-white mb-2">Bitcoin Seasonality Explained</h3>
+                        <p className="text-xs text-slate-400 mb-3">
+                            Bitcoin Seasonality shows historical monthly return patterns based on 10+ years of data.
+                            This analysis helps identify months that have historically performed well versus those showing weakness.
+                        </p>
+
+                        <h4 className="text-xs font-semibold text-white/80 mb-1">Reading the Charts:</h4>
+                        <ul className="text-[11px] text-slate-400 space-y-1 mb-3">
+                            <li><span className="text-green-400">Green months:</span> Historically positive returns - favorable periods</li>
+                            <li><span className="text-red-400">Red months:</span> Historically negative returns - periods of weakness</li>
+                            <li><span className="text-cyan-400">Current month:</span> Highlighted with a ring indicator</li>
+                        </ul>
+
+                        <h4 className="text-xs font-semibold text-white/80 mb-1">Key Components:</h4>
+                        <ul className="text-[11px] space-y-1">
+                            <li><span className="text-white">Monthly Statistics:</span> <span className="text-slate-400">Average and median returns for each month</span></li>
+                            <li><span className="text-white">Cumulative Chart:</span> <span className="text-slate-400">Daily cumulative returns throughout the year</span></li>
+                            <li><span className="text-white">Heatmap:</span> <span className="text-slate-400">Year-by-year breakdown of monthly performance</span></li>
+                        </ul>
+
+                        <p className="text-[10px] text-white/40 mt-3">
+                            Note: Past performance is not indicative of future results. Use as a timing guide, not a guarantee.
+                        </p>
                     </motion.div>
                 </ChartGate>
             )}

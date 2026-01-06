@@ -145,7 +145,7 @@ export default function IVHeatmapChart() {
                     y: data.moneyness_levels,
                     colorscale: colorscale,
                     showscale: true,
-                    zsmooth: 'best',
+                    zsmooth: false,
                     colorbar: {
                         title: { text: 'IV %', font: { color: '#94a3b8', size: 11 } },
                         thickness: 15,
@@ -219,7 +219,7 @@ export default function IVHeatmapChart() {
                         x: 0.5,
                         y: 0.5,
                         showarrow: false,
-                        font: { size: 90, color: 'rgba(255, 255, 255, 0.04)' },
+                        font: { size: 90, color: 'rgba(255, 255, 255, 0.08)' },
                     },
                 ],
             };
@@ -260,19 +260,6 @@ export default function IVHeatmapChart() {
                         <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? "animate-spin" : ""}`} />
                     </button>
                 </div>
-            </motion.div>
-
-            {/* Description */}
-            <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: 0.03 }}
-                className="glass-card p-3 mb-2 text-xs text-white/80 leading-relaxed"
-            >
-                <span className="text-white font-medium">How it works:</span>{" "}
-                The IV Heatmap visualizes implied volatility across strike prices and time. Brighter areas indicate higher IV (more expensive options).
-                <span className="text-cyan-400"> ATM options</span> typically show lowest IV, while OTM puts/calls show higher IV (volatility smile).
-                Use the contrast slider to enhance visibility.
             </motion.div>
 
             {/* Controls */}

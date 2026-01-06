@@ -16,7 +16,13 @@ model User {
   email         String?   @unique
   emailVerified DateTime?
   image         String?
+  password      String?   // Nullable for OAuth users
   isPremium     Boolean   @default(false)
+
+  // Whop subscription fields
+  whopMembershipId       String?   @unique
+  whopUserId             String?
+
   accounts      Account[]
   sessions      Session[]
 

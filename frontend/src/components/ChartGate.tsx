@@ -11,12 +11,7 @@ interface ChartGateProps {
     chartName?: string;
 }
 
-// X (Twitter) Icon
-const XIcon = ({ className }: { className?: string }) => (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor">
-        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-    </svg>
-);
+const WHOP_CHECKOUT_URL = "https://whop.com/checkout/plan_zREqzUE0FGuSf";
 
 export default function ChartGate({ children, accessLevel, chartName }: ChartGateProps) {
     const { data: session, status } = useSession();
@@ -212,15 +207,15 @@ function PremiumModal({ chartName }: { chartName?: string }) {
 
                 {/* CTA */}
                 <motion.a
-                    href="https://x.com/AlphaNatt"
+                    href={WHOP_CHECKOUT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-lg bg-gradient-to-r from-violet-500 to-cyan-500 text-white font-semibold text-sm hover:shadow-[0_0_24px_rgba(139,92,246,0.3)] transition-all duration-300"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                 >
-                    <XIcon className="w-4 h-4" />
-                    <span>DM @AlphaNatt for Premium</span>
+                    <Sparkles className="w-4 h-4" />
+                    <span>Get Premium Access</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                 </motion.a>
 

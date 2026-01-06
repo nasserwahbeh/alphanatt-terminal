@@ -152,7 +152,7 @@ export default function GEXHeatmapChart() {
                     x: 0.5,
                     y: 0.5,
                     showarrow: false,
-                    font: { size: 60, color: 'rgba(255, 255, 255, 0.04)' },
+                    font: { size: 60, color: 'rgba(255, 255, 255, 0.08)' },
                 },
                 // Current IV annotation at top
                 {

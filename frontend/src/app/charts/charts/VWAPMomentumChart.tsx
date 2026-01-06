@@ -208,7 +208,7 @@ export default function VWAPMomentumChart() {
 
                     {/* AlphaNatt Watermark */}
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-                        <span className="text-[40px] font-bold text-white/[0.03] tracking-widest uppercase">
+                        <span className="text-[40px] font-bold text-white/[0.06] tracking-widest uppercase">
                             AlphaNatt
                         </span>
                     </div>

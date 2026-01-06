@@ -287,7 +287,7 @@ export default function MetricChart({ metricId, color = "#22d3ee", refLines = []
                     <div className="h-[350px] relative">
                         {/* Watermark */}
                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
-                            <span className="text-[60px] font-bold text-white/[0.02] tracking-wider">
+                            <span className="text-[60px] font-bold text-white/[0.06] tracking-wider">
                                 AlphaNatt
                             </span>
                         </div>

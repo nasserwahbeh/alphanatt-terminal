@@ -210,19 +210,6 @@ export default function EMRSPage() {
                     </div>
                 </motion.div>
 
-                {/* Description */}
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: 0.05 }}
-                    className="glass-card p-3 mb-4 text-xs text-white leading-relaxed"
-                >
-                    <span className="text-white font-medium">How it works:</span>{" "}
-                    The Extended Majors Rotation System (EMRS) uses multi-layered relative strength analysis to rotate between crypto majors (BTC, ETH, SOL, etc.) and gold (XAUT).
-                    The model identifies the strongest asset based on momentum, trend, and volatility filters, switching to cash when no clear signal exists.
-                    Cross-validated for out-of-sample performance with <span className="text-[#52b788]">adaptive risk management</span>.
-                </motion.div>
-
                 {/* Loading/Error */}
                 {loading && !data && (
                     <div className="glass-card p-12 text-center">
@@ -250,7 +237,7 @@ export default function EMRSPage() {
                             <div className="glass-card p-4 relative overflow-hidden">
                                 {/* Watermark */}
                                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
-                                    <span className="text-[80px] font-bold text-white/[0.03] tracking-wider">
+                                    <span className="text-[80px] font-bold text-white/[0.06] tracking-wider">
                                         AlphaNatt
                                     </span>
                                 </div>
@@ -427,6 +414,34 @@ export default function EMRSPage() {
                                     );
                                 })()}
                             </div>
+                            {/* Description Section */}
+                            <motion.div
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.4, delay: 0.2 }}
+                                className="p-4 rounded-xl border border-white/10 bg-black/30"
+                            >
+                                <h3 className="text-sm font-semibold text-white mb-2">Extended Majors Rotation System Explained</h3>
+                                <p className="text-xs text-slate-400 mb-3">
+                                    The EMRS uses multi-layered relative strength analysis to rotate between crypto majors (BTC, ETH, SOL, etc.) and gold (XAUT).
+                                    The model identifies the strongest asset based on momentum, trend, and volatility filters, switching to cash when no clear signal exists.
+                                </p>
+
+                                <h4 className="text-xs font-semibold text-white/80 mb-1">Allocation States:</h4>
+                                <ul className="text-[11px] space-y-1 mb-3">
+                                    <li><span className="text-[#52b788]">Crypto (Risk On):</span> <span className="text-slate-400">Allocated to strongest crypto major based on relative strength</span></li>
+                                    <li><span className="text-amber-400">Gold (Risk Off):</span> <span className="text-slate-400">Defensive positioning in gold during unfavorable crypto conditions</span></li>
+                                    <li><span className="text-white/60">Cash:</span> <span className="text-slate-400">No clear signal - staying on sidelines</span></li>
+                                </ul>
+
+                                <h4 className="text-xs font-semibold text-white/80 mb-1">Key Features:</h4>
+                                <ul className="text-[11px] text-slate-400 space-y-1">
+                                    <li>Cross-validated for out-of-sample performance</li>
+                                    <li>Adaptive risk management with dynamic position sizing</li>
+                                    <li>Multi-timeframe momentum and trend confirmation</li>
+                                    <li>Daily signal updates at UTC close</li>
+                                </ul>
+                            </motion.div>
                         </motion.div>
                     </ChartGate>
                 )}

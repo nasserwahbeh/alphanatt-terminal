@@ -171,19 +171,6 @@ export default function CompositeFairValuePage() {
                     </div>
                 </motion.div>
 
-                {/* Description */}
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: 0.05 }}
-                    className="glass-card p-3 mb-4 text-xs text-white leading-relaxed"
-                >
-                    This model combines <span className="text-[#95d5b2]">M2 Money Supply</span>,{" "}
-                    <span className="text-blue-400">S&P 500</span>, and{" "}
-                    <span className="text-yellow-400">Gold</span> fair value models using <span className="text-[#95d5b2]">weighted averaging</span>.
-                    Weights are based on each model&apos;s recent performance, updated daily.
-                </motion.div>
-
                 {/* Loading/Error States */}
                 {loading && !data && (
                     <div className="glass-card p-12 text-center">
@@ -316,7 +303,7 @@ export default function CompositeFairValuePage() {
                                     {/* Fullscreen Chart */}
                                     <div className="flex-1 p-4 relative">
                                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
-                                            <span className="text-[120px] font-bold text-white/[0.02] tracking-wider">
+                                            <span className="text-[120px] font-bold text-white/[0.06] tracking-wider">
                                                 AlphaNatt
                                             </span>
                                         </div>
@@ -351,7 +338,7 @@ export default function CompositeFairValuePage() {
 
                             <div className="glass-card p-4 relative overflow-hidden">
                                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
-                                    <span className="text-[60px] font-bold text-white/[0.02] tracking-wider">
+                                    <span className="text-[60px] font-bold text-white/[0.06] tracking-wider">
                                         AlphaNatt
                                     </span>
                                 </div>
@@ -804,6 +791,35 @@ export default function CompositeFairValuePage() {
                                     </div>
                                 </div>
                             </div>
+
+                            {/* Description Section */}
+                            <motion.div
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.4, delay: 0.25 }}
+                                className="p-4 rounded-xl border border-white/10 bg-black/30"
+                            >
+                                <h3 className="text-sm font-semibold text-white mb-2">Composite Fair Value Model Explained</h3>
+                                <p className="text-xs text-slate-400 mb-3">
+                                    This model combines three independent fair value approaches using weighted averaging. Weights are dynamically adjusted
+                                    based on each model&apos;s recent predictive performance, updated daily.
+                                </p>
+
+                                <h4 className="text-xs font-semibold text-white/80 mb-1">Component Models:</h4>
+                                <ul className="text-[11px] space-y-1 mb-3">
+                                    <li><span className="text-purple-400">M2 Money Supply:</span> <span className="text-slate-400">Bitcoin as a monetary asset tracking global liquidity</span></li>
+                                    <li><span className="text-blue-400">S&P 500:</span> <span className="text-slate-400">Bitcoin correlation with risk assets and equity markets</span></li>
+                                    <li><span className="text-yellow-400">Gold:</span> <span className="text-slate-400">Bitcoin as digital gold and store of value</span></li>
+                                </ul>
+
+                                <h4 className="text-xs font-semibold text-white/80 mb-1">Key Features:</h4>
+                                <ul className="text-[11px] text-slate-400 space-y-1">
+                                    <li>Dynamic weighting based on model performance</li>
+                                    <li>±1σ and ±2σ confidence bands for uncertainty</li>
+                                    <li>Z-score for standardized valuation assessment</li>
+                                    <li>Daily updates at UTC close</li>
+                                </ul>
+                            </motion.div>
                         </motion.div>
                     </ChartGate>
                 )}

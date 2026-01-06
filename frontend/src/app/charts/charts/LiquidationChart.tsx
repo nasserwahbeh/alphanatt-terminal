@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import { motion } from "framer-motion";
-import { Flame, RefreshCw } from "lucide-react";
+import { Flame, RefreshCw, Search, ChevronDown, X } from "lucide-react";
 import ChartGate from "@/components/ChartGate";
 import { API_BASE_URL } from "@/config/api";
 
@@ -33,7 +33,12 @@ interface LiquidationData {
     last_updated: string;
 }
 
-const SYMBOLS = ["BTC", "ETH", "SOL", "XRP"];
+interface TokensResponse {
+    tokens: string[];
+    popular: string[];
+    count: number;
+}
+
 const TIMEFRAMES = [
     { key: "7d", label: "1W" },
     { key: "14d", label: "2W" },
@@ -51,6 +56,51 @@ export default function LiquidationChart() {
     const [timeframe, setTimeframe] = useState("7d");
     const plotContainerRef = useRef<HTMLDivElement>(null);
 
+    // Token dropdown state
+    const [tokens, setTokens] = useState<string[]>([]);
+    const [popularTokens, setPopularTokens] = useState<string[]>(["BTC", "ETH", "SOL", "XRP"]);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    const dropdownRef = useRef<HTMLDivElement>(null);
+
+    // Fetch available tokens on mount
+    useEffect(() => {
+        const fetchTokens = async () => {
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/liquidation/tokens`);
+                if (res.ok) {
+                    const data: TokensResponse = await res.json();
+                    setTokens(data.tokens);
+                    setPopularTokens(data.popular);
+                }
+            } catch (err) {
+                console.error("Failed to fetch tokens:", err);
+            }
+        };
+        fetchTokens();
+    }, []);
+
+    // Close dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+                setIsDropdownOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
+    // Filter tokens based on search
+    const filteredTokens = searchQuery
+        ? tokens.filter(t => t.toLowerCase().includes(searchQuery.toLowerCase()))
+        : tokens;
+
+    const handleSelectToken = (token: string) => {
+        setSymbol(token);
+        setIsDropdownOpen(false);
+        setSearchQuery("");
+    };
 
     const fetchData = async () => {
         setLoading(true);
@@ -185,7 +235,7 @@ export default function LiquidationChart() {
                         x: 0.5,
                         y: 0.5,
                         showarrow: false,
-                        font: { size: 90, color: 'rgba(255, 255, 255, 0.03)' },
+                        font: { size: 90, color: 'rgba(255, 255, 255, 0.06)' },
                     },
                 ],
             };
@@ -229,23 +279,96 @@ export default function LiquidationChart() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: 0.05 }}
-                className="flex flex-wrap gap-2 mb-4"
+                className="flex flex-wrap items-center gap-3 mb-4"
             >
-                <div className="flex gap-1">
-                    {SYMBOLS.map((s) => (
-                        <button
-                            key={s}
-                            onClick={() => setSymbol(s)}
-                            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${symbol === s
-                                ? "bg-red-500/20 text-red-400 border border-red-500/30"
-                                : "bg-white/5 text-slate-400 border border-white/10 hover:bg-white/10"
-                                }`}
-                        >
-                            {s}
-                        </button>
-                    ))}
+                {/* Token Dropdown */}
+                <div className="relative" ref={dropdownRef}>
+                    <button
+                        onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                        className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-lg bg-red-500/20 text-red-400 border border-red-500/30 hover:bg-red-500/30 transition-all min-w-[100px]"
+                    >
+                        <span>{symbol}</span>
+                        <ChevronDown className={`w-4 h-4 transition-transform ${isDropdownOpen ? "rotate-180" : ""}`} />
+                    </button>
+
+                    {isDropdownOpen && (
+                        <div className="absolute z-50 mt-1 w-64 bg-slate-900/95 border border-white/20 rounded-xl shadow-2xl backdrop-blur-sm overflow-hidden">
+                            {/* Search Input */}
+                            <div className="p-2 border-b border-white/10">
+                                <div className="relative">
+                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                                    <input
+                                        type="text"
+                                        placeholder="Search tokens..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        className="w-full pl-8 pr-8 py-2 text-sm bg-white/5 border border-white/10 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-red-500/50"
+                                        autoFocus
+                                    />
+                                    {searchQuery && (
+                                        <button
+                                            onClick={() => setSearchQuery("")}
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                                        >
+                                            <X className="w-4 h-4" />
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Popular Tokens */}
+                            {!searchQuery && (
+                                <div className="p-2 border-b border-white/10">
+                                    <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5 px-1">Popular</div>
+                                    <div className="flex flex-wrap gap-1">
+                                        {popularTokens.map((t) => (
+                                            <button
+                                                key={t}
+                                                onClick={() => handleSelectToken(t)}
+                                                className={`px-2 py-1 text-xs rounded transition-all ${symbol === t
+                                                    ? "bg-red-500/30 text-red-400"
+                                                    : "bg-white/5 text-slate-300 hover:bg-white/10"
+                                                }`}
+                                            >
+                                                {t}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* All Tokens List */}
+                            <div className="max-h-[200px] overflow-y-auto">
+                                <div className="text-[10px] uppercase tracking-wider text-slate-500 px-3 py-1.5 sticky top-0 bg-slate-900/95">
+                                    {searchQuery ? `Results (${filteredTokens.length})` : `All Tokens (${tokens.length})`}
+                                </div>
+                                <div className="grid grid-cols-4 gap-0.5 p-1">
+                                    {filteredTokens.map((t) => (
+                                        <button
+                                            key={t}
+                                            onClick={() => handleSelectToken(t)}
+                                            className={`px-2 py-1.5 text-xs text-center rounded transition-all ${symbol === t
+                                                ? "bg-red-500/30 text-red-400"
+                                                : "text-slate-300 hover:bg-white/10"
+                                            }`}
+                                        >
+                                            {t}
+                                        </button>
+                                    ))}
+                                </div>
+                                {filteredTokens.length === 0 && (
+                                    <div className="p-3 text-center text-sm text-slate-500">
+                                        No tokens found
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
                 </div>
-                <div className="w-px bg-white/10 mx-1" />
+
+                <div className="w-px h-6 bg-white/10" />
+
+                {/* Timeframe Buttons */}
                 <div className="flex gap-1 flex-wrap">
                     {TIMEFRAMES.map((tf) => (
                         <button
@@ -301,8 +424,8 @@ export default function LiquidationChart() {
                 >
                     <h3 className="text-sm font-semibold text-white mb-2">Liquidation Heatmap Explained</h3>
                     <p className="text-xs text-slate-400 mb-3">
-                        This heatmap visualizes estimated liquidation levels for leveraged positions. Brighter areas (yellow/green) indicate
-                        higher concentrations of potential liquidations, while darker areas (purple/blue) show lower density.
+                        This heatmap visualizes estimated liquidation levels for leveraged positions. Brighter areas (cyan/white) indicate
+                        higher concentrations of potential liquidations, while darker areas (deep blue/navy) show lower density.
                     </p>
 
                     <h4 className="text-xs font-semibold text-white/80 mb-1">How It Works:</h4>
@@ -312,12 +435,12 @@ export default function LiquidationChart() {
                         <li><span className="text-white/70">Leverage Levels:</span> 2x, 3x, 5x, 10x, 25x, 50x, 100x positions modeled</li>
                     </ul>
 
-                    <h4 className="text-xs font-semibold text-white/80 mb-1">Color Scale:</h4>
+                    <h4 className="text-xs font-semibold text-white/80 mb-1">Color Scale (Ice Blue Theme):</h4>
                     <ul className="text-[11px] space-y-1 mb-3">
-                        <li><span className="text-purple-400">Purple:</span> <span className="text-slate-400">Low liquidation density</span></li>
-                        <li><span className="text-cyan-400">Cyan/Teal:</span> <span className="text-slate-400">Moderate liquidation density</span></li>
-                        <li><span className="text-green-400">Green:</span> <span className="text-slate-400">High liquidation density</span></li>
-                        <li><span className="text-yellow-400">Yellow:</span> <span className="text-slate-400">Extreme liquidation density - key levels</span></li>
+                        <li><span className="text-[#05193d]" style={{textShadow: '0 0 3px #0a1e44'}}>Dark Blue:</span> <span className="text-slate-400">Low liquidation density</span></li>
+                        <li><span className="text-blue-400">Blue:</span> <span className="text-slate-400">Moderate liquidation density</span></li>
+                        <li><span className="text-cyan-400">Cyan:</span> <span className="text-slate-400">High liquidation density</span></li>
+                        <li><span className="text-white">White:</span> <span className="text-slate-400">Extreme liquidation density - key levels</span></li>
                     </ul>
 
                     <h4 className="text-xs font-semibold text-white/80 mb-1">Current View:</h4>

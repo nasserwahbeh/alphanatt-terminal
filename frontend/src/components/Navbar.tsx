@@ -13,6 +13,7 @@ import {
     LogOut,
     User,
     ChevronDown,
+    Settings,
 } from "lucide-react";
 
 const navItems = [
@@ -22,6 +23,7 @@ const navItems = [
     { name: "DCA", href: "/dca" },
     { name: "EMRS", href: "/emrs" },
     { name: "Fair Value", href: "/composite-fair-value" },
+    { name: "Pricing", href: "/pricing" },
 ];
 
 
@@ -138,6 +140,14 @@ export default function Navbar() {
                                                     {session.user.email}
                                                 </p>
                                             </div>
+                                            <Link
+                                                href="/account"
+                                                onClick={() => setUserMenuOpen(false)}
+                                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800 transition-colors duration-200"
+                                            >
+                                                <Settings className="w-4 h-4" />
+                                                <span>My Account</span>
+                                            </Link>
                                             <button
                                                 onClick={() => {
                                                     setUserMenuOpen(false);
@@ -153,17 +163,28 @@ export default function Navbar() {
                                 </AnimatePresence>
                             </div>
                         ) : (
-                            // Not logged in - Sign In Button
-                            <Link href="/auth/signin">
-                                <motion.button
-                                    className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-violet-600 to-cyan-600 rounded-lg hover:from-violet-500 hover:to-cyan-500 transition-all duration-200"
-                                    whileHover={{ scale: 1.02 }}
-                                    whileTap={{ scale: 0.98 }}
-                                >
-                                    <LogIn className="w-3.5 h-3.5" />
-                                    <span>Sign In</span>
-                                </motion.button>
-                            </Link>
+                            // Not logged in - Sign In + Sign Up Buttons
+                            <div className="flex items-center gap-2">
+                                <Link href="/auth/signin">
+                                    <motion.button
+                                        className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800/50 border border-slate-700 rounded-lg hover:text-white hover:border-slate-600 transition-all duration-200"
+                                        whileHover={{ scale: 1.02 }}
+                                        whileTap={{ scale: 0.98 }}
+                                    >
+                                        <LogIn className="w-3.5 h-3.5" />
+                                        <span>Sign In</span>
+                                    </motion.button>
+                                </Link>
+                                <Link href="/auth/signup">
+                                    <motion.button
+                                        className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-violet-600 to-cyan-600 rounded-lg hover:from-violet-500 hover:to-cyan-500 transition-all duration-200"
+                                        whileHover={{ scale: 1.02 }}
+                                        whileTap={{ scale: 0.98 }}
+                                    >
+                                        <span>Sign Up</span>
+                                    </motion.button>
+                                </Link>
+                            </div>
                         )}
                     </div>
 
@@ -239,6 +260,14 @@ export default function Navbar() {
                                                     <p className="text-xs text-slate-500">{session.user.email}</p>
                                                 </div>
                                             </div>
+                                            <Link
+                                                href="/account"
+                                                onClick={() => setMobileOpen(false)}
+                                                className="flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-white/5 rounded-lg transition-colors duration-200"
+                                            >
+                                                <Settings className="w-4 h-4" />
+                                                <span className="font-medium text-sm">My Account</span>
+                                            </Link>
                                             <button
                                                 onClick={() => {
                                                     setMobileOpen(false);
@@ -251,14 +280,24 @@ export default function Navbar() {
                                             </button>
                                         </div>
                                     ) : (
-                                        <Link
-                                            href="/auth/signin"
-                                            onClick={() => setMobileOpen(false)}
-                                            className="flex items-center gap-3 px-4 py-2.5 text-violet-400 hover:bg-violet-500/10 rounded-lg transition-colors duration-200"
-                                        >
-                                            <LogIn className="w-4 h-4" />
-                                            <span className="font-medium text-sm">Sign In</span>
-                                        </Link>
+                                        <div className="space-y-2">
+                                            <Link
+                                                href="/auth/signin"
+                                                onClick={() => setMobileOpen(false)}
+                                                className="flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-white/5 rounded-lg transition-colors duration-200"
+                                            >
+                                                <LogIn className="w-4 h-4" />
+                                                <span className="font-medium text-sm">Sign In</span>
+                                            </Link>
+                                            <Link
+                                                href="/auth/signup"
+                                                onClick={() => setMobileOpen(false)}
+                                                className="flex items-center gap-3 px-4 py-2.5 text-violet-400 hover:bg-violet-500/10 rounded-lg transition-colors duration-200"
+                                            >
+                                                <User className="w-4 h-4" />
+                                                <span className="font-medium text-sm">Sign Up</span>
+                                            </Link>
+                                        </div>
                                     )}
                                 </motion.div>
                             </div>

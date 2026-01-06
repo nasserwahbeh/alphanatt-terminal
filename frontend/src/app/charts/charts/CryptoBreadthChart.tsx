@@ -160,19 +160,6 @@ export default function CryptoBreadthChart() {
                 </div>
             </motion.div>
 
-            {/* Description */}
-            <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: 0.05 }}
-                className="glass-card p-3 mb-2 text-xs text-white/80 leading-relaxed"
-            >
-                <span className="text-white font-medium">How it works:</span>{" "}
-                Crypto Breadth measures the percentage of the top 250 tokens trading above their 50-day EMA (Capriole-style).
-                When breadth is <span className="text-green-400">low (&lt;20%)</span>, most tokens are oversold — potential buying opportunity.
-                When breadth is <span className="text-red-400">high (&gt;80%)</span>, most tokens are overbought — consider reducing exposure.
-            </motion.div>
-
             {/* Loading state */}
             {loading && !data && (
                 <div className="glass-card p-8 text-center flex items-center justify-center" style={{ height: "calc(100vh - 220px)", minHeight: "500px" }}>
@@ -210,7 +197,7 @@ export default function CryptoBreadthChart() {
 
                     {/* AlphaNatt Watermark */}
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-                        <span className="text-[40px] font-bold text-white/[0.03] tracking-widest uppercase">
+                        <span className="text-[40px] font-bold text-white/[0.06] tracking-widest uppercase">
                             AlphaNatt
                         </span>
                     </div>

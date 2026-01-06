@@ -41,8 +41,12 @@ LEVERAGE = [
     (20, 0.25), (25, 0.30), (50, 0.35), (75, 0.20), (100, 0.25), (125, 0.15)
 ]
 
-VALID_SYMBOLS = {"BTC", "ETH", "SOL", "XRP"}
+# Use all tokens from COINS dictionary
+VALID_SYMBOLS = set(COINS.keys())
 VALID_TIMEFRAMES = set(TIMEFRAMES.keys())
+
+# Popular tokens for default display (top 10)
+POPULAR_TOKENS = ["BTC", "ETH", "SOL", "XRP", "BNB", "ADA", "DOGE", "AVAX", "DOT", "LINK"]
 
 
 class LiquidationZone(BaseModel):
@@ -229,16 +233,27 @@ def find_zones(heatmap: np.ndarray, prices: np.ndarray, current: float) -> tuple
     return long_zone, short_zone
 
 
+@router.get("/tokens")
+async def get_available_tokens():
+    """Get list of available tokens for liquidation heatmap."""
+    tokens = sorted(VALID_SYMBOLS)
+    return {
+        "tokens": tokens,
+        "popular": POPULAR_TOKENS,
+        "count": len(tokens)
+    }
+
+
 @router.get("/data", response_model=LiquidationResponse)
 async def get_liquidation_data(
-    symbol: str = Query(default="BTC", description="Trading symbol (BTC, ETH, SOL, XRP)"),
-    timeframe: str = Query(default="7d", description="Timeframe (1d, 2d, 3d, 7d, 1m, 3m, 6m, 1y, 2y)"),
+    symbol: str = Query(default="BTC", description="Trading symbol (100+ supported)"),
+    timeframe: str = Query(default="7d", description="Timeframe (7d, 14d, 1m, 3m, 6m, 1y)"),
 ):
     """Get liquidation heatmap data - fetches fresh data on each request."""
     # Validate inputs
     symbol = symbol.upper()
     if symbol not in VALID_SYMBOLS:
-        raise HTTPException(status_code=400, detail=f"Invalid symbol. Use: {', '.join(VALID_SYMBOLS)}")
+        raise HTTPException(status_code=400, detail=f"Invalid symbol '{symbol}'. Use /api/liquidation/tokens for available tokens.")
     if timeframe not in VALID_TIMEFRAMES:
         raise HTTPException(status_code=400, detail=f"Invalid timeframe. Use: {', '.join(VALID_TIMEFRAMES)}")
     
