@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, Zap, Crown, ExternalLink, TrendingUp, Target, Layers } from "lucide-react";
+import { ArrowRight, Check, Zap, Crown, ExternalLink } from "lucide-react";
 import { useMemo } from "react";
 
 // ============================================
@@ -35,7 +35,6 @@ const products = [
     description: "Powered by our proprietary charting engine, capable of rendering real-time market microstructure, order-book heatmaps, and every layer of aggregated market data in one unified view.",
     href: "/charts",
     image: "/charts/mvrv-momentum.png",
-    wide: false,
     // Chart line icon SVG
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="product-card-logo">
@@ -58,32 +57,36 @@ const products = [
       </svg>
     ),
   },
+];
+
+// ============================================
+// PREMIUM FEATURES - Backquant style alternating rows
+// ============================================
+
+const premiumFeatures = [
   {
-    brand: "Alphanatt",
-    title: "Fair Value",
-    description: "Multi-model fair value analysis combining M2 money supply regression with on-chain metrics for accurate BTC valuation.",
-    href: "/composite-fair-value",
+    title: "Multi-model",
+    accent: "fair value analysis",
+    description: "Combining M2 money supply regression with on-chain metrics for accurate BTC valuation.",
     image: "/premium/fair-value.png",
-    premium: true,
-    icon: <Layers className="product-card-logo" />,
+    href: "/composite-fair-value",
+    layout: "text-left" as const,
   },
   {
-    brand: "Alphanatt",
-    title: "EMRS",
-    description: "Extended Majors Rotation Strategy - a quantitative system for optimal crypto asset allocation across market regimes.",
-    href: "/emrs",
+    title: "EMRS rotation for",
+    accent: "crypto majors",
+    description: "Quantitative system for optimal crypto asset allocation across market regimes.",
     image: "/premium/emrs.png",
-    premium: true,
-    icon: <TrendingUp className="product-card-logo" />,
+    href: "/emrs",
+    layout: "image-left" as const,
   },
   {
-    brand: "Alphanatt",
-    title: "DCA Engine",
-    description: "Smart dollar-cost averaging with Z-score valuation timing to optimize your accumulation strategy.",
-    href: "/dca",
+    title: "DCA Engine with",
+    accent: "Z-score timing",
+    description: "Smart dollar-cost averaging with valuation timing to optimize your accumulation strategy.",
     image: "/premium/dca.png",
-    premium: true,
-    icon: <Target className="product-card-logo" />,
+    href: "/dca",
+    layout: "text-left" as const,
   },
 ];
 
@@ -203,7 +206,6 @@ export default function HomePage() {
         <div className="product-grid">
           {products.map((product, index) => {
             const slideDirection = index % 2 === 0 ? -50 : 50;
-            const isPremium = 'premium' in product && product.premium;
 
             return (
               <motion.div
@@ -218,7 +220,7 @@ export default function HomePage() {
                 }}
               >
                 <Link href={product.href} className="block h-full">
-                  <div className={`product-card h-full ${isPremium ? "product-card-premium" : ""}`}>
+                  <div className="product-card h-full">
                     <div className="product-card-inner">
                       <div className="product-card-image">
                         <Image
@@ -227,12 +229,6 @@ export default function HomePage() {
                           fill
                           className="object-cover"
                         />
-                        {isPremium && (
-                          <div className="absolute top-4 right-4 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#4ecdc4] to-[#a855f7] text-white text-xs font-medium flex items-center gap-1.5 z-10">
-                            <Crown className="w-3 h-3" />
-                            Premium
-                          </div>
-                        )}
                       </div>
                       <div className="product-card-body">
                         <div className="product-card-header">
@@ -242,7 +238,7 @@ export default function HomePage() {
                         <h3 className="product-card-title">{product.title}</h3>
                         <p className="product-card-desc">{product.description}</p>
                         <span className="product-card-link">
-                          {isPremium ? "View Plans" : "Explore"}
+                          Explore
                           <ArrowRight className="w-4 h-4" />
                         </span>
                       </div>
@@ -252,6 +248,52 @@ export default function HomePage() {
               </motion.div>
             );
           })}
+        </div>
+
+        {/* ============================================
+            PREMIUM FEATURES - Backquant style
+            ============================================ */}
+        <div className="premium-features">
+          {premiumFeatures.map((feature, index) => (
+            <motion.div
+              key={feature.href}
+              className={`premium-feature ${feature.layout}`}
+              initial={{ opacity: 0, x: feature.layout === "text-left" ? -60 : 60 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, margin: "-100px" }}
+              transition={{
+                duration: 0.8,
+                delay: index * 0.1,
+                ease: [0.23, 1, 0.32, 1]
+              }}
+            >
+              <div className="premium-feature-text">
+                <div className="premium-feature-badge">
+                  <Crown className="w-3.5 h-3.5" />
+                  Premium
+                </div>
+                <h3 className="premium-feature-title">
+                  {feature.title}{" "}
+                  <span className="premium-accent">{feature.accent}</span>
+                </h3>
+                <p className="premium-feature-desc">{feature.description}</p>
+                <Link href={feature.href} className="premium-feature-link">
+                  Learn more
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+              <Link href={feature.href} className="premium-feature-image-wrapper">
+                <div className="premium-feature-image">
+                  <Image
+                    src={feature.image}
+                    alt={feature.accent}
+                    fill
+                    className="object-contain"
+                  />
+                </div>
+              </Link>
+            </motion.div>
+          ))}
         </div>
       </section>
 
