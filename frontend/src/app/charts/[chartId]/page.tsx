@@ -17,6 +17,7 @@ import CryptoBreadthChart from "../charts/CryptoBreadthChart";
 import MarketRegimeChart from "../charts/MarketRegimeChart";
 import GEXHeatmapChart from "../charts/GEXHeatmapChart";
 import TreasuryChart from "../charts/TreasuryChart";
+import PowerLawChart from "../charts/PowerLawChart";
 
 // Static chart components (heatmaps and analysis)
 const staticCharts: Record<string, React.ComponentType> = {
@@ -28,6 +29,7 @@ const staticCharts: Record<string, React.ComponentType> = {
     "crypto-breadth": CryptoBreadthChart,
     "market-regime": MarketRegimeChart,
     "treasury": TreasuryChart,
+    "power-law": PowerLawChart,
 };
 
 // Charts that require premium access (none - premium is for DCA, EMRS, Fair Value pages)
@@ -80,6 +82,7 @@ export default function ChartPage({ params }: PageProps) {
         "crypto-breadth": "Crypto Breadth",
         "market-regime": "Market Regime",
         "treasury": "Bitcoin Treasury",
+        "power-law": "Bitcoin Power Law",
     };
 
     return (

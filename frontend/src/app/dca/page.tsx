@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Coins, ArrowLeft, RefreshCw, TrendingDown, TrendingUp, Minus } from "lucide-react";
+import { Coins, ArrowLeft, RefreshCw, TrendingDown, TrendingUp, Minus, Maximize2, Minimize2 } from "lucide-react";
 import Link from "next/link";
 import ChartGate from "@/components/ChartGate";
 import { API_BASE_URL } from "@/config/api";
@@ -15,6 +15,7 @@ import {
     Tooltip,
     ResponsiveContainer,
     ReferenceLine,
+    ReferenceArea,
 } from "recharts";
 
 interface DCASignal {
@@ -37,6 +38,12 @@ export default function DCAPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // Fullscreen and zoom state
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [refAreaLeft, setRefAreaLeft] = useState<string | null>(null);
+    const [refAreaRight, setRefAreaRight] = useState<string | null>(null);
+    const [zoomLeft, setZoomLeft] = useState<string | null>(null);
+    const [zoomRight, setZoomRight] = useState<string | null>(null);
 
     const fetchData = async () => {
         setLoading(true);
@@ -85,6 +92,54 @@ export default function DCAPage() {
         });
         return firstNonFlatIdx > 0 ? data.zscore_history.slice(firstNonFlatIdx) : data.zscore_history;
     }, [data?.zscore_history]);
+
+    // Zoomed data based on selection
+    const zoomedData = useMemo(() => {
+        if (!zoomLeft || !zoomRight || !filteredHistory.length) return filteredHistory;
+        const leftIdx = filteredHistory.findIndex(d => d.date === zoomLeft);
+        const rightIdx = filteredHistory.findIndex(d => d.date === zoomRight);
+        if (leftIdx === -1 || rightIdx === -1) return filteredHistory;
+        const start = Math.min(leftIdx, rightIdx);
+        const end = Math.max(leftIdx, rightIdx);
+        return filteredHistory.slice(start, end + 1);
+    }, [filteredHistory, zoomLeft, zoomRight]);
+
+    // Zoom handlers
+    const handleMouseDown = (e: any) => {
+        if (e && e.activeLabel) {
+            setRefAreaLeft(e.activeLabel);
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseMove = (e: any) => {
+        if (refAreaLeft && e && e.activeLabel) {
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseUp = () => {
+        if (refAreaLeft && refAreaRight && refAreaLeft !== refAreaRight) {
+            const leftIdx = filteredHistory.findIndex(d => d.date === refAreaLeft);
+            const rightIdx = filteredHistory.findIndex(d => d.date === refAreaRight);
+            if (leftIdx !== -1 && rightIdx !== -1) {
+                const [newLeft, newRight] = leftIdx <= rightIdx
+                    ? [refAreaLeft, refAreaRight]
+                    : [refAreaRight, refAreaLeft];
+                setZoomLeft(newLeft);
+                setZoomRight(newRight);
+            }
+        }
+        setRefAreaLeft(null);
+        setRefAreaRight(null);
+    };
+
+    const handleZoomReset = () => {
+        setZoomLeft(null);
+        setZoomRight(null);
+    };
+
+    const isZoomed = zoomLeft !== null && zoomRight !== null;
 
     const CustomTooltip = ({ active, payload, label }: any) => {
         if (active && payload && payload.length) {
@@ -222,6 +277,141 @@ export default function DCAPage() {
                                 </div>
                             </div>
 
+                            {/* Fullscreen Modal */}
+                            {isFullscreen && (
+                                <div
+                                    className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col"
+                                    onClick={(e) => {
+                                        if (e.target === e.currentTarget) setIsFullscreen(false);
+                                    }}
+                                >
+                                    <div className="flex items-center justify-between p-4 border-b border-white/10">
+                                        <div className="flex items-center gap-3">
+                                            <h3 className="text-lg font-semibold text-white">Z-Score History</h3>
+                                            <div className="flex items-center gap-3 text-[10px]">
+                                                <div className="flex items-center gap-1">
+                                                    <div className="w-2 h-2 rounded-full bg-cyan-400" />
+                                                    <span className="text-white">Undervalued</span>
+                                                </div>
+                                                <div className="flex items-center gap-1">
+                                                    <div className="w-2 h-2 rounded-full bg-orange-400" />
+                                                    <span className="text-white">Overvalued</span>
+                                                </div>
+                                                <div className="flex items-center gap-1">
+                                                    <div className="w-6 h-0.5 bg-[#52b788]/40" />
+                                                    <span className="text-white">BTC Price</span>
+                                                </div>
+                                            </div>
+                                            {isZoomed && (
+                                                <span className="text-xs text-cyan-400 ml-4">
+                                                    Zoomed • Double-click to reset
+                                                </span>
+                                            )}
+                                        </div>
+                                        <button
+                                            onClick={() => setIsFullscreen(false)}
+                                            className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all"
+                                            title="Exit Fullscreen"
+                                        >
+                                            <Minimize2 className="w-5 h-5 text-slate-300" />
+                                        </button>
+                                    </div>
+                                    <div
+                                        className="flex-1 p-4 relative"
+                                        onDoubleClick={handleZoomReset}
+                                    >
+                                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                                            <span className="text-[120px] font-bold text-white/[0.06] tracking-wider">
+                                                AlphaNatt
+                                            </span>
+                                        </div>
+                                        <div className="relative z-10 w-full h-full">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <ComposedChart
+                                                    data={zoomedData}
+                                                    onMouseDown={handleMouseDown}
+                                                    onMouseMove={handleMouseMove}
+                                                    onMouseUp={handleMouseUp}
+                                                >
+                                                    <defs>
+                                                        <linearGradient id="zscoreGradientUpFS" x1="0" y1="0" x2="0" y2="1">
+                                                            <stop offset="5%" stopColor="#f97316" stopOpacity={0.3} />
+                                                            <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
+                                                        </linearGradient>
+                                                        <linearGradient id="zscoreGradientDownFS" x1="0" y1="1" x2="0" y2="0">
+                                                            <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.3} />
+                                                            <stop offset="95%" stopColor="#22d3ee" stopOpacity={0} />
+                                                        </linearGradient>
+                                                    </defs>
+                                                    <XAxis
+                                                        dataKey="date"
+                                                        stroke="#475569"
+                                                        fontSize={11}
+                                                        tickFormatter={(value) => value.slice(5, 10)}
+                                                        interval="preserveStartEnd"
+                                                    />
+                                                    <YAxis
+                                                        yAxisId="left"
+                                                        stroke="#475569"
+                                                        fontSize={11}
+                                                        domain={[-3, 3]}
+                                                        ticks={[-3, -1.5, 0, 1.5, 3]}
+                                                    />
+                                                    <YAxis
+                                                        yAxisId="right"
+                                                        orientation="right"
+                                                        stroke="#78716c"
+                                                        fontSize={10}
+                                                        tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`}
+                                                        domain={["dataMin", "dataMax"]}
+                                                        axisLine={false}
+                                                        tickLine={false}
+                                                        width={50}
+                                                    />
+                                                    <Tooltip content={<CustomTooltip />} />
+                                                    <ReferenceLine yAxisId="left" y={1.5} stroke="#f97316" strokeDasharray="3 3" strokeOpacity={0.5} />
+                                                    <ReferenceLine yAxisId="left" y={0} stroke="#475569" strokeDasharray="3 3" />
+                                                    <ReferenceLine yAxisId="left" y={-1.5} stroke="#22d3ee" strokeDasharray="3 3" strokeOpacity={0.5} />
+                                                    <Line
+                                                        yAxisId="right"
+                                                        type="monotone"
+                                                        dataKey="price"
+                                                        stroke="#52b788"
+                                                        strokeWidth={1.5}
+                                                        strokeOpacity={0.4}
+                                                        dot={false}
+                                                    />
+                                                    <Area
+                                                        yAxisId="left"
+                                                        type="monotone"
+                                                        dataKey="zscore"
+                                                        stroke="none"
+                                                        fill="url(#zscoreGradientDownFS)"
+                                                    />
+                                                    <Line
+                                                        yAxisId="left"
+                                                        type="monotone"
+                                                        dataKey="zscore"
+                                                        stroke="#ffffff"
+                                                        strokeWidth={2}
+                                                        dot={false}
+                                                    />
+                                                    {refAreaLeft && refAreaRight && (
+                                                        <ReferenceArea
+                                                            x1={refAreaLeft}
+                                                            x2={refAreaRight}
+                                                            strokeOpacity={0.3}
+                                                            fill="rgba(78, 205, 196, 0.3)"
+                                                            fillOpacity={0.3}
+                                                        />
+                                                    )}
+                                                </ComposedChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Z-Score Chart */}
                             <div className="glass-card p-4 relative overflow-hidden">
                                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
@@ -245,12 +435,29 @@ export default function DCAPage() {
                                             <div className="w-6 h-0.5 bg-[#52b788]/40" />
                                             <span className="text-white">BTC Price</span>
                                         </div>
+                                        {isZoomed && (
+                                            <span className="text-[10px] text-cyan-400">
+                                                Zoomed • Double-click to reset
+                                            </span>
+                                        )}
+                                        <button
+                                            onClick={() => setIsFullscreen(true)}
+                                            className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"
+                                            title="View Fullscreen"
+                                        >
+                                            <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-purple-400" />
+                                        </button>
                                     </div>
                                 </div>
 
-                                <div className="h-[280px] relative z-10">
+                                <div className="h-[280px] relative z-10" onDoubleClick={handleZoomReset}>
                                     <ResponsiveContainer width="100%" height="100%">
-                                        <ComposedChart data={filteredHistory}>
+                                        <ComposedChart
+                                            data={zoomedData}
+                                            onMouseDown={handleMouseDown}
+                                            onMouseMove={handleMouseMove}
+                                            onMouseUp={handleMouseUp}
+                                        >
                                             <defs>
                                                 <linearGradient id="zscoreGradientUp" x1="0" y1="0" x2="0" y2="1">
                                                     <stop offset="5%" stopColor="#f97316" stopOpacity={0.3} />
@@ -322,6 +529,17 @@ export default function DCAPage() {
                                                 strokeWidth={1.5}
                                                 dot={false}
                                             />
+
+                                            {/* Zoom selection area */}
+                                            {refAreaLeft && refAreaRight && (
+                                                <ReferenceArea
+                                                    x1={refAreaLeft}
+                                                    x2={refAreaRight}
+                                                    strokeOpacity={0.3}
+                                                    fill="rgba(78, 205, 196, 0.3)"
+                                                    fillOpacity={0.3}
+                                                />
+                                            )}
                                         </ComposedChart>
                                     </ResponsiveContainer>
                                 </div>

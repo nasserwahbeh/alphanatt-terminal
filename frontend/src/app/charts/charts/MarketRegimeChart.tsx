@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Activity, RefreshCw, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { Activity, RefreshCw, TrendingUp, TrendingDown, Minus, Maximize2, Minimize2 } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
 import {
     Line,
@@ -55,6 +55,13 @@ export default function MarketRegimeChart() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // Fullscreen and zoom state
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [refAreaLeft, setRefAreaLeft] = useState<string | null>(null);
+    const [refAreaRight, setRefAreaRight] = useState<string | null>(null);
+    const [zoomLeft, setZoomLeft] = useState<string | null>(null);
+    const [zoomRight, setZoomRight] = useState<string | null>(null);
+
     const fetchData = async () => {
         setLoading(true);
         try {
@@ -88,6 +95,54 @@ export default function MarketRegimeChart() {
             price: point.price,
         }));
     }, [data]);
+
+    // Zoomed data for chart
+    const zoomedChartData = useMemo(() => {
+        if (!zoomLeft || !zoomRight) return chartData;
+        const leftIdx = chartData.findIndex(d => d.date === zoomLeft);
+        const rightIdx = chartData.findIndex(d => d.date === zoomRight);
+        if (leftIdx === -1 || rightIdx === -1) return chartData;
+        const start = Math.min(leftIdx, rightIdx);
+        const end = Math.max(leftIdx, rightIdx);
+        return chartData.slice(start, end + 1);
+    }, [chartData, zoomLeft, zoomRight]);
+
+    // Zoom handlers
+    const handleMouseDown = (e: any) => {
+        if (e && e.activeLabel) {
+            setRefAreaLeft(e.activeLabel);
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseMove = (e: any) => {
+        if (refAreaLeft && e && e.activeLabel) {
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseUp = () => {
+        if (refAreaLeft && refAreaRight && refAreaLeft !== refAreaRight) {
+            const leftIdx = chartData.findIndex(d => d.date === refAreaLeft);
+            const rightIdx = chartData.findIndex(d => d.date === refAreaRight);
+            if (leftIdx !== -1 && rightIdx !== -1) {
+                const [newLeft, newRight] = leftIdx <= rightIdx
+                    ? [refAreaLeft, refAreaRight]
+                    : [refAreaRight, refAreaLeft];
+                setZoomLeft(newLeft);
+                setZoomRight(newRight);
+            }
+        }
+        setRefAreaLeft(null);
+        setRefAreaRight(null);
+    };
+
+    const handleZoomReset = () => {
+        setZoomLeft(null);
+        setZoomRight(null);
+    };
+
+    const isZoomed = zoomLeft !== null && zoomRight !== null;
 
     // Calculate gradient stop percentage from y-value
     const yToPercent = (y: number) => ((Y_MAX - y) / Y_RANGE) * 100;
@@ -198,13 +253,27 @@ export default function MarketRegimeChart() {
                             </p>
                         </div>
                     </div>
-                    <button
-                        onClick={fetchData}
-                        disabled={loading}
-                        className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
-                    >
-                        <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loading ? "animate-spin" : ""}`} />
-                    </button>
+                    <div className="flex items-center gap-2">
+                        {isZoomed && (
+                            <span className="text-[10px] text-cyan-400">
+                                Zoomed • Double-click to reset
+                            </span>
+                        )}
+                        <button
+                            onClick={() => setIsFullscreen(true)}
+                            className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"
+                            title="View Fullscreen"
+                        >
+                            <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-purple-400" />
+                        </button>
+                        <button
+                            onClick={fetchData}
+                            disabled={loading}
+                            className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                        >
+                            <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loading ? "animate-spin" : ""}`} />
+                        </button>
+                    </div>
                 </div>
             </motion.div>
 
@@ -274,6 +343,78 @@ export default function MarketRegimeChart() {
                         </div>
                     </motion.div>
 
+                    {/* Fullscreen Modal */}
+                    {isFullscreen && chartData.length > 0 && (
+                        <div
+                            className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col"
+                            onClick={(e) => {
+                                if (e.target === e.currentTarget) setIsFullscreen(false);
+                            }}
+                        >
+                            <div className="flex items-center justify-between p-4 border-b border-white/10">
+                                <div className="flex items-center gap-3">
+                                    <h3 className="text-lg font-semibold text-white">Market Regime</h3>
+                                    {isZoomed && (
+                                        <span className="text-xs text-cyan-400 ml-4">
+                                            Zoomed • Double-click to reset
+                                        </span>
+                                    )}
+                                </div>
+                                <button
+                                    onClick={() => setIsFullscreen(false)}
+                                    className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all"
+                                    title="Exit Fullscreen"
+                                >
+                                    <Minimize2 className="w-5 h-5 text-slate-300" />
+                                </button>
+                            </div>
+                            <div
+                                className="flex-1 p-4 relative"
+                                onDoubleClick={handleZoomReset}
+                            >
+                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                                    <span className="text-[120px] font-bold text-white/[0.06] tracking-wider">
+                                        AlphaNatt
+                                    </span>
+                                </div>
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <ComposedChart
+                                        data={zoomedChartData}
+                                        margin={{ top: 15, right: 55, bottom: 25, left: 35 }}
+                                        onMouseDown={handleMouseDown}
+                                        onMouseMove={handleMouseMove}
+                                        onMouseUp={handleMouseUp}
+                                    >
+                                        <defs>
+                                            <linearGradient id="regimeGradientFS" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset={`${yToPercent(1)}%`} stopColor={COLORS.trending} stopOpacity={0.5} />
+                                                <stop offset={`${yToPercent(0)}%`} stopColor={COLORS.neutral} stopOpacity={0.2} />
+                                                <stop offset={`${yToPercent(-1)}%`} stopColor={COLORS.mean_reverting} stopOpacity={0.5} />
+                                            </linearGradient>
+                                            <linearGradient id="regimeStrokeFS" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset={`${yToPercent(1)}%`} stopColor={COLORS.trending} />
+                                                <stop offset={`${yToPercent(0)}%`} stopColor={COLORS.neutral} />
+                                                <stop offset={`${yToPercent(-1)}%`} stopColor={COLORS.mean_reverting} />
+                                            </linearGradient>
+                                        </defs>
+                                        <XAxis dataKey="date" stroke="#444" fontSize={11} interval="preserveStartEnd" />
+                                        <YAxis yAxisId="left" stroke="#444" fontSize={11} domain={[Y_MIN, Y_MAX]} ticks={yAxisTicks} />
+                                        <YAxis yAxisId="right" orientation="right" stroke="#888" fontSize={11} domain={["dataMin", "dataMax"]} scale="log" tickFormatter={(v) => v >= 1000 ? `$${(v / 1000).toFixed(0)}K` : `$${v.toFixed(0)}`} />
+                                        <Tooltip content={<CustomTooltip />} />
+                                        <ReferenceLine yAxisId="left" y={0} stroke="#666" strokeDasharray="4 4" />
+                                        <ReferenceLine yAxisId="left" y={TREND_THRESHOLD} stroke={COLORS.trending} strokeDasharray="4 4" />
+                                        <ReferenceLine yAxisId="left" y={REVERT_THRESHOLD} stroke={COLORS.mean_reverting} strokeDasharray="4 4" />
+                                        <Area yAxisId="left" type="monotone" dataKey="signal" stroke="url(#regimeStrokeFS)" strokeWidth={2} fill="url(#regimeGradientFS)" baseValue={0} />
+                                        <Line yAxisId="right" type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={2} dot={false} connectNulls />
+                                        {refAreaLeft && refAreaRight && (
+                                            <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="rgba(78, 205, 196, 0.3)" fillOpacity={0.3} />
+                                        )}
+                                    </ComposedChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Main Chart - VWAP Style */}
                     {chartData.length > 0 && (
                         <motion.div
@@ -282,6 +423,7 @@ export default function MarketRegimeChart() {
                             transition={{ duration: 0.3, delay: 0.2 }}
                             className="rounded-xl overflow-hidden border border-white/10 relative mb-4"
                             style={{ backgroundColor: "#0d0d0d", height: "350px" }}
+                            onDoubleClick={handleZoomReset}
                         >
                             {/* Left Gradient Bar */}
                             <div
@@ -301,7 +443,13 @@ export default function MarketRegimeChart() {
 
                             <div className="h-full w-full">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <ComposedChart data={chartData} margin={{ top: 15, right: 55, bottom: 25, left: 35 }}>
+                                    <ComposedChart
+                                        data={zoomedChartData}
+                                        margin={{ top: 15, right: 55, bottom: 25, left: 35 }}
+                                        onMouseDown={handleMouseDown}
+                                        onMouseMove={handleMouseMove}
+                                        onMouseUp={handleMouseUp}
+                                    >
                                         <defs>
                                             {/* Fill gradient - cyan top, gray middle, magenta bottom */}
                                             <linearGradient id="regimeGradient" x1="0" y1="0" x2="0" y2="1">
@@ -439,6 +587,17 @@ export default function MarketRegimeChart() {
                                             connectNulls
                                             isAnimationActive={false}
                                         />
+
+                                        {/* Zoom selection area */}
+                                        {refAreaLeft && refAreaRight && (
+                                            <ReferenceArea
+                                                x1={refAreaLeft}
+                                                x2={refAreaRight}
+                                                strokeOpacity={0.3}
+                                                fill="rgba(78, 205, 196, 0.3)"
+                                                fillOpacity={0.3}
+                                            />
+                                        )}
                                     </ComposedChart>
                                 </ResponsiveContainer>
                             </div>

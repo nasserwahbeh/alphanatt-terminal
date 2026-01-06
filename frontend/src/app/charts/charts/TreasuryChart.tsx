@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { API_BASE_URL } from "@/config/api";
 import { motion } from "framer-motion";
-import { RefreshCw, TrendingUp, TrendingDown, Wallet, DollarSign, Target, BarChart3 } from "lucide-react";
+import { RefreshCw, TrendingUp, TrendingDown, Wallet, DollarSign, Target, BarChart3, Maximize2, Minimize2 } from "lucide-react";
 import {
     Line,
     XAxis,
@@ -13,6 +13,7 @@ import {
     Area,
     ComposedChart,
     Scatter,
+    ReferenceArea,
 } from "recharts";
 
 interface HoldingDataPoint {
@@ -61,6 +62,13 @@ export default function TreasuryChart() {
     const [error, setError] = useState<string | null>(null);
     const [selectedEntity, setSelectedEntity] = useState<string>("strategy");
 
+    // Fullscreen and zoom state
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [refAreaLeft, setRefAreaLeft] = useState<string | null>(null);
+    const [refAreaRight, setRefAreaRight] = useState<string | null>(null);
+    const [zoomLeft, setZoomLeft] = useState<string | null>(null);
+    const [zoomRight, setZoomRight] = useState<string | null>(null);
+
     const fetchData = async () => {
         setLoading(true);
         try {
@@ -99,6 +107,54 @@ export default function TreasuryChart() {
             btcPrice: point.holdings > 0 ? point.holdings_usd / point.holdings : 0,
         }));
     }, [selectedEntityData]);
+
+    // Zoomed data for chart
+    const zoomedChartData = useMemo(() => {
+        if (!zoomLeft || !zoomRight) return chartData;
+        const leftIdx = chartData.findIndex(d => d.date === zoomLeft);
+        const rightIdx = chartData.findIndex(d => d.date === zoomRight);
+        if (leftIdx === -1 || rightIdx === -1) return chartData;
+        const start = Math.min(leftIdx, rightIdx);
+        const end = Math.max(leftIdx, rightIdx);
+        return chartData.slice(start, end + 1);
+    }, [chartData, zoomLeft, zoomRight]);
+
+    // Zoom handlers
+    const handleMouseDown = (e: any) => {
+        if (e && e.activeLabel) {
+            setRefAreaLeft(e.activeLabel);
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseMove = (e: any) => {
+        if (refAreaLeft && e && e.activeLabel) {
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseUp = () => {
+        if (refAreaLeft && refAreaRight && refAreaLeft !== refAreaRight) {
+            const leftIdx = chartData.findIndex(d => d.date === refAreaLeft);
+            const rightIdx = chartData.findIndex(d => d.date === refAreaRight);
+            if (leftIdx !== -1 && rightIdx !== -1) {
+                const [newLeft, newRight] = leftIdx <= rightIdx
+                    ? [refAreaLeft, refAreaRight]
+                    : [refAreaRight, refAreaLeft];
+                setZoomLeft(newLeft);
+                setZoomRight(newRight);
+            }
+        }
+        setRefAreaLeft(null);
+        setRefAreaRight(null);
+    };
+
+    const handleZoomReset = () => {
+        setZoomLeft(null);
+        setZoomRight(null);
+    };
+
+    const isZoomed = zoomLeft !== null && zoomRight !== null;
 
     // Get transaction markers for scatter plot
     const transactionMarkers = useMemo(() => {
@@ -191,13 +247,27 @@ export default function TreasuryChart() {
                         ))}
                     </div>
 
-                    <button
-                        onClick={fetchData}
-                        disabled={loading}
-                        className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
-                    >
-                        <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loading ? "animate-spin" : ""}`} />
-                    </button>
+                    <div className="flex items-center gap-2">
+                        {isZoomed && (
+                            <span className="text-[10px] text-cyan-400">
+                                Zoomed • Double-click to reset
+                            </span>
+                        )}
+                        <button
+                            onClick={() => setIsFullscreen(true)}
+                            className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"
+                            title="View Fullscreen"
+                        >
+                            <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-purple-400" />
+                        </button>
+                        <button
+                            onClick={fetchData}
+                            disabled={loading}
+                            className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                        >
+                            <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loading ? "animate-spin" : ""}`} />
+                        </button>
+                    </div>
                 </div>
             </motion.div>
 
@@ -292,6 +362,69 @@ export default function TreasuryChart() {
                 </div>
             )}
 
+            {/* Fullscreen Modal */}
+            {isFullscreen && data && chartData.length > 0 && (
+                <div
+                    className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) setIsFullscreen(false);
+                    }}
+                >
+                    <div className="flex items-center justify-between p-4 border-b border-white/10">
+                        <div className="flex items-center gap-3">
+                            <h3 className="text-lg font-semibold text-white">Bitcoin Treasury - {selectedEntityData?.entity_name}</h3>
+                            {isZoomed && (
+                                <span className="text-xs text-cyan-400 ml-4">
+                                    Zoomed • Double-click to reset
+                                </span>
+                            )}
+                        </div>
+                        <button
+                            onClick={() => setIsFullscreen(false)}
+                            className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all"
+                            title="Exit Fullscreen"
+                        >
+                            <Minimize2 className="w-5 h-5 text-slate-300" />
+                        </button>
+                    </div>
+                    <div
+                        className="flex-1 p-4 relative"
+                        onDoubleClick={handleZoomReset}
+                    >
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                            <span className="text-[120px] font-bold text-white/[0.06] tracking-wider">
+                                AlphaNatt
+                            </span>
+                        </div>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <ComposedChart
+                                data={zoomedChartData}
+                                margin={{ top: 20, right: 60, bottom: 25, left: 60 }}
+                                onMouseDown={handleMouseDown}
+                                onMouseMove={handleMouseMove}
+                                onMouseUp={handleMouseUp}
+                            >
+                                <defs>
+                                    <linearGradient id="holdingsGradientFS" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor={selectedEntityData?.color || "#4ecdc4"} stopOpacity={0.4} />
+                                        <stop offset="100%" stopColor={selectedEntityData?.color || "#4ecdc4"} stopOpacity={0.05} />
+                                    </linearGradient>
+                                </defs>
+                                <XAxis dataKey="date" stroke="#444" fontSize={11} interval="preserveStartEnd" />
+                                <YAxis yAxisId="left" stroke={selectedEntityData?.color || "#4ecdc4"} fontSize={11} domain={["dataMin", "dataMax"]} tickFormatter={(v) => formatBTC(v)} />
+                                <YAxis yAxisId="right" orientation="right" stroke="#888" fontSize={11} domain={["dataMin", "dataMax"]} tickFormatter={(v) => v >= 1000 ? `$${(v / 1000).toFixed(0)}K` : `$${v.toFixed(0)}`} />
+                                <Tooltip content={<CustomTooltip />} />
+                                <Area yAxisId="left" type="stepAfter" dataKey="holdings" stroke={selectedEntityData?.color || "#4ecdc4"} strokeWidth={2.5} fill="url(#holdingsGradientFS)" />
+                                <Line yAxisId="right" type="monotone" dataKey="btcPrice" stroke="#ffffff" strokeWidth={2} dot={false} connectNulls />
+                                {refAreaLeft && refAreaRight && (
+                                    <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="rgba(78, 205, 196, 0.3)" fillOpacity={0.3} />
+                                )}
+                            </ComposedChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
+            )}
+
             {/* Main Chart */}
             {data && chartData.length > 0 && (
                 <motion.div
@@ -300,6 +433,7 @@ export default function TreasuryChart() {
                     transition={{ duration: 0.3, delay: 0.2 }}
                     className="rounded-xl overflow-hidden border border-white/10 relative"
                     style={{ backgroundColor: "#0d0d0d", height: "calc(100vh - 420px)", minHeight: "400px" }}
+                    onDoubleClick={handleZoomReset}
                 >
                     {/* AlphaNatt Watermark */}
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
@@ -310,7 +444,13 @@ export default function TreasuryChart() {
 
                     <div className="h-full w-full">
                         <ResponsiveContainer width="100%" height="100%">
-                            <ComposedChart data={chartData} margin={{ top: 20, right: 60, bottom: 25, left: 60 }}>
+                            <ComposedChart
+                                data={zoomedChartData}
+                                margin={{ top: 20, right: 60, bottom: 25, left: 60 }}
+                                onMouseDown={handleMouseDown}
+                                onMouseMove={handleMouseMove}
+                                onMouseUp={handleMouseUp}
+                            >
                                 <defs>
                                     <linearGradient id="holdingsGradient" x1="0" y1="0" x2="0" y2="1">
                                         <stop offset="0%" stopColor={selectedEntityData?.color || "#4ecdc4"} stopOpacity={0.4} />
@@ -398,6 +538,17 @@ export default function TreasuryChart() {
                                     connectNulls
                                     isAnimationActive={false}
                                 />
+
+                                {/* Zoom selection area */}
+                                {refAreaLeft && refAreaRight && (
+                                    <ReferenceArea
+                                        x1={refAreaLeft}
+                                        x2={refAreaRight}
+                                        strokeOpacity={0.3}
+                                        fill="rgba(78, 205, 196, 0.3)"
+                                        fillOpacity={0.3}
+                                    />
+                                )}
                             </ComposedChart>
                         </ResponsiveContainer>
                     </div>

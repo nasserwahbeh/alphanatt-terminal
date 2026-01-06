@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Layers, ArrowLeft, RefreshCw, TrendingUp, TrendingDown, Minus, Scale, Maximize2, Minimize2 } from "lucide-react";
 import Link from "next/link";
@@ -13,6 +13,7 @@ import {
     YAxis,
     Tooltip,
     ResponsiveContainer,
+    ReferenceArea,
 } from "recharts";
 
 interface ModelWeight {
@@ -58,6 +59,11 @@ export default function CompositeFairValuePage() {
     const [error, setError] = useState<string | null>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
 
+    // Zoom state
+    const [refAreaLeft, setRefAreaLeft] = useState<string | null>(null);
+    const [refAreaRight, setRefAreaRight] = useState<string | null>(null);
+    const [zoomLeft, setZoomLeft] = useState<string | null>(null);
+    const [zoomRight, setZoomRight] = useState<string | null>(null);
 
     const fetchData = async () => {
         setLoading(true);
@@ -95,6 +101,54 @@ export default function CompositeFairValuePage() {
     };
 
     const deviation = data ? ((data.current_price - data.composite_fair_value) / data.composite_fair_value * 100) : 0;
+
+    // Zoomed data for main chart
+    const zoomedData = useMemo(() => {
+        if (!data?.chart_data || !zoomLeft || !zoomRight) return data?.chart_data || [];
+        const leftIdx = data.chart_data.findIndex(d => d.date === zoomLeft);
+        const rightIdx = data.chart_data.findIndex(d => d.date === zoomRight);
+        if (leftIdx === -1 || rightIdx === -1) return data.chart_data;
+        const start = Math.min(leftIdx, rightIdx);
+        const end = Math.max(leftIdx, rightIdx);
+        return data.chart_data.slice(start, end + 1);
+    }, [data?.chart_data, zoomLeft, zoomRight]);
+
+    // Zoom handlers
+    const handleMouseDown = (e: any) => {
+        if (e && e.activeLabel) {
+            setRefAreaLeft(e.activeLabel);
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseMove = (e: any) => {
+        if (refAreaLeft && e && e.activeLabel) {
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseUp = () => {
+        if (refAreaLeft && refAreaRight && refAreaLeft !== refAreaRight && data?.chart_data) {
+            const leftIdx = data.chart_data.findIndex(d => d.date === refAreaLeft);
+            const rightIdx = data.chart_data.findIndex(d => d.date === refAreaRight);
+            if (leftIdx !== -1 && rightIdx !== -1) {
+                const [newLeft, newRight] = leftIdx <= rightIdx
+                    ? [refAreaLeft, refAreaRight]
+                    : [refAreaRight, refAreaLeft];
+                setZoomLeft(newLeft);
+                setZoomRight(newRight);
+            }
+        }
+        setRefAreaLeft(null);
+        setRefAreaRight(null);
+    };
+
+    const handleZoomReset = () => {
+        setZoomLeft(null);
+        setZoomRight(null);
+    };
+
+    const isZoomed = zoomLeft !== null && zoomRight !== null;
 
     const CustomTooltip = ({ active, payload, label }: any) => {
         if (active && payload && payload.length) {
@@ -290,6 +344,11 @@ export default function CompositeFairValuePage() {
                                                     <span className="text-slate-400">±2σ</span>
                                                 </div>
                                             </div>
+                                            {isZoomed && (
+                                                <span className="text-xs text-cyan-400 ml-4">
+                                                    Zoomed • Double-click to reset
+                                                </span>
+                                            )}
                                         </div>
                                         <button
                                             onClick={() => setIsFullscreen(false)}
@@ -301,14 +360,19 @@ export default function CompositeFairValuePage() {
                                     </div>
 
                                     {/* Fullscreen Chart */}
-                                    <div className="flex-1 p-4 relative">
+                                    <div className="flex-1 p-4 relative" onDoubleClick={handleZoomReset}>
                                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
                                             <span className="text-[120px] font-bold text-white/[0.06] tracking-wider">
                                                 AlphaNatt
                                             </span>
                                         </div>
                                         <ResponsiveContainer width="100%" height="100%">
-                                            <ComposedChart data={data.chart_data}>
+                                            <ComposedChart
+                                                data={zoomedData}
+                                                onMouseDown={handleMouseDown}
+                                                onMouseMove={handleMouseMove}
+                                                onMouseUp={handleMouseUp}
+                                            >
                                                 <XAxis
                                                     dataKey="date"
                                                     stroke="#475569"
@@ -330,6 +394,15 @@ export default function CompositeFairValuePage() {
                                                 <Line type="monotone" dataKey="lower" stroke="#22d3ee" strokeWidth={1} strokeOpacity={0.3} strokeDasharray="2 2" dot={false} />
                                                 <Line type="monotone" dataKey="fair_value" stroke="#a855f7" strokeWidth={2.5} dot={false} />
                                                 <Line type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={2.5} dot={false} />
+                                                {refAreaLeft && refAreaRight && (
+                                                    <ReferenceArea
+                                                        x1={refAreaLeft}
+                                                        x2={refAreaRight}
+                                                        strokeOpacity={0.3}
+                                                        fill="rgba(78, 205, 196, 0.3)"
+                                                        fillOpacity={0.3}
+                                                    />
+                                                )}
                                             </ComposedChart>
                                         </ResponsiveContainer>
                                     </div>
@@ -362,6 +435,11 @@ export default function CompositeFairValuePage() {
                                             <div className="w-3 h-0.5 bg-pink-500/60" />
                                             <span className="text-slate-400">±2σ</span>
                                         </div>
+                                        {isZoomed && (
+                                            <span className="text-[10px] text-cyan-400">
+                                                Zoomed • Double-click to reset
+                                            </span>
+                                        )}
                                         <button
                                             onClick={() => setIsFullscreen(true)}
                                             className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all ml-2"
@@ -372,9 +450,14 @@ export default function CompositeFairValuePage() {
                                     </div>
                                 </div>
 
-                                <div className="h-[340px] relative z-10">
+                                <div className="h-[340px] relative z-10" onDoubleClick={handleZoomReset}>
                                     <ResponsiveContainer width="100%" height="100%">
-                                        <ComposedChart data={data.chart_data}>
+                                        <ComposedChart
+                                            data={zoomedData}
+                                            onMouseDown={handleMouseDown}
+                                            onMouseMove={handleMouseMove}
+                                            onMouseUp={handleMouseUp}
+                                        >
                                             <XAxis
                                                 dataKey="date"
                                                 stroke="#475569"
@@ -403,6 +486,16 @@ export default function CompositeFairValuePage() {
                                             <Line type="monotone" dataKey="fair_value" stroke="#a855f7" strokeWidth={2} dot={false} />
                                             {/* Actual Price */}
                                             <Line type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={2} dot={false} />
+                                            {/* Zoom selection area */}
+                                            {refAreaLeft && refAreaRight && (
+                                                <ReferenceArea
+                                                    x1={refAreaLeft}
+                                                    x2={refAreaRight}
+                                                    strokeOpacity={0.3}
+                                                    fill="rgba(78, 205, 196, 0.3)"
+                                                    fillOpacity={0.3}
+                                                />
+                                            )}
                                         </ComposedChart>
                                     </ResponsiveContainer>
                                 </div>

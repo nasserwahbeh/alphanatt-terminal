@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { API_BASE_URL } from "@/config/api";
 import { motion } from "framer-motion";
-import { Activity, RefreshCw } from "lucide-react";
+import { Activity, RefreshCw, Maximize2, Minimize2 } from "lucide-react";
 import {
     Line,
     XAxis,
@@ -46,6 +46,13 @@ export default function VWAPMomentumChart() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // Fullscreen and zoom state
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [refAreaLeft, setRefAreaLeft] = useState<string | null>(null);
+    const [refAreaRight, setRefAreaRight] = useState<string | null>(null);
+    const [zoomLeft, setZoomLeft] = useState<string | null>(null);
+    const [zoomRight, setZoomRight] = useState<string | null>(null);
+
     const fetchData = async () => {
         setLoading(true);
         try {
@@ -79,6 +86,54 @@ export default function VWAPMomentumChart() {
             price: point.price,
         }));
     }, [data]);
+
+    // Zoomed data for chart
+    const zoomedChartData = useMemo(() => {
+        if (!zoomLeft || !zoomRight) return chartData;
+        const leftIdx = chartData.findIndex(d => d.date === zoomLeft);
+        const rightIdx = chartData.findIndex(d => d.date === zoomRight);
+        if (leftIdx === -1 || rightIdx === -1) return chartData;
+        const start = Math.min(leftIdx, rightIdx);
+        const end = Math.max(leftIdx, rightIdx);
+        return chartData.slice(start, end + 1);
+    }, [chartData, zoomLeft, zoomRight]);
+
+    // Zoom handlers
+    const handleMouseDown = (e: any) => {
+        if (e && e.activeLabel) {
+            setRefAreaLeft(e.activeLabel);
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseMove = (e: any) => {
+        if (refAreaLeft && e && e.activeLabel) {
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseUp = () => {
+        if (refAreaLeft && refAreaRight && refAreaLeft !== refAreaRight) {
+            const leftIdx = chartData.findIndex(d => d.date === refAreaLeft);
+            const rightIdx = chartData.findIndex(d => d.date === refAreaRight);
+            if (leftIdx !== -1 && rightIdx !== -1) {
+                const [newLeft, newRight] = leftIdx <= rightIdx
+                    ? [refAreaLeft, refAreaRight]
+                    : [refAreaRight, refAreaLeft];
+                setZoomLeft(newLeft);
+                setZoomRight(newRight);
+            }
+        }
+        setRefAreaLeft(null);
+        setRefAreaRight(null);
+    };
+
+    const handleZoomReset = () => {
+        setZoomLeft(null);
+        setZoomRight(null);
+    };
+
+    const isZoomed = zoomLeft !== null && zoomRight !== null;
 
     const getZoneColor = (zScore: number) => {
         if (zScore < -2) return ZONE_COLORS.extremeOversold;
@@ -160,7 +215,19 @@ export default function VWAPMomentumChart() {
                 transition={{ duration: 0.3 }}
                 className="mb-2"
             >
-                <div className="flex items-center justify-end">
+                <div className="flex items-center justify-end gap-2">
+                    {isZoomed && (
+                        <span className="text-[10px] text-cyan-400">
+                            Zoomed • Double-click to reset
+                        </span>
+                    )}
+                    <button
+                        onClick={() => setIsFullscreen(true)}
+                        className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"
+                        title="View Fullscreen"
+                    >
+                        <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-purple-400" />
+                    </button>
                     <button
                         onClick={fetchData}
                         disabled={loading}
@@ -188,6 +255,76 @@ export default function VWAPMomentumChart() {
                 </div>
             )}
 
+            {/* Fullscreen Modal */}
+            {isFullscreen && data && chartData.length > 0 && (
+                <div
+                    className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) setIsFullscreen(false);
+                    }}
+                >
+                    <div className="flex items-center justify-between p-4 border-b border-white/10">
+                        <div className="flex items-center gap-3">
+                            <h3 className="text-lg font-semibold text-white">VWAP Momentum Z-Score</h3>
+                            {isZoomed && (
+                                <span className="text-xs text-cyan-400 ml-4">
+                                    Zoomed • Double-click to reset
+                                </span>
+                            )}
+                        </div>
+                        <button
+                            onClick={() => setIsFullscreen(false)}
+                            className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all"
+                            title="Exit Fullscreen"
+                        >
+                            <Minimize2 className="w-5 h-5 text-slate-300" />
+                        </button>
+                    </div>
+                    <div
+                        className="flex-1 p-4 relative"
+                        onDoubleClick={handleZoomReset}
+                    >
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                            <span className="text-[120px] font-bold text-white/[0.06] tracking-wider">
+                                AlphaNatt
+                            </span>
+                        </div>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <ComposedChart
+                                data={zoomedChartData}
+                                margin={{ top: 15, right: 55, bottom: 25, left: 40 }}
+                                onMouseDown={handleMouseDown}
+                                onMouseMove={handleMouseMove}
+                                onMouseUp={handleMouseUp}
+                            >
+                                <defs>
+                                    <linearGradient id="oscillatorGradientFS" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset={`${yToPercent(10)}%`} stopColor="#991515" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(0)}%`} stopColor="#44dd00" stopOpacity={0.55} />
+                                        <stop offset={`${yToPercent(-3)}%`} stopColor="#008866" stopOpacity={0.55} />
+                                    </linearGradient>
+                                    <linearGradient id="oscillatorStrokeFS" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset={`${yToPercent(10)}%`} stopColor="#ff2020" />
+                                        <stop offset={`${yToPercent(0)}%`} stopColor="#44dd00" />
+                                        <stop offset={`${yToPercent(-3)}%`} stopColor="#00bb88" />
+                                    </linearGradient>
+                                </defs>
+                                <XAxis dataKey="date" stroke="#444" fontSize={11} interval="preserveStartEnd" />
+                                <YAxis yAxisId="left" stroke="#444" fontSize={11} domain={[Y_MIN, Y_MAX]} ticks={yAxisTicks} />
+                                <YAxis yAxisId="right" orientation="right" stroke="#888" fontSize={11} domain={["dataMin", "dataMax"]} scale="log" tickFormatter={(v) => v >= 1000 ? `$${(v / 1000).toFixed(0)}K` : `$${v.toFixed(0)}`} />
+                                <Tooltip content={<CustomTooltip />} />
+                                <ReferenceLine yAxisId="left" y={0} stroke="#666" strokeDasharray="4 4" />
+                                <Area yAxisId="left" type="monotone" dataKey="zScore" stroke="url(#oscillatorStrokeFS)" strokeWidth={2} fill="url(#oscillatorGradientFS)" baseValue={0} />
+                                <Line yAxisId="right" type="monotone" dataKey="price" stroke="#ffffff" strokeWidth={2} dot={false} connectNulls />
+                                {refAreaLeft && refAreaRight && (
+                                    <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="rgba(78, 205, 196, 0.3)" fillOpacity={0.3} />
+                                )}
+                            </ComposedChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
+            )}
+
             {/* Main Chart - ChartInspect Clone */}
             {data && chartData.length > 0 && (
                 <motion.div
@@ -196,6 +333,7 @@ export default function VWAPMomentumChart() {
                     transition={{ duration: 0.3, delay: 0.2 }}
                     className="rounded-xl overflow-hidden border border-white/10 relative"
                     style={{ backgroundColor: "#0d0d0d", height: "calc(100vh - 220px)", minHeight: "500px" }}
+                    onDoubleClick={handleZoomReset}
                 >
                     {/* Left Gradient Bar - positioned RIGHT of the y-axis labels */}
                     <div
@@ -215,7 +353,13 @@ export default function VWAPMomentumChart() {
 
                     <div className="h-full w-full">
                         <ResponsiveContainer width="100%" height="100%">
-                            <ComposedChart data={chartData} margin={{ top: 15, right: 55, bottom: 25, left: 40 }}>
+                            <ComposedChart
+                                data={zoomedChartData}
+                                margin={{ top: 15, right: 55, bottom: 25, left: 40 }}
+                                onMouseDown={handleMouseDown}
+                                onMouseMove={handleMouseMove}
+                                onMouseUp={handleMouseUp}
+                            >
                                 <defs>
                                     {/* Fill gradient - TRUE zone colors, dimmed */}
                                     <linearGradient id="oscillatorGradient" x1="0" y1="0" x2="0" y2="1">
@@ -372,6 +516,17 @@ export default function VWAPMomentumChart() {
                                     connectNulls
                                     isAnimationActive={false}
                                 />
+
+                                {/* Zoom selection area */}
+                                {refAreaLeft && refAreaRight && (
+                                    <ReferenceArea
+                                        x1={refAreaLeft}
+                                        x2={refAreaRight}
+                                        strokeOpacity={0.3}
+                                        fill="rgba(78, 205, 196, 0.3)"
+                                        fillOpacity={0.3}
+                                    />
+                                )}
                             </ComposedChart>
                         </ResponsiveContainer>
                     </div>

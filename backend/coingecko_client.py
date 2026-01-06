@@ -21,31 +21,19 @@ log = logging.getLogger(__name__)
 API_URL = "https://pro-api.coingecko.com/api/v3"
 DB_PATH = Path(__file__).parent / "coingecko.db"
 
-# Symbol → CoinGecko ID (Top 50 by Market Cap - Jan 2026)
-# Excludes: stablecoins, wrapped tokens, exchange tokens
+# Symbol → CoinGecko ID (EMRS System Assets Only)
 COINS = {
-    # Top 10
-    "BTC": "bitcoin", "ETH": "ethereum", "XRP": "ripple", "BNB": "binancecoin",
-    "SOL": "solana", "TRX": "tron", "DOGE": "dogecoin", "ADA": "cardano",
-    "BCH": "bitcoin-cash", "LINK": "chainlink",
-    # 11-20
-    "ZEC": "zcash", "XMR": "monero", "XLM": "stellar", "SUI": "sui",
-    "LTC": "litecoin", "HYPE": "hyperliquid", "AVAX": "avalanche-2",
-    "HBAR": "hedera-hashgraph", "SHIB": "shiba-inu", "TON": "the-open-network",
-    # 21-30
-    "CRO": "crypto-com-chain", "UNI": "uniswap", "DOT": "polkadot",
-    "MNT": "mantle", "PEPE": "pepe", "TAO": "bittensor", "AAVE": "aave",
-    "OKB": "okb", "NEAR": "near", "ETC": "ethereum-classic",
-    # 31-40
-    "ENA": "ethena", "ICP": "internet-computer", "WLD": "worldcoin-wld",
-    "APT": "aptos", "ONDO": "ondo-finance", "KAS": "kaspa",
-    "POL": "polygon-ecosystem-token", "ARB": "arbitrum", "ALGO": "algorand",
-    "RENDER": "render-token",
-    # 41-50
-    "ATOM": "cosmos", "FIL": "filecoin", "QNT": "quant-network",
-    "VET": "vechain", "BONK": "bonk", "FLR": "flare-networks",
-    "INJ": "injective-protocol", "SEI": "sei-network", "FET": "fetch-ai",
-    "IMX": "immutable-x",
+    "BTC": "bitcoin",
+    "ETH": "ethereum",
+    "SOL": "solana",
+    "XRP": "ripple",
+    "BNB": "binancecoin",
+    "DOGE": "dogecoin",
+    "ADA": "cardano",
+    "LINK": "chainlink",
+    "HYPE": "hyperliquid",
+    "SUI": "sui",
+    "XAUT": "tether-gold",
 }
 
 # Granularity config: seconds per candle

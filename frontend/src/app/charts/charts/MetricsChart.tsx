@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { API_BASE_URL } from "@/config/api";
 import { motion } from "framer-motion";
-import { BarChart3, RefreshCw, TrendingUp, TrendingDown, ZoomIn, ZoomOut } from "lucide-react";
+import { BarChart3, RefreshCw, TrendingUp, TrendingDown, ZoomIn, ZoomOut, Maximize2, Minimize2 } from "lucide-react";
 import {
     Line,
     XAxis,
@@ -13,6 +13,7 @@ import {
     ReferenceLine,
     Area,
     ComposedChart,
+    ReferenceArea,
 } from "recharts";
 
 interface MetricsData {
@@ -91,8 +92,14 @@ export default function MetricsChart() {
     const [error, setError] = useState<string | null>(null);
     const [zoomLevel, setZoomLevel] = useState<number>(365);
 
-    const ZOOM_LEVELS = [30, 90, 180, 365, 0];
+    // Fullscreen and zoom state
+    const [fullscreenIndicator, setFullscreenIndicator] = useState<string | null>(null);
+    const [refAreaLeft, setRefAreaLeft] = useState<string | null>(null);
+    const [refAreaRight, setRefAreaRight] = useState<string | null>(null);
+    const [zoomLeft, setZoomLeft] = useState<string | null>(null);
+    const [zoomRight, setZoomRight] = useState<string | null>(null);
 
+    const ZOOM_LEVELS = [30, 90, 180, 365, 0];
 
     const fetchData = async () => {
         setLoading(true);
@@ -138,6 +145,49 @@ export default function MetricsChart() {
         if (zoomLevel === 0) return "All";
         return `${zoomLevel}D`;
     };
+
+    // Drag-to-zoom handlers for fullscreen
+    const handleMouseDown = (e: any) => {
+        if (e && e.activeLabel) {
+            setRefAreaLeft(e.activeLabel);
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseMove = (e: any) => {
+        if (refAreaLeft && e && e.activeLabel) {
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseUp = (chartData: Array<{ date: string; value: number; price?: number | null }>) => {
+        if (refAreaLeft && refAreaRight && refAreaLeft !== refAreaRight) {
+            const leftIdx = chartData.findIndex(d => d.date === refAreaLeft);
+            const rightIdx = chartData.findIndex(d => d.date === refAreaRight);
+            if (leftIdx !== -1 && rightIdx !== -1) {
+                const [newLeft, newRight] = leftIdx <= rightIdx
+                    ? [refAreaLeft, refAreaRight]
+                    : [refAreaRight, refAreaLeft];
+                setZoomLeft(newLeft);
+                setZoomRight(newRight);
+            }
+        }
+        setRefAreaLeft(null);
+        setRefAreaRight(null);
+    };
+
+    const handleZoomReset = () => {
+        setZoomLeft(null);
+        setZoomRight(null);
+    };
+
+    const closeFullscreen = () => {
+        setFullscreenIndicator(null);
+        setZoomLeft(null);
+        setZoomRight(null);
+    };
+
+    const isZoomed = zoomLeft !== null && zoomRight !== null;
 
     const getSignalStatus = (key: string, value: number) => {
         switch (key) {
@@ -271,6 +321,155 @@ export default function MetricsChart() {
                 </div>
             )}
 
+            {/* Fullscreen Modal */}
+            {fullscreenIndicator && data && (() => {
+                const indicator = INDICATORS.find(i => i.key === fullscreenIndicator);
+                if (!indicator) return null;
+
+                const rawData = data[indicator.key as keyof MetricsData] as Array<{ date: string; value: number }>;
+                const zoomedIndicatorData = getZoomedData(rawData);
+                const zoomedPriceData = getZoomedData(data.price_history);
+
+                let chartData = zoomedIndicatorData?.map((point) => {
+                    const pricePoint = zoomedPriceData?.find(p => p.date === point.date);
+                    return {
+                        ...point,
+                        price: pricePoint?.value || null,
+                    };
+                }) || [];
+
+                // Apply drag-to-zoom filter
+                if (zoomLeft && zoomRight) {
+                    const leftIdx = chartData.findIndex(d => d.date === zoomLeft);
+                    const rightIdx = chartData.findIndex(d => d.date === zoomRight);
+                    if (leftIdx !== -1 && rightIdx !== -1) {
+                        const start = Math.min(leftIdx, rightIdx);
+                        const end = Math.max(leftIdx, rightIdx);
+                        chartData = chartData.slice(start, end + 1);
+                    }
+                }
+
+                return (
+                    <div
+                        className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col"
+                        onClick={(e) => {
+                            if (e.target === e.currentTarget) closeFullscreen();
+                        }}
+                    >
+                        <div className="flex items-center justify-between p-4 border-b border-white/10">
+                            <div className="flex items-center gap-3">
+                                <h3 className="text-lg font-semibold" style={{ color: indicator.color }}>
+                                    {indicator.label}
+                                </h3>
+                                <span className="text-sm text-slate-400">{indicator.description}</span>
+                                {isZoomed && (
+                                    <span className="text-xs text-cyan-400 ml-4">
+                                        Zoomed • Double-click to reset
+                                    </span>
+                                )}
+                            </div>
+                            <button
+                                onClick={closeFullscreen}
+                                className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all"
+                                title="Exit Fullscreen"
+                            >
+                                <Minimize2 className="w-5 h-5 text-slate-300" />
+                            </button>
+                        </div>
+                        <div
+                            className="flex-1 p-4 relative"
+                            onDoubleClick={handleZoomReset}
+                        >
+                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                                <span className="text-[120px] font-bold text-white/[0.06] tracking-wider">
+                                    AlphaNatt
+                                </span>
+                            </div>
+                            <ResponsiveContainer width="100%" height="100%">
+                                <ComposedChart
+                                    data={chartData}
+                                    onMouseDown={handleMouseDown}
+                                    onMouseMove={handleMouseMove}
+                                    onMouseUp={() => handleMouseUp(chartData)}
+                                >
+                                    <defs>
+                                        <linearGradient id={`gradient-fs-${indicator.key}`} x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor={indicator.color} stopOpacity={0.3} />
+                                            <stop offset="95%" stopColor={indicator.color} stopOpacity={0} />
+                                        </linearGradient>
+                                    </defs>
+                                    <XAxis
+                                        dataKey="date"
+                                        stroke="#475569"
+                                        fontSize={11}
+                                        tickFormatter={(v) => v.slice(5, 10)}
+                                        interval="preserveStartEnd"
+                                    />
+                                    <YAxis
+                                        yAxisId="left"
+                                        stroke="#475569"
+                                        fontSize={11}
+                                        domain={["auto", "auto"]}
+                                    />
+                                    <YAxis
+                                        yAxisId="right"
+                                        orientation="right"
+                                        stroke="#78716c"
+                                        fontSize={10}
+                                        domain={["dataMin", "dataMax"]}
+                                        tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+                                    />
+                                    <Tooltip content={(props) => <CustomTooltip {...props} color={indicator.color} />} />
+                                    {indicator.refLine !== undefined && (
+                                        <ReferenceLine
+                                            yAxisId="left"
+                                            y={indicator.refLine}
+                                            stroke="#64748b"
+                                            strokeDasharray="3 3"
+                                            strokeWidth={1.5}
+                                        />
+                                    )}
+                                    <Line
+                                        yAxisId="right"
+                                        type="monotone"
+                                        dataKey="price"
+                                        stroke="#f59e0b"
+                                        strokeWidth={1.5}
+                                        strokeOpacity={0.4}
+                                        dot={false}
+                                        connectNulls
+                                    />
+                                    <Area
+                                        yAxisId="left"
+                                        type="monotone"
+                                        dataKey="value"
+                                        stroke="none"
+                                        fill={`url(#gradient-fs-${indicator.key})`}
+                                    />
+                                    <Line
+                                        yAxisId="left"
+                                        type="monotone"
+                                        dataKey="value"
+                                        stroke={indicator.color}
+                                        strokeWidth={2.5}
+                                        dot={false}
+                                    />
+                                    {refAreaLeft && refAreaRight && (
+                                        <ReferenceArea
+                                            x1={refAreaLeft}
+                                            x2={refAreaRight}
+                                            strokeOpacity={0.3}
+                                            fill="rgba(78, 205, 196, 0.3)"
+                                            fillOpacity={0.3}
+                                        />
+                                    )}
+                                </ComposedChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+                );
+            })()}
+
             {/* Main Content */}
             {data && (
                 <motion.div
@@ -333,19 +532,28 @@ export default function MetricsChart() {
                                             </h3>
                                             <p className="text-[9px] text-slate-600">{indicator.description}</p>
                                         </div>
-                                        <div className="text-right">
-                                            <div className="text-lg font-bold" style={{ color: indicator.color }}>
-                                                {typeof currentValue === 'number' ? currentValue.toFixed(3) : '—'}
+                                        <div className="flex items-center gap-2">
+                                            <div className="text-right">
+                                                <div className="text-lg font-bold" style={{ color: indicator.color }}>
+                                                    {typeof currentValue === 'number' ? currentValue.toFixed(3) : '—'}
+                                                </div>
+                                                <div
+                                                    className="text-[9px] px-1.5 py-0.5 rounded inline-block"
+                                                    style={{
+                                                        backgroundColor: `${getStatusColor(status)}20`,
+                                                        color: getStatusColor(status)
+                                                    }}
+                                                >
+                                                    {status.toUpperCase()}
+                                                </div>
                                             </div>
-                                            <div
-                                                className="text-[9px] px-1.5 py-0.5 rounded inline-block"
-                                                style={{
-                                                    backgroundColor: `${getStatusColor(status)}20`,
-                                                    color: getStatusColor(status)
-                                                }}
+                                            <button
+                                                onClick={() => setFullscreenIndicator(indicator.key)}
+                                                className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"
+                                                title="View Fullscreen"
                                             >
-                                                {status.toUpperCase()}
-                                            </div>
+                                                <Maximize2 className="w-3 h-3 text-slate-400 hover:text-purple-400" />
+                                            </button>
                                         </div>
                                     </div>
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Calendar, RefreshCw } from "lucide-react";
+import { Calendar, RefreshCw, Maximize2, Minimize2 } from "lucide-react";
 import ChartGate from "@/components/ChartGate";
 import { API_BASE_URL } from "@/config/api";
 import {
@@ -14,6 +14,7 @@ import {
     Tooltip,
     ResponsiveContainer,
     ReferenceLine,
+    ReferenceArea,
 } from "recharts";
 
 interface SeasonalityData {
@@ -65,6 +66,12 @@ export default function SeasonalityChart() {
     const [cumulativeLoading, setCumulativeLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    // Fullscreen and zoom state
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
+    const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
+    const [zoomLeft, setZoomLeft] = useState<number | null>(null);
+    const [zoomRight, setZoomRight] = useState<number | null>(null);
 
     const fetchData = async () => {
         setLoading(true);
@@ -117,6 +124,54 @@ export default function SeasonalityChart() {
         if (!data?.heatmap) return [];
         return [...new Set(data.heatmap.map((d) => d.year))].sort((a, b) => b - a).slice(0, 12);
     }, [data]);
+
+    // Zoomed cumulative data
+    const zoomedCumulativeData = useMemo(() => {
+        if (!cumulativeData?.data || !zoomLeft || !zoomRight) return cumulativeData?.data || [];
+        const leftIdx = cumulativeData.data.findIndex(d => d.day === zoomLeft);
+        const rightIdx = cumulativeData.data.findIndex(d => d.day === zoomRight);
+        if (leftIdx === -1 || rightIdx === -1) return cumulativeData.data;
+        const start = Math.min(leftIdx, rightIdx);
+        const end = Math.max(leftIdx, rightIdx);
+        return cumulativeData.data.slice(start, end + 1);
+    }, [cumulativeData?.data, zoomLeft, zoomRight]);
+
+    // Zoom handlers
+    const handleMouseDown = (e: any) => {
+        if (e && e.activeLabel !== undefined) {
+            setRefAreaLeft(e.activeLabel);
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseMove = (e: any) => {
+        if (refAreaLeft !== null && e && e.activeLabel !== undefined) {
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseUp = () => {
+        if (refAreaLeft !== null && refAreaRight !== null && refAreaLeft !== refAreaRight && cumulativeData?.data) {
+            const leftIdx = cumulativeData.data.findIndex(d => d.day === refAreaLeft);
+            const rightIdx = cumulativeData.data.findIndex(d => d.day === refAreaRight);
+            if (leftIdx !== -1 && rightIdx !== -1) {
+                const [newLeft, newRight] = leftIdx <= rightIdx
+                    ? [refAreaLeft, refAreaRight]
+                    : [refAreaRight, refAreaLeft];
+                setZoomLeft(newLeft);
+                setZoomRight(newRight);
+            }
+        }
+        setRefAreaLeft(null);
+        setRefAreaRight(null);
+    };
+
+    const handleZoomReset = () => {
+        setZoomLeft(null);
+        setZoomRight(null);
+    };
+
+    const isZoomed = zoomLeft !== null && zoomRight !== null;
 
     const currentMonth = new Date().getMonth();
 
@@ -202,12 +257,135 @@ export default function SeasonalityChart() {
                             </div>
                         </div>
 
+                        {/* Fullscreen Modal for Cumulative Chart */}
+                        {isFullscreen && cumulativeData && cumulativeData.data.length > 0 && (
+                            <div
+                                className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col"
+                                onClick={(e) => {
+                                    if (e.target === e.currentTarget) setIsFullscreen(false);
+                                }}
+                            >
+                                <div className="flex items-center justify-between p-4 border-b border-white/10">
+                                    <div className="flex items-center gap-3">
+                                        <h3 className="text-lg font-semibold text-white">Cumulative Seasonality Chart</h3>
+                                        <div className="flex items-center gap-1 text-xs">
+                                            <div className="w-3 h-2 rounded-sm bg-green-500/50" />
+                                            <span className="text-slate-400">Cumulative Return</span>
+                                        </div>
+                                        {isZoomed && (
+                                            <span className="text-xs text-cyan-400 ml-4">
+                                                Zoomed • Double-click to reset
+                                            </span>
+                                        )}
+                                    </div>
+                                    <button
+                                        onClick={() => setIsFullscreen(false)}
+                                        className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all"
+                                        title="Exit Fullscreen"
+                                    >
+                                        <Minimize2 className="w-5 h-5 text-slate-300" />
+                                    </button>
+                                </div>
+                                <div
+                                    className="flex-1 p-4 relative"
+                                    onDoubleClick={handleZoomReset}
+                                >
+                                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                                        <span className="text-[120px] font-bold text-white/[0.06] tracking-wider">
+                                            AlphaNatt
+                                        </span>
+                                    </div>
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <ComposedChart
+                                            data={zoomedCumulativeData}
+                                            margin={{ top: 10, right: 10, left: 10, bottom: 30 }}
+                                            onMouseDown={handleMouseDown}
+                                            onMouseMove={handleMouseMove}
+                                            onMouseUp={handleMouseUp}
+                                        >
+                                            <defs>
+                                                <linearGradient id="cumulativeGradientPosFS" x1="0" y1="1" x2="0" y2="0">
+                                                    <stop offset="0%" stopColor="#22c55e" stopOpacity={0.05} />
+                                                    <stop offset="100%" stopColor="#22c55e" stopOpacity={0.3} />
+                                                </linearGradient>
+                                            </defs>
+                                            <XAxis
+                                                dataKey="day"
+                                                stroke="#475569"
+                                                fontSize={11}
+                                                tickLine={false}
+                                                axisLine={{ stroke: '#475569' }}
+                                                ticks={[1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335]}
+                                                tickFormatter={(value) => {
+                                                    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                                                    const dayToMonth: Record<number, number> = {1: 0, 32: 1, 60: 2, 91: 3, 121: 4, 152: 5, 182: 6, 213: 7, 244: 8, 274: 9, 305: 10, 335: 11};
+                                                    return monthNames[dayToMonth[value] ?? 0] || '';
+                                                }}
+                                                tick={{ fill: '#64748b', fontSize: 11 }}
+                                                interval={0}
+                                            />
+                                            <YAxis
+                                                stroke="#475569"
+                                                fontSize={11}
+                                                tickFormatter={(v) => `${v.toFixed(0)}%`}
+                                                domain={['dataMin', 'dataMax']}
+                                            />
+                                            <Tooltip
+                                                contentStyle={{ backgroundColor: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px" }}
+                                                labelFormatter={(value) => `Day ${value}`}
+                                                formatter={(value: number) => [`${value.toFixed(2)}%`, 'Cumulative']}
+                                            />
+                                            <ReferenceLine y={0} stroke="#64748b" strokeWidth={2} />
+                                            <Area
+                                                type="monotone"
+                                                dataKey="cumulative_return"
+                                                stroke="none"
+                                                fill="url(#cumulativeGradientPosFS)"
+                                                baseValue={0}
+                                                isAnimationActive={false}
+                                            />
+                                            <Line
+                                                type="monotone"
+                                                dataKey="cumulative_return"
+                                                stroke="#22c55e"
+                                                strokeWidth={2.5}
+                                                dot={false}
+                                            />
+                                            {refAreaLeft !== null && refAreaRight !== null && (
+                                                <ReferenceArea
+                                                    x1={refAreaLeft}
+                                                    x2={refAreaRight}
+                                                    strokeOpacity={0.3}
+                                                    fill="rgba(78, 205, 196, 0.3)"
+                                                    fillOpacity={0.3}
+                                                />
+                                            )}
+                                        </ComposedChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                        )}
+
                         {/* Cumulative Seasonality Chart */}
                         <div className="glass-card p-4">
                             <div className="flex items-center justify-between mb-3">
                                 <div>
                                     <h3 className="text-sm font-semibold text-white">Cumulative Seasonality Chart</h3>
                                     <p className="text-[10px] text-white/60">Average daily % change cumulated across the year ({cumulativeData?.years_analyzed || 10}-year average)</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    {isZoomed && (
+                                        <span className="text-[10px] text-cyan-400">
+                                            Zoomed • Double-click to reset
+                                        </span>
+                                    )}
+                                    <button
+                                        onClick={() => setIsFullscreen(true)}
+                                        className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"
+                                        title="View Fullscreen"
+                                    >
+                                        <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-purple-400" />
+                                    </button>
                                 </div>
                             </div>
 
@@ -217,7 +395,7 @@ export default function SeasonalityChart() {
                                 </div>
                             ) : cumulativeData && cumulativeData.data.length > 0 ? (
                                 <>
-                                    <div className="h-[280px] relative overflow-hidden">
+                                    <div className="h-[280px] relative overflow-hidden" onDoubleClick={handleZoomReset}>
                                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
                                             <span className="text-[60px] font-bold text-white/[0.06] tracking-wider">
                                                 AlphaNatt
@@ -225,7 +403,13 @@ export default function SeasonalityChart() {
                                         </div>
 
                                         <ResponsiveContainer width="100%" height="100%">
-                                            <ComposedChart data={cumulativeData.data} margin={{ top: 10, right: 10, left: 10, bottom: 30 }}>
+                                            <ComposedChart
+                                                data={zoomedCumulativeData}
+                                                margin={{ top: 10, right: 10, left: 10, bottom: 30 }}
+                                                onMouseDown={handleMouseDown}
+                                                onMouseMove={handleMouseMove}
+                                                onMouseUp={handleMouseUp}
+                                            >
                                                 <defs>
                                                     <linearGradient id="cumulativeGradientPos" x1="0" y1="1" x2="0" y2="0">
                                                         <stop offset="0%" stopColor="#22c55e" stopOpacity={0.05} />
@@ -277,6 +461,17 @@ export default function SeasonalityChart() {
                                                     strokeWidth={2}
                                                     dot={false}
                                                 />
+
+                                                {/* Zoom selection area */}
+                                                {refAreaLeft !== null && refAreaRight !== null && (
+                                                    <ReferenceArea
+                                                        x1={refAreaLeft}
+                                                        x2={refAreaRight}
+                                                        strokeOpacity={0.3}
+                                                        fill="rgba(78, 205, 196, 0.3)"
+                                                        fillOpacity={0.3}
+                                                    />
+                                                )}
                                             </ComposedChart>
                                         </ResponsiveContainer>
                                     </div>

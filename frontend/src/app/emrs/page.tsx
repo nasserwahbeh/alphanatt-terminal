@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { TrendingUp, ArrowLeft, RefreshCw } from "lucide-react";
+import { TrendingUp, ArrowLeft, RefreshCw, Maximize2, Minimize2 } from "lucide-react";
 import Link from "next/link";
 import ChartGate from "@/components/ChartGate";
 import { API_BASE_URL } from "@/config/api";
@@ -14,6 +14,7 @@ import {
     Tooltip,
     ResponsiveContainer,
     ReferenceLine,
+    ReferenceArea,
 } from "recharts";
 
 interface EMRSSignal {
@@ -62,6 +63,12 @@ export default function EMRSPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // Fullscreen and zoom state
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [refAreaLeft, setRefAreaLeft] = useState<string | null>(null);
+    const [refAreaRight, setRefAreaRight] = useState<string | null>(null);
+    const [zoomLeft, setZoomLeft] = useState<string | null>(null);
+    const [zoomRight, setZoomRight] = useState<string | null>(null);
 
     const fetchData = async () => {
         setLoading(true);
@@ -145,6 +152,54 @@ export default function EMRSPage() {
             };
         });
     }, [data]);
+
+    // Zoomed data based on selection
+    const zoomedData = useMemo(() => {
+        if (!zoomLeft || !zoomRight || !processedData.length) return processedData;
+        const leftIdx = processedData.findIndex(d => d.date === zoomLeft);
+        const rightIdx = processedData.findIndex(d => d.date === zoomRight);
+        if (leftIdx === -1 || rightIdx === -1) return processedData;
+        const start = Math.min(leftIdx, rightIdx);
+        const end = Math.max(leftIdx, rightIdx);
+        return processedData.slice(start, end + 1);
+    }, [processedData, zoomLeft, zoomRight]);
+
+    // Zoom handlers
+    const handleMouseDown = (e: any) => {
+        if (e && e.activeLabel) {
+            setRefAreaLeft(e.activeLabel);
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseMove = (e: any) => {
+        if (refAreaLeft && e && e.activeLabel) {
+            setRefAreaRight(e.activeLabel);
+        }
+    };
+
+    const handleMouseUp = () => {
+        if (refAreaLeft && refAreaRight && refAreaLeft !== refAreaRight) {
+            const leftIdx = processedData.findIndex(d => d.date === refAreaLeft);
+            const rightIdx = processedData.findIndex(d => d.date === refAreaRight);
+            if (leftIdx !== -1 && rightIdx !== -1) {
+                const [newLeft, newRight] = leftIdx <= rightIdx
+                    ? [refAreaLeft, refAreaRight]
+                    : [refAreaRight, refAreaLeft];
+                setZoomLeft(newLeft);
+                setZoomRight(newRight);
+            }
+        }
+        setRefAreaLeft(null);
+        setRefAreaRight(null);
+    };
+
+    const handleZoomReset = () => {
+        setZoomLeft(null);
+        setZoomRight(null);
+    };
+
+    const isZoomed = zoomLeft !== null && zoomRight !== null;
 
     // Custom tooltip
     const CustomTooltip = ({ active, payload, label }: any) => {
@@ -233,6 +288,70 @@ export default function EMRSPage() {
                             transition={{ duration: 0.4, delay: 0.1 }}
                             className="space-y-3"
                         >
+                            {/* Fullscreen Modal */}
+                            {isFullscreen && (
+                                <div
+                                    className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col"
+                                    onClick={(e) => { if (e.target === e.currentTarget) setIsFullscreen(false); }}
+                                >
+                                    <div className="flex items-center justify-between p-4 border-b border-white/10">
+                                        <div className="flex items-center gap-4">
+                                            <h3 className="text-lg font-semibold text-white">EMRS Equity Curve</h3>
+                                            <div className="flex items-center gap-3 text-xs">
+                                                <div className="flex items-center gap-1.5">
+                                                    <div className="w-6 h-0.5 bg-white/40" style={{ backgroundImage: "repeating-linear-gradient(90deg, rgba(255,255,255,0.6) 0, rgba(255,255,255,0.6) 4px, transparent 4px, transparent 8px)" }} />
+                                                    <span className="text-slate-400">Bitcoin B&H</span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5">
+                                                    <div className="w-2 h-2 rounded-full bg-[#52b788]" />
+                                                    <span className="text-slate-400">Crypto</span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5">
+                                                    <div className="w-2 h-2 rounded-full bg-amber-400" />
+                                                    <span className="text-slate-400">Gold</span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5">
+                                                    <div className="w-2 h-2 rounded-full bg-white/50" />
+                                                    <span className="text-slate-400">Cash</span>
+                                                </div>
+                                            </div>
+                                            {isZoomed && (
+                                                <span className="text-xs text-cyan-400">Zoomed • Double-click to reset</span>
+                                            )}
+                                        </div>
+                                        <button
+                                            onClick={() => setIsFullscreen(false)}
+                                            className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                                        >
+                                            <Minimize2 className="w-5 h-5 text-slate-300" />
+                                        </button>
+                                    </div>
+                                    <div className="flex-1 p-4 relative" onDoubleClick={handleZoomReset}>
+                                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                                            <span className="text-[120px] font-bold text-white/[0.06] tracking-wider">AlphaNatt</span>
+                                        </div>
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <ComposedChart
+                                                data={zoomedData}
+                                                onMouseDown={handleMouseDown}
+                                                onMouseMove={handleMouseMove}
+                                                onMouseUp={handleMouseUp}
+                                            >
+                                                <XAxis dataKey="date" stroke="#475569" fontSize={12} tickFormatter={(v) => v.slice(0, 7)} />
+                                                <YAxis stroke="#475569" fontSize={12} scale="log" domain={["auto", "auto"]} tickFormatter={(v) => v.toFixed(0)} />
+                                                <Tooltip content={<CustomTooltip />} />
+                                                <ReferenceLine y={1} stroke="#334155" strokeDasharray="3 3" />
+                                                <Line type="monotone" dataKey="benchmark" stroke="#64748b" strokeWidth={1.5} strokeDasharray="4 4" dot={false} connectNulls />
+                                                <Line type="monotone" dataKey="equity" stroke="#52b788" strokeWidth={2} dot={false} connectNulls />
+                                                {refAreaLeft && refAreaRight && (
+                                                    <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="rgba(78, 205, 196, 0.3)" />
+                                                )}
+                                            </ComposedChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Chart with Colored Segments */}
                             <div className="glass-card p-4 relative overflow-hidden">
                                 {/* Watermark */}
@@ -243,28 +362,47 @@ export default function EMRSPage() {
                                 </div>
 
                                 {/* Legend */}
-                                <div className="flex items-center gap-4 mb-2 text-xs">
-                                    <div className="flex items-center gap-1.5">
-                                        <div className="w-6 h-0.5 bg-white/40" style={{ backgroundImage: "repeating-linear-gradient(90deg, rgba(255,255,255,0.6) 0, rgba(255,255,255,0.6) 4px, transparent 4px, transparent 8px)" }} />
-                                        <span className="text-white">Bitcoin B&H</span>
+                                <div className="flex items-center justify-between mb-2 text-xs">
+                                    <div className="flex items-center gap-4">
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-6 h-0.5 bg-white/40" style={{ backgroundImage: "repeating-linear-gradient(90deg, rgba(255,255,255,0.6) 0, rgba(255,255,255,0.6) 4px, transparent 4px, transparent 8px)" }} />
+                                            <span className="text-white">Bitcoin B&H</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-2 h-2 rounded-full bg-[#52b788]" />
+                                            <span className="text-white">Crypto</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-2 h-2 rounded-full bg-amber-400" />
+                                            <span className="text-white">Gold</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-2 h-2 rounded-full bg-white/50" />
+                                            <span className="text-white">Cash</span>
+                                        </div>
                                     </div>
-                                    <div className="flex items-center gap-1.5">
-                                        <div className="w-2 h-2 rounded-full bg-[#52b788]" />
-                                        <span className="text-white">Crypto</span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5">
-                                        <div className="w-2 h-2 rounded-full bg-amber-400" />
-                                        <span className="text-white">Gold</span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5">
-                                        <div className="w-2 h-2 rounded-full bg-white/50" />
-                                        <span className="text-white">Cash</span>
+                                    <div className="flex items-center gap-2">
+                                        {isZoomed && (
+                                            <span className="text-[10px] text-cyan-400">Zoomed • Double-click to reset</span>
+                                        )}
+                                        <button
+                                            onClick={() => setIsFullscreen(true)}
+                                            className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"
+                                            title="View Fullscreen"
+                                        >
+                                            <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-purple-400" />
+                                        </button>
                                     </div>
                                 </div>
 
-                                <div className="h-[340px] relative z-10">
+                                <div className="h-[340px] relative z-10" onDoubleClick={handleZoomReset}>
                                     <ResponsiveContainer width="100%" height="100%">
-                                        <ComposedChart data={processedData}>
+                                        <ComposedChart
+                                            data={zoomedData}
+                                            onMouseDown={handleMouseDown}
+                                            onMouseMove={handleMouseMove}
+                                            onMouseUp={handleMouseUp}
+                                        >
                                             <XAxis
                                                 dataKey="date"
                                                 stroke="#475569"
@@ -316,6 +454,10 @@ export default function EMRSPage() {
                                                 dot={false}
                                                 connectNulls
                                             />
+                                            {/* Zoom selection area */}
+                                            {refAreaLeft && refAreaRight && (
+                                                <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="rgba(78, 205, 196, 0.3)" />
+                                            )}
                                         </ComposedChart>
                                     </ResponsiveContainer>
                                 </div>
@@ -423,8 +565,11 @@ export default function EMRSPage() {
                             >
                                 <h3 className="text-sm font-semibold text-white mb-2">Extended Majors Rotation System Explained</h3>
                                 <p className="text-xs text-slate-400 mb-3">
-                                    The EMRS uses multi-layered relative strength analysis to rotate between crypto majors (BTC, ETH, SOL, etc.) and gold (XAUT).
+                                    The EMRS uses multi-layered relative strength analysis to rotate between crypto majors and gold.
                                     The model identifies the strongest asset based on momentum, trend, and volatility filters, switching to cash when no clear signal exists.
+                                </p>
+                                <p className="text-xs text-slate-400 mb-3">
+                                    <span className="text-white/70">Asset Pool:</span> BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, HYPE, SUI, XAUT
                                 </p>
 
                                 <h4 className="text-xs font-semibold text-white/80 mb-1">Allocation States:</h4>
