@@ -16,6 +16,7 @@ import VWAPMomentumChart from "../charts/VWAPMomentumChart";
 import CryptoBreadthChart from "../charts/CryptoBreadthChart";
 import MarketRegimeChart from "../charts/MarketRegimeChart";
 import GEXHeatmapChart from "../charts/GEXHeatmapChart";
+import TreasuryChart from "../charts/TreasuryChart";
 
 // Static chart components (heatmaps and analysis)
 const staticCharts: Record<string, React.ComponentType> = {
@@ -26,6 +27,7 @@ const staticCharts: Record<string, React.ComponentType> = {
     "vwap-momentum": VWAPMomentumChart,
     "crypto-breadth": CryptoBreadthChart,
     "market-regime": MarketRegimeChart,
+    "treasury": TreasuryChart,
 };
 
 // Charts that require premium access (none - premium is for DCA, EMRS, Fair Value pages)
@@ -77,6 +79,7 @@ export default function ChartPage({ params }: PageProps) {
         "vwap-momentum": "VWAP Momentum",
         "crypto-breadth": "Crypto Breadth",
         "market-regime": "Market Regime",
+        "treasury": "Bitcoin Treasury",
     };
 
     return (

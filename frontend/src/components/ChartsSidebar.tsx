@@ -11,6 +11,7 @@ import {
     ChevronDown,
     ChevronRight,
     LayoutGrid,
+    Landmark,
 } from "lucide-react";
 
 // Chart category and item definitions
@@ -43,6 +44,14 @@ const chartCategories = [
             { id: "vwap-momentum", name: "VWAP Momentum" },
         ],
     },
+    {
+        id: "macro",
+        name: "MACRO",
+        icon: Landmark,
+        items: [
+            { id: "treasury", name: "Bitcoin Treasury" },
+        ],
+    },
 ];
 
 interface ChartsSidebarProps {
@@ -52,7 +61,7 @@ interface ChartsSidebarProps {
 
 export default function ChartsSidebar({ isOpen, onToggle }: ChartsSidebarProps) {
     const pathname = usePathname();
-    const [expandedCategories, setExpandedCategories] = useState<string[]>(["heatmaps", "analysis", "metrics"]);
+    const [expandedCategories, setExpandedCategories] = useState<string[]>(["heatmaps", "analysis", "metrics", "macro"]);
 
     const toggleCategory = (categoryId: string) => {
         setExpandedCategories((prev) =>
