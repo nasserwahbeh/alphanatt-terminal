@@ -2265,7 +2265,7 @@ h3 {
   align-items: center;
   justify-content: space-between;
   gap: 60px;
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
   padding: 0 24px;
   width: 100%;
@@ -2343,14 +2343,12 @@ h3 {
   aspect-ratio: 16 / 10;
   border-radius: 16px;
   overflow: hidden;
-  background: rgba(10, 10, 10, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
   transition: all 0.4s ease;
 }
 
 .premium-feature-image-wrapper:hover .premium-feature-image {
   transform: scale(1.02);
-  border-color: rgba(78, 205, 196, 0.3);
 }
 
 /* Glow effect behind image */

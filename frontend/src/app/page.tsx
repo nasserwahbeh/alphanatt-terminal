@@ -288,7 +288,7 @@ export default function HomePage() {
                     src={feature.image}
                     alt={feature.accent}
                     fill
-                    className="object-contain"
+                    className="object-cover"
                   />
                 </div>
               </Link>
