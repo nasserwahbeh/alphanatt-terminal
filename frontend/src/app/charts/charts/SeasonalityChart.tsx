@@ -127,23 +127,9 @@ export default function SeasonalityChart() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
-                className="mb-4"
+                className="mb-2"
             >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-green-500/20 to-emerald-500/20 border border-green-500/30 flex items-center justify-center">
-                            <Calendar className="w-5 h-5 text-green-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-xl font-bold">
-                                <span className="text-green-400">Bitcoin Seasonality</span>{" "}
-                                <span className="text-white">Analysis</span>
-                            </h1>
-                            <p className="text-[10px] text-white/60">
-                                Historical monthly return patterns for Bitcoin
-                            </p>
-                        </div>
-                    </div>
+                <div className="flex items-center justify-end">
                     <button
                         onClick={fetchData}
                         disabled={loading}
@@ -152,6 +138,19 @@ export default function SeasonalityChart() {
                         <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? "animate-spin" : ""}`} />
                     </button>
                 </div>
+            </motion.div>
+
+            {/* Description */}
+            <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: 0.05 }}
+                className="glass-card p-3 mb-4 text-xs text-white/80 leading-relaxed"
+            >
+                <span className="text-white font-medium">How it works:</span>{" "}
+                Bitcoin Seasonality shows historical monthly return patterns based on 10+ years of data.
+                <span className="text-green-400"> Green months</span> have historically performed well, while <span className="text-red-400">red months</span> have shown weakness.
+                Use this as a timing guide — not a guarantee of future performance.
             </motion.div>
 
             {/* Loading/Error */}

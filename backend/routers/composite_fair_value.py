@@ -130,7 +130,7 @@ async def get_composite_fair_value_data():
             lower_2=safe_float(latest.get('SPX_lower_2', latest['SPX_FV'] * 0.5)),
         ),
         ModelWeight(
-            name="Gold (GLD)",
+            name="Gold (GC=F)",
             weight=round(latest.get('GOLD_r2', 0.33) / total_r2 * 100, 1),
             r2=round(latest.get('GOLD_r2', 0.33), 3),
             fair_value=safe_float(latest['GOLD_FV']),
@@ -142,9 +142,9 @@ async def get_composite_fair_value_data():
         ),
     ]
     
-    # Chart data (last 5 years, max 400 points)
+    # Chart data (last 5 years, all daily points)
     df_chart = hist.last("5Y")
-    step = max(1, len(df_chart) // 400)
+    step = 1  # Return all daily data points
     
     chart_data = []
     m2_chart_data = []
@@ -202,7 +202,7 @@ async def get_composite_fair_value_data():
     # Future projections
     future_projections = []
     if len(future) > 0:
-        future_step = max(1, len(future) // 20)
+        future_step = 1  # Return all future projection points
         for i in range(0, len(future), future_step):
             row = future.iloc[i]
             future_projections.append({

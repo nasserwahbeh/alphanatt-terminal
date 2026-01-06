@@ -160,9 +160,9 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
     else:
         iv_min, iv_max = 30, 70
 
-    # Create dense grids
-    n_price = 200  # Dense for smooth vertical gradients
-    n_iv = 50
+    # Create high-resolution grids for crisp rendering
+    n_price = 400  # Higher resolution for sharper price gradients
+    n_iv = 100     # Higher IV resolution for better 2D fidelity
     price_levels = np.linspace(price_min, price_max, n_price)
     iv_levels = np.linspace(iv_min, iv_max, n_iv)
 
@@ -184,9 +184,9 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
     # Create 2D heatmap: outer product with IV modulation
     heatmap = np.outer(gex_profile, iv_factors)
 
-    # Apply asymmetric Gaussian smoothing for clean vertical gradients
-    # More smoothing in price direction (vertical), less in IV direction
-    heatmap = gaussian_filter(heatmap, sigma=[4, 1.5])
+    # Apply minimal Gaussian smoothing for crisp, clear rendering
+    # Very light smoothing to reduce noise while maintaining sharp edges
+    heatmap = gaussian_filter(heatmap, sigma=[1, 0.5])
 
     # Calculate current ATM IV
     atm_ivs = [iv for iv in all_ivs if abs(sorted_strikes[np.argmin(np.abs(sorted_strikes - price))] - price) / price < 0.1]

@@ -186,36 +186,18 @@ export default function EMRSPage() {
                     transition={{ duration: 0.4 }}
                     className="mb-4"
                 >
-                    <Link
-                        href="/"
-                        className="inline-flex items-center gap-2 text-white hover:text-[#95d5b2] transition-colors text-sm mb-3"
-                    >
-                        <ArrowLeft className="w-3 h-3" />
-                        <span>Back to Terminal</span>
-                    </Link>
-
                     <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#52b788]/20 to-[#40916c]/20 border border-[#52b788]/30 flex items-center justify-center">
-                                <TrendingUp className="w-5 h-5 text-[#52b788]" />
-                            </div>
-                            <div>
-                                <h1 className="text-2xl font-bold">
-                                    <span className="gradient-text">Extended Majors</span>{" "}
-                                    <span className="text-white">Rotation System</span>
-                                </h1>
-                                <p className="text-xs text-white">
-                                    Multi-layered relative strength analysis with adaptive filtering • Cross-validated for out-of-sample performance
-                                </p>
-                                <p className="text-xs text-white">
-                                    Asset pool: BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, HYPE, SUI, GOLD (XAUT)
-                                </p>
-                            </div>
-                        </div>
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-2 text-white hover:text-[#95d5b2] transition-colors text-sm"
+                        >
+                            <ArrowLeft className="w-3 h-3" />
+                            <span>Back</span>
+                        </Link>
                         <div className="flex items-center gap-3">
                             <div className="live-indicator text-xs px-3 py-1.5">
                                 <div className="live-dot w-2 h-2" />
-                                <span>Live Model</span>
+                                <span>Live</span>
                             </div>
                             <button
                                 onClick={fetchData}
@@ -226,6 +208,19 @@ export default function EMRSPage() {
                             </button>
                         </div>
                     </div>
+                </motion.div>
+
+                {/* Description */}
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, delay: 0.05 }}
+                    className="glass-card p-3 mb-4 text-xs text-white leading-relaxed"
+                >
+                    <span className="text-white font-medium">How it works:</span>{" "}
+                    The Extended Majors Rotation System (EMRS) uses multi-layered relative strength analysis to rotate between crypto majors (BTC, ETH, SOL, etc.) and gold (XAUT).
+                    The model identifies the strongest asset based on momentum, trend, and volatility filters, switching to cash when no clear signal exists.
+                    Cross-validated for out-of-sample performance with <span className="text-[#52b788]">adaptive risk management</span>.
                 </motion.div>
 
                 {/* Loading/Error */}

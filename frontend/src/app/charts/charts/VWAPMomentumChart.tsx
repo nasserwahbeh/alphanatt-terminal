@@ -153,28 +153,14 @@ export default function VWAPMomentumChart() {
 
     return (
         <div className="p-3 lg:p-4 min-h-full pb-24">
-            {/* Compact Header */}
+            {/* Header */}
             <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
                 className="mb-2"
             >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-green-500/20 to-red-500/20 border border-green-500/30 flex items-center justify-center">
-                            <Activity className="w-4 h-4 text-green-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-lg font-bold">
-                                <span className="text-green-400">VWAP</span>{" "}
-                                <span className="text-white">Momentum</span>
-                            </h1>
-                            <p className="text-[9px] text-white/60">
-                                Combined MVRV Z-Score
-                            </p>
-                        </div>
-                    </div>
+                <div className="flex items-center justify-end">
                     <button
                         onClick={fetchData}
                         disabled={loading}
@@ -330,17 +316,17 @@ export default function VWAPMomentumChart() {
                                     tick={<CustomYAxisTick />}
                                 />
 
-                                {/* Right Y-Axis - BTC Price (log scale) - WHITE axis and labels */}
+                                {/* Right Y-Axis - BTC Price (log scale) - Dark theme */}
                                 <YAxis
                                     yAxisId="right"
                                     orientation="right"
-                                    stroke="#ffffff"
+                                    stroke="#444"
                                     fontSize={9}
                                     domain={["dataMin", "dataMax"]}
                                     scale="log"
-                                    axisLine={{ stroke: "#ffffff", strokeWidth: 1 }}
-                                    tickLine={{ stroke: "#666" }}
-                                    tick={{ fill: "#ffffff" }}
+                                    axisLine={{ stroke: "#333", strokeWidth: 1 }}
+                                    tickLine={{ stroke: "#333" }}
+                                    tick={{ fill: "#888" }}
                                     tickFormatter={(v) => {
                                         if (v >= 1000) return `$${(v / 1000).toFixed(0)}K`;
                                         return `$${v.toFixed(0)}`;

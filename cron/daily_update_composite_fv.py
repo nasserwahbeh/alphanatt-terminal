@@ -16,7 +16,12 @@ import yfinance as yf
 from sklearn.ensemble import RandomForestRegressor
 from datetime import datetime, timedelta
 import os
+import sys
 import requests
+
+# Add backend to path for CoinGecko client
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'backend'))
+from coingecko_client import CoinGeckoDB
 
 # Try XGBoost
 try:
@@ -32,14 +37,11 @@ CSV_FILENAME = "composite_fv_results.csv"
 def fetch_all_data() -> pd.DataFrame:
     """Fetch BTC, SPX, GOLD, and M2 data."""
     print("Fetching data...")
-    
-    # BTC
-    btc_df = yf.download("BTC-USD", period="10y", interval="1d", progress=False)
-    if isinstance(btc_df.columns, pd.MultiIndex):
-        btc_df.columns = btc_df.columns.get_level_values(0)
-    if btc_df.index.tz is not None:
-        btc_df.index = btc_df.index.tz_localize(None)
-    btc_series = btc_df['Close'].rename('BTC')
+
+    # BTC from CoinGecko
+    cg = CoinGeckoDB()
+    btc_df = cg.get_ohlc("BTC", "daily", days=3650)  # 10 years
+    btc_series = btc_df['close'].rename('BTC')
     
     # SPX
     spx_df = yf.download("^GSPC", period="10y", interval="1d", progress=False)
@@ -49,8 +51,8 @@ def fetch_all_data() -> pd.DataFrame:
         spx_df.index = spx_df.index.tz_localize(None)
     spx_series = spx_df['Close'].rename('SPX')
     
-    # GOLD
-    gold_df = yf.download("GLD", period="10y", interval="1d", progress=False)
+    # GOLD (futures)
+    gold_df = yf.download("GC=F", period="10y", interval="1d", progress=False)
     if isinstance(gold_df.columns, pd.MultiIndex):
         gold_df.columns = gold_df.columns.get_level_values(0)
     if gold_df.index.tz is not None:

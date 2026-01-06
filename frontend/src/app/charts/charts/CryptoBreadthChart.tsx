@@ -149,21 +149,7 @@ export default function CryptoBreadthChart() {
                 transition={{ duration: 0.3 }}
                 className="mb-2"
             >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-green-500/20 to-red-500/20 border border-green-500/30 flex items-center justify-center">
-                            <Users className="w-4 h-4 text-green-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-lg font-bold">
-                                <span className="text-green-400">Crypto</span>{" "}
-                                <span className="text-white">Breadth</span>
-                            </h1>
-                            <p className="text-[9px] text-white/60">
-                                % of Top 250 Tokens Above 50-Day EMA
-                            </p>
-                        </div>
-                    </div>
+                <div className="flex items-center justify-end">
                     <button
                         onClick={fetchData}
                         disabled={loading}
@@ -172,6 +158,19 @@ export default function CryptoBreadthChart() {
                         <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loading ? "animate-spin" : ""}`} />
                     </button>
                 </div>
+            </motion.div>
+
+            {/* Description */}
+            <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: 0.05 }}
+                className="glass-card p-3 mb-2 text-xs text-white/80 leading-relaxed"
+            >
+                <span className="text-white font-medium">How it works:</span>{" "}
+                Crypto Breadth measures the percentage of the top 250 tokens trading above their 50-day EMA (Capriole-style).
+                When breadth is <span className="text-green-400">low (&lt;20%)</span>, most tokens are oversold — potential buying opportunity.
+                When breadth is <span className="text-red-400">high (&gt;80%)</span>, most tokens are overbought — consider reducing exposure.
             </motion.div>
 
             {/* Loading state */}

@@ -117,33 +117,18 @@ export default function DCAPage() {
                     transition={{ duration: 0.4 }}
                     className="mb-4"
                 >
-                    <Link
-                        href="/"
-                        className="inline-flex items-center gap-2 text-white hover:text-[#95d5b2] transition-colors text-sm mb-3"
-                    >
-                        <ArrowLeft className="w-3 h-3" />
-                        <span>Back to Terminal</span>
-                    </Link>
-
                     <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#52b788]/20 to-[#40916c]/20 border border-[#52b788]/30 flex items-center justify-center">
-                                <Coins className="w-5 h-5 text-[#52b788]" />
-                            </div>
-                            <div>
-                                <h1 className="text-2xl font-bold">
-                                    <span className="text-[#52b788]">Bitcoin</span>{" "}
-                                    <span className="text-white">DCA Engine</span>
-                                </h1>
-                                <p className="text-xs text-white">
-                                    Multi-system valuation with ML-optimized DCA periods
-                                </p>
-                            </div>
-                        </div>
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-2 text-white hover:text-[#95d5b2] transition-colors text-sm"
+                        >
+                            <ArrowLeft className="w-3 h-3" />
+                            <span>Back</span>
+                        </Link>
                         <div className="flex items-center gap-3">
                             <div className="live-indicator text-xs px-3 py-1.5">
                                 <div className="live-dot w-2 h-2" />
-                                <span>Live Model</span>
+                                <span>Live</span>
                             </div>
                             <button
                                 onClick={fetchData}

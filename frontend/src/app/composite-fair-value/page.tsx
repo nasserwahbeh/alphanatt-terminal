@@ -147,33 +147,18 @@ export default function CompositeFairValuePage() {
                     transition={{ duration: 0.4 }}
                     className="mb-4"
                 >
-                    <Link
-                        href="/"
-                        className="inline-flex items-center gap-2 text-white hover:text-[#95d5b2] transition-colors text-sm mb-3"
-                    >
-                        <ArrowLeft className="w-3 h-3" />
-                        <span>Back to Terminal</span>
-                    </Link>
-
                     <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#52b788]/20 to-[#40916c]/20 border border-[#52b788]/30 flex items-center justify-center">
-                                <Layers className="w-5 h-5 text-[#52b788]" />
-                            </div>
-                            <div>
-                                <h1 className="text-2xl font-bold">
-                                    <span className="text-[#52b788]">Bitcoin</span>{" "}
-                                    <span className="text-white">Fair Value Model</span>
-                                </h1>
-                                <p className="text-xs text-white">
-                                    Composite model combining M2, S&P 500, and Gold indicators
-                                </p>
-                            </div>
-                        </div>
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-2 text-white hover:text-[#95d5b2] transition-colors text-sm"
+                        >
+                            <ArrowLeft className="w-3 h-3" />
+                            <span>Back</span>
+                        </Link>
                         <div className="flex items-center gap-3">
                             <div className="live-indicator text-xs px-3 py-1.5">
                                 <div className="live-dot w-2 h-2" />
-                                <span>Live Model</span>
+                                <span>Live</span>
                             </div>
                             <button
                                 onClick={fetchData}
@@ -287,208 +272,6 @@ export default function CompositeFairValuePage() {
                                     </div>
                                 </div>
                             </div>
-
-                            {/* Model Weights - Ultramodern with Particles */}
-                            <motion.div
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.5, delay: 0.15 }}
-                                className="relative"
-                            >
-                                {/* Section Container - Pure Black */}
-                                <div
-                                    className="rounded-2xl p-6 relative overflow-hidden"
-                                    style={{
-                                        background: '#000000',
-                                        border: '1px solid rgba(255, 255, 255, 0.06)',
-                                    }}
-                                >
-                                    {/* Floating Particles Animation */}
-                                    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-                                        {[...Array(20)].map((_, i) => {
-                                            const size = Math.random() * 2 + 1;
-                                            const startX = Math.random() * 100;
-                                            const duration = Math.random() * 8 + 6;
-                                            const delay = Math.random() * 5;
-                                            const opacity = Math.random() * 0.3 + 0.1;
-
-                                            return (
-                                                <motion.div
-                                                    key={i}
-                                                    className="absolute rounded-full"
-                                                    style={{
-                                                        width: size,
-                                                        height: size,
-                                                        left: `${startX}%`,
-                                                        bottom: -10,
-                                                        background: `rgba(255, 255, 255, ${opacity})`,
-                                                        boxShadow: `0 0 ${size * 2}px rgba(255, 255, 255, ${opacity * 0.5})`,
-                                                    }}
-                                                    animate={{
-                                                        y: [0, -300],
-                                                        opacity: [0, opacity, opacity, 0],
-                                                        x: [0, Math.random() * 20 - 10],
-                                                    }}
-                                                    transition={{
-                                                        duration: duration,
-                                                        delay: delay,
-                                                        repeat: Infinity,
-                                                        ease: "linear",
-                                                    }}
-                                                />
-                                            );
-                                        })}
-                                    </div>
-
-                                    {/* Header */}
-                                    <motion.div
-                                        initial={{ opacity: 0, y: -10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ duration: 0.4, delay: 0.2 }}
-                                        className="flex items-center justify-center gap-3 mb-6 relative z-10"
-                                    >
-                                        <div
-                                            className="h-[1px] w-16"
-                                            style={{ background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2))' }}
-                                        />
-                                        <div className="flex items-center gap-2">
-                                            <Scale className="w-4 h-4 text-white/40" />
-                                            <h3
-                                                className="text-sm font-medium uppercase tracking-[0.2em] text-white/70"
-                                            >
-                                                Model Weights
-                                            </h3>
-                                        </div>
-                                        <div
-                                            className="h-[1px] w-16"
-                                            style={{ background: 'linear-gradient(90deg, rgba(255, 255, 255, 0.2), transparent)' }}
-                                        />
-                                    </motion.div>
-
-                                    {/* Weights Grid */}
-                                    <div className="grid grid-cols-3 gap-4 relative z-10">
-                                        {data.model_weights.map((model, idx) => {
-                                            const colors = ["#a855f7", "#60a5fa", "#fbbf24"];
-                                            const glowColors = ["rgba(168, 85, 247, 0.4)", "rgba(96, 165, 250, 0.4)", "rgba(251, 191, 36, 0.4)"];
-                                            const names = ["M2", "SPX", "GOLD"];
-                                            const fullNames = ["M2 Money Supply", "S&P 500 Index", "Gold (GLD)"];
-                                            const percentage = model.weight;
-
-                                            return (
-                                                <motion.div
-                                                    key={model.name}
-                                                    initial={{ opacity: 0, scale: 0.95 }}
-                                                    animate={{ opacity: 1, scale: 1 }}
-                                                    transition={{ duration: 0.5, delay: 0.25 + idx * 0.1 }}
-                                                    className="group relative"
-                                                >
-                                                    {/* Card - Pure Black */}
-                                                    <div
-                                                        className="relative p-5 rounded-2xl transition-all duration-500 cursor-default overflow-hidden"
-                                                        style={{
-                                                            background: '#000000',
-                                                            border: `1px solid ${colors[idx]}15`,
-                                                        }}
-                                                    >
-                                                        {/* Hover glow effect */}
-                                                        <div
-                                                            className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
-                                                            style={{
-                                                                background: `radial-gradient(circle at center, ${glowColors[idx]} 0%, transparent 70%)`,
-                                                            }}
-                                                        />
-
-                                                        {/* Animated border glow on hover */}
-                                                        <div
-                                                            className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-all duration-500"
-                                                            style={{
-                                                                boxShadow: `inset 0 0 15px ${glowColors[idx]}, 0 0 30px ${glowColors[idx]}40`
-                                                            }}
-                                                        />
-
-                                                        {/* Content */}
-                                                        <div className="relative z-10 text-center">
-                                                            {/* Circular progress ring */}
-                                                            <div className="relative w-24 h-24 mx-auto mb-3">
-                                                                {/* Background ring */}
-                                                                <svg className="w-24 h-24 -rotate-90 absolute">
-                                                                    <circle
-                                                                        cx="48"
-                                                                        cy="48"
-                                                                        r="40"
-                                                                        stroke="rgba(255,255,255,0.03)"
-                                                                        strokeWidth="4"
-                                                                        fill="none"
-                                                                    />
-                                                                </svg>
-                                                                {/* Progress ring */}
-                                                                <svg className="w-24 h-24 -rotate-90 absolute">
-                                                                    <motion.circle
-                                                                        cx="48"
-                                                                        cy="48"
-                                                                        r="40"
-                                                                        stroke={`url(#gradient-${idx})`}
-                                                                        strokeWidth="4"
-                                                                        fill="none"
-                                                                        strokeLinecap="round"
-                                                                        initial={{ strokeDasharray: "0 251.2" }}
-                                                                        animate={{ strokeDasharray: `${percentage * 2.512} 251.2` }}
-                                                                        transition={{ duration: 1.2, delay: 0.3 + idx * 0.15, ease: "easeOut" }}
-                                                                        style={{
-                                                                            filter: `drop-shadow(0 0 8px ${colors[idx]})`
-                                                                        }}
-                                                                    />
-                                                                    <defs>
-                                                                        <linearGradient id={`gradient-${idx}`} x1="0%" y1="0%" x2="100%" y2="0%">
-                                                                            <stop offset="0%" stopColor={colors[idx]} stopOpacity="0.6" />
-                                                                            <stop offset="100%" stopColor={colors[idx]} stopOpacity="1" />
-                                                                        </linearGradient>
-                                                                    </defs>
-                                                                </svg>
-                                                                {/* Center percentage */}
-                                                                <div className="absolute inset-0 flex items-center justify-center">
-                                                                    <motion.div
-                                                                        initial={{ opacity: 0, scale: 0.5 }}
-                                                                        animate={{ opacity: 1, scale: 1 }}
-                                                                        transition={{ duration: 0.5, delay: 0.5 + idx * 0.1 }}
-                                                                    >
-                                                                        <span
-                                                                            className="text-3xl font-light tracking-tight"
-                                                                            style={{
-                                                                                color: colors[idx],
-                                                                                textShadow: `0 0 25px ${glowColors[idx]}`
-                                                                            }}
-                                                                        >
-                                                                            {percentage.toFixed(0)}
-                                                                        </span>
-                                                                        <span
-                                                                            className="text-lg opacity-60"
-                                                                            style={{ color: colors[idx] }}
-                                                                        >
-                                                                            %
-                                                                        </span>
-                                                                    </motion.div>
-                                                                </div>
-                                                            </div>
-
-                                                            {/* Label */}
-                                                            <div
-                                                                className="text-xs font-semibold uppercase tracking-[0.15em] mb-1"
-                                                                style={{ color: colors[idx] }}
-                                                            >
-                                                                {names[idx]}
-                                                            </div>
-                                                            <div className="text-[10px] text-white/30 group-hover:text-white/50 transition-colors">
-                                                                {fullNames[idx]}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </motion.div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            </motion.div>
 
                             {/* Main Composite Chart */}
                             {isFullscreen && (
@@ -638,6 +421,208 @@ export default function CompositeFairValuePage() {
                                 </div>
                             </div>
 
+                            {/* Model Weights - Ultramodern with Particles */}
+                            <motion.div
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.5, delay: 0.15 }}
+                                className="relative"
+                            >
+                                {/* Section Container - Pure Black */}
+                                <div
+                                    className="rounded-2xl p-6 relative overflow-hidden"
+                                    style={{
+                                        background: '#000000',
+                                        border: '1px solid rgba(255, 255, 255, 0.06)',
+                                    }}
+                                >
+                                    {/* Floating Particles Animation */}
+                                    <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                                        {[...Array(20)].map((_, i) => {
+                                            const size = Math.random() * 2 + 1;
+                                            const startX = Math.random() * 100;
+                                            const duration = Math.random() * 8 + 6;
+                                            const delay = Math.random() * 5;
+                                            const opacity = Math.random() * 0.3 + 0.1;
+
+                                            return (
+                                                <motion.div
+                                                    key={i}
+                                                    className="absolute rounded-full"
+                                                    style={{
+                                                        width: size,
+                                                        height: size,
+                                                        left: `${startX}%`,
+                                                        bottom: -10,
+                                                        background: `rgba(255, 255, 255, ${opacity})`,
+                                                        boxShadow: `0 0 ${size * 2}px rgba(255, 255, 255, ${opacity * 0.5})`,
+                                                    }}
+                                                    animate={{
+                                                        y: [0, -300],
+                                                        opacity: [0, opacity, opacity, 0],
+                                                        x: [0, Math.random() * 20 - 10],
+                                                    }}
+                                                    transition={{
+                                                        duration: duration,
+                                                        delay: delay,
+                                                        repeat: Infinity,
+                                                        ease: "linear",
+                                                    }}
+                                                />
+                                            );
+                                        })}
+                                    </div>
+
+                                    {/* Header */}
+                                    <motion.div
+                                        initial={{ opacity: 0, y: -10 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        transition={{ duration: 0.4, delay: 0.2 }}
+                                        className="flex items-center justify-center gap-3 mb-6 relative z-10"
+                                    >
+                                        <div
+                                            className="h-[1px] w-16"
+                                            style={{ background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2))' }}
+                                        />
+                                        <div className="flex items-center gap-2">
+                                            <Scale className="w-4 h-4 text-white/40" />
+                                            <h3
+                                                className="text-sm font-medium uppercase tracking-[0.2em] text-white/70"
+                                            >
+                                                Model Weights
+                                            </h3>
+                                        </div>
+                                        <div
+                                            className="h-[1px] w-16"
+                                            style={{ background: 'linear-gradient(90deg, rgba(255, 255, 255, 0.2), transparent)' }}
+                                        />
+                                    </motion.div>
+
+                                    {/* Weights Grid */}
+                                    <div className="grid grid-cols-3 gap-4 relative z-10">
+                                        {data.model_weights.map((model, idx) => {
+                                            const colors = ["#a855f7", "#60a5fa", "#fbbf24"];
+                                            const glowColors = ["rgba(168, 85, 247, 0.4)", "rgba(96, 165, 250, 0.4)", "rgba(251, 191, 36, 0.4)"];
+                                            const names = ["M2", "SPX", "GOLD"];
+                                            const fullNames = ["M2 Money Supply", "S&P 500 Index", "Gold (GC=F)"];
+                                            const percentage = model.weight;
+
+                                            return (
+                                                <motion.div
+                                                    key={model.name}
+                                                    initial={{ opacity: 0, scale: 0.95 }}
+                                                    animate={{ opacity: 1, scale: 1 }}
+                                                    transition={{ duration: 0.5, delay: 0.25 + idx * 0.1 }}
+                                                    className="group relative"
+                                                >
+                                                    {/* Card - Pure Black */}
+                                                    <div
+                                                        className="relative p-5 rounded-2xl transition-all duration-500 cursor-default overflow-hidden"
+                                                        style={{
+                                                            background: '#000000',
+                                                            border: `1px solid ${colors[idx]}15`,
+                                                        }}
+                                                    >
+                                                        {/* Hover glow effect */}
+                                                        <div
+                                                            className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                                                            style={{
+                                                                background: `radial-gradient(circle at center, ${glowColors[idx]} 0%, transparent 70%)`,
+                                                            }}
+                                                        />
+
+                                                        {/* Animated border glow on hover */}
+                                                        <div
+                                                            className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-all duration-500"
+                                                            style={{
+                                                                boxShadow: `inset 0 0 15px ${glowColors[idx]}, 0 0 30px ${glowColors[idx]}40`
+                                                            }}
+                                                        />
+
+                                                        {/* Content */}
+                                                        <div className="relative z-10 text-center">
+                                                            {/* Circular progress ring */}
+                                                            <div className="relative w-24 h-24 mx-auto mb-3">
+                                                                {/* Background ring */}
+                                                                <svg className="w-24 h-24 -rotate-90 absolute">
+                                                                    <circle
+                                                                        cx="48"
+                                                                        cy="48"
+                                                                        r="40"
+                                                                        stroke="rgba(255,255,255,0.03)"
+                                                                        strokeWidth="4"
+                                                                        fill="none"
+                                                                    />
+                                                                </svg>
+                                                                {/* Progress ring */}
+                                                                <svg className="w-24 h-24 -rotate-90 absolute">
+                                                                    <motion.circle
+                                                                        cx="48"
+                                                                        cy="48"
+                                                                        r="40"
+                                                                        stroke={`url(#gradient-${idx})`}
+                                                                        strokeWidth="4"
+                                                                        fill="none"
+                                                                        strokeLinecap="round"
+                                                                        initial={{ strokeDasharray: "0 251.2" }}
+                                                                        animate={{ strokeDasharray: `${percentage * 2.512} 251.2` }}
+                                                                        transition={{ duration: 1.2, delay: 0.3 + idx * 0.15, ease: "easeOut" }}
+                                                                        style={{
+                                                                            filter: `drop-shadow(0 0 8px ${colors[idx]})`
+                                                                        }}
+                                                                    />
+                                                                    <defs>
+                                                                        <linearGradient id={`gradient-${idx}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                                                                            <stop offset="0%" stopColor={colors[idx]} stopOpacity="0.6" />
+                                                                            <stop offset="100%" stopColor={colors[idx]} stopOpacity="1" />
+                                                                        </linearGradient>
+                                                                    </defs>
+                                                                </svg>
+                                                                {/* Center percentage */}
+                                                                <div className="absolute inset-0 flex items-center justify-center">
+                                                                    <motion.div
+                                                                        initial={{ opacity: 0, scale: 0.5 }}
+                                                                        animate={{ opacity: 1, scale: 1 }}
+                                                                        transition={{ duration: 0.5, delay: 0.5 + idx * 0.1 }}
+                                                                    >
+                                                                        <span
+                                                                            className="text-3xl font-light tracking-tight"
+                                                                            style={{
+                                                                                color: colors[idx],
+                                                                                textShadow: `0 0 25px ${glowColors[idx]}`
+                                                                            }}
+                                                                        >
+                                                                            {percentage.toFixed(0)}
+                                                                        </span>
+                                                                        <span
+                                                                            className="text-lg opacity-60"
+                                                                            style={{ color: colors[idx] }}
+                                                                        >
+                                                                            %
+                                                                        </span>
+                                                                    </motion.div>
+                                                                </div>
+                                                            </div>
+
+                                                            {/* Label */}
+                                                            <div
+                                                                className="text-xs font-semibold uppercase tracking-[0.15em] mb-1"
+                                                                style={{ color: colors[idx] }}
+                                                            >
+                                                                {names[idx]}
+                                                            </div>
+                                                            <div className="text-[10px] text-white/30 group-hover:text-white/50 transition-colors">
+                                                                {fullNames[idx]}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </motion.div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </motion.div>
+
                             {/* Individual Model Charts - Stacked */}
                             <motion.div
                                 initial={{ opacity: 0, y: 10 }}
@@ -746,7 +731,7 @@ export default function CompositeFairValuePage() {
                                             <div className="flex items-center justify-between mb-3">
                                                 <div className="flex items-center gap-2">
                                                     <div className="w-2 h-2 rounded-full bg-yellow-500" />
-                                                    <span className="text-xs font-medium text-yellow-400">Gold (GLD) Model</span>
+                                                    <span className="text-xs font-medium text-yellow-400">Gold (GC=F) Model</span>
                                                 </div>
                                                 <span className="text-xs text-white/60">Lead: 0 days (Coincident)</span>
                                             </div>

@@ -245,37 +245,34 @@ export default function IVHeatmapChart() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
-                className="mb-4"
+                className="mb-2"
             >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-500/20 border border-cyan-500/30 flex items-center justify-center">
-                            <Activity className="w-5 h-5 text-cyan-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-xl font-bold">
-                                <span className="text-cyan-400">Implied Volatility</span>{" "}
-                                <span className="text-white">Heatmap</span>
-                            </h1>
-                            <p className="text-[10px] text-white/60">
-                                BTC Options IV by Moneyness • Powered by Deribit
-                            </p>
-                        </div>
+                <div className="flex items-center justify-end gap-3">
+                    <div className="live-indicator text-xs px-3 py-1.5">
+                        <div className="live-dot w-2 h-2" />
+                        <span>Live</span>
                     </div>
-                    <div className="flex items-center gap-3">
-                        <div className="live-indicator text-xs px-3 py-1.5">
-                            <div className="live-dot w-2 h-2" />
-                            <span>Live</span>
-                        </div>
-                        <button
-                            onClick={fetchData}
-                            disabled={loading}
-                            className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
-                        >
-                            <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? "animate-spin" : ""}`} />
-                        </button>
-                    </div>
+                    <button
+                        onClick={fetchData}
+                        disabled={loading}
+                        className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                    >
+                        <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? "animate-spin" : ""}`} />
+                    </button>
                 </div>
+            </motion.div>
+
+            {/* Description */}
+            <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: 0.03 }}
+                className="glass-card p-3 mb-2 text-xs text-white/80 leading-relaxed"
+            >
+                <span className="text-white font-medium">How it works:</span>{" "}
+                The IV Heatmap visualizes implied volatility across strike prices and time. Brighter areas indicate higher IV (more expensive options).
+                <span className="text-cyan-400"> ATM options</span> typically show lowest IV, while OTM puts/calls show higher IV (volatility smile).
+                Use the contrast slider to enhance visibility.
             </motion.div>
 
             {/* Controls */}

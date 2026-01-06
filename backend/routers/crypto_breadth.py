@@ -124,6 +124,13 @@ async def get_crypto_breadth_data(days: int = 365):
             price=round(float(row['btc_price']), 2) if pd.notna(row['btc_price']) else 0.0
         ))
 
+    # Use the actual date from the data, not current time
+    latest_date = latest['date']
+    if hasattr(latest_date, 'isoformat'):
+        last_updated_str = latest_date.isoformat()
+    else:
+        last_updated_str = str(latest_date)
+
     return CryptoBreadthResponse(
         data=data,
         current_breadth50=round(float(latest['breadth50']), 4),
@@ -132,5 +139,5 @@ async def get_crypto_breadth_data(days: int = 365):
         tokens_above_ema=int(latest['tokens_above_ema']),
         current_zone=zone_name,
         zone_color=zone_color,
-        last_updated=datetime.now(timezone.utc).isoformat()
+        last_updated=last_updated_str
     )

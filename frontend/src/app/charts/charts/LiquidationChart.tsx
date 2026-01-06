@@ -207,36 +207,20 @@ export default function LiquidationChart() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
-                className="mb-4"
+                className="mb-2"
             >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 border border-red-500/30 flex items-center justify-center">
-                            <Flame className="w-5 h-5 text-red-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-xl font-bold">
-                                <span className="text-red-400">Liquidation</span>{" "}
-                                <span className="text-white">Heatmap</span>
-                            </h1>
-                            <p className="text-[10px] text-white/60">
-                                Price levels where leveraged positions are likely liquidated
-                            </p>
-                        </div>
+                <div className="flex items-center justify-end gap-3">
+                    <div className="live-indicator text-xs px-3 py-1.5">
+                        <div className="live-dot w-2 h-2" />
+                        <span>Live</span>
                     </div>
-                    <div className="flex items-center gap-3">
-                        <div className="live-indicator text-xs px-3 py-1.5">
-                            <div className="live-dot w-2 h-2" />
-                            <span>Live</span>
-                        </div>
-                        <button
-                            onClick={fetchData}
-                            disabled={loading}
-                            className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
-                        >
-                            <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? "animate-spin" : ""}`} />
-                        </button>
-                    </div>
+                    <button
+                        onClick={fetchData}
+                        disabled={loading}
+                        className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                    >
+                        <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? "animate-spin" : ""}`} />
+                    </button>
                 </div>
             </motion.div>
 
