@@ -435,11 +435,9 @@ export default function CompositeFairValuePage() {
                                             <div className="w-3 h-0.5 bg-pink-500/60" />
                                             <span className="text-slate-400">±2σ</span>
                                         </div>
-                                        {isZoomed && (
-                                            <span className="text-[10px] text-cyan-400">
-                                                Zoomed • Double-click to reset
-                                            </span>
-                                        )}
+                                        <span className="text-[9px] text-white/40 italic">
+                                            Drag to zoom. Double-click to reset.
+                                        </span>
                                         <button
                                             onClick={() => setIsFullscreen(true)}
                                             className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all ml-2"

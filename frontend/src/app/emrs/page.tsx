@@ -382,9 +382,9 @@ export default function EMRSPage() {
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        {isZoomed && (
-                                            <span className="text-[10px] text-cyan-400">Zoomed • Double-click to reset</span>
-                                        )}
+                                        <span className="text-[9px] text-white/40 italic">
+                                            Drag to zoom. Double-click to reset.
+                                        </span>
                                         <button
                                             onClick={() => setIsFullscreen(true)}
                                             className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"

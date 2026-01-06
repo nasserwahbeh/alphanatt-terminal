@@ -302,11 +302,9 @@ export default function DCAPage() {
                                                     <span className="text-white">BTC Price</span>
                                                 </div>
                                             </div>
-                                            {isZoomed && (
-                                                <span className="text-xs text-cyan-400 ml-4">
-                                                    Zoomed • Double-click to reset
-                                                </span>
-                                            )}
+                                            <span className="text-[9px] text-white/40 italic ml-4">
+                                                Drag to zoom. Double-click to reset.
+                                            </span>
                                         </div>
                                         <button
                                             onClick={() => setIsFullscreen(false)}
@@ -435,11 +433,9 @@ export default function DCAPage() {
                                             <div className="w-6 h-0.5 bg-[#52b788]/40" />
                                             <span className="text-white">BTC Price</span>
                                         </div>
-                                        {isZoomed && (
-                                            <span className="text-[10px] text-cyan-400">
-                                                Zoomed • Double-click to reset
-                                            </span>
-                                        )}
+                                        <span className="text-[9px] text-white/40 italic">
+                                            Drag to zoom. Double-click to reset.
+                                        </span>
                                         <button
                                             onClick={() => setIsFullscreen(true)}
                                             className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"

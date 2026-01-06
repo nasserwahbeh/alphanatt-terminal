@@ -506,6 +506,13 @@ export default function MetricsChart() {
                         </div>
                     </div>
 
+                    {/* Zoom Hint */}
+                    <div className="text-right">
+                        <span className="text-[9px] text-white/40 italic">
+                            Drag to zoom in fullscreen. Double-click to reset.
+                        </span>
+                    </div>
+
                     {/* Indicator Grid - 2x2 */}
                     <div className="grid grid-cols-2 gap-3">
                         {INDICATORS.map((indicator) => {
