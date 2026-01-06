@@ -285,9 +285,9 @@ export default function MarketRegimeChart() {
                         >
                             {/* Left Gradient Bar */}
                             <div
-                                className="absolute top-[15px] bottom-[25px] w-[2px] z-20 rounded-sm"
+                                className="absolute top-[15px] bottom-[50px] w-[2px] z-20 rounded-sm"
                                 style={{
-                                    left: "80px",
+                                    left: "98px",
                                     background: `linear-gradient(to bottom, ${COLORS.trending} 0%, ${COLORS.trending} 37.5%, ${COLORS.neutral} 37.5%, ${COLORS.neutral} 62.5%, ${COLORS.mean_reverting} 62.5%, ${COLORS.mean_reverting} 100%)`
                                 }}
                             />
