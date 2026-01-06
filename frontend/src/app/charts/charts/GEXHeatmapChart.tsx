@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { motion } from "framer-motion";
-import { Activity, RefreshCw } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
 
 interface GEXHeatmapData {
@@ -30,6 +30,7 @@ export default function GEXHeatmapChart() {
     const [error, setError] = useState<string | null>(null);
     const [asset, setAsset] = useState("BTC");
     const [chartKey, setChartKey] = useState(0);
+    const [showWarning, setShowWarning] = useState(true);
     const plotContainerRef = useRef<HTMLDivElement>(null);
 
     const fetchData = async () => {
@@ -255,6 +256,62 @@ export default function GEXHeatmapChart() {
 
     return (
         <div className="p-4 lg:p-6">
+            {/* Development Warning Popup */}
+            <AnimatePresence>
+                {showWarning && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                            transition={{ type: "spring", bounce: 0.3, duration: 0.6 }}
+                            className="relative w-full max-w-md mx-4"
+                        >
+                            <div className="bg-[rgba(12,15,26,0.95)] border border-amber-500/30 rounded-2xl overflow-hidden shadow-2xl backdrop-blur-xl">
+                                {/* Glow effect */}
+                                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-24 bg-amber-500 rounded-full blur-[80px] opacity-20 -translate-y-1/2" />
+
+                                <div className="relative p-6 md:p-8">
+                                    {/* Icon */}
+                                    <div className="flex justify-center mb-5">
+                                        <motion.div
+                                            className="w-14 h-14 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-500/30 flex items-center justify-center"
+                                            animate={{ scale: [1, 1.05, 1] }}
+                                            transition={{ duration: 2, repeat: Infinity }}
+                                        >
+                                            <AlertTriangle className="w-7 h-7 text-amber-500" />
+                                        </motion.div>
+                                    </div>
+
+                                    {/* Title */}
+                                    <h2 className="text-xl md:text-2xl font-bold text-white text-center mb-3">
+                                        Development Notice
+                                    </h2>
+                                    <p className="text-slate-300 text-center text-sm mb-6">
+                                        GEX is still under development, expect glitches and inaccuracies
+                                    </p>
+
+                                    {/* Dismiss Button */}
+                                    <motion.button
+                                        onClick={() => setShowWarning(false)}
+                                        className="w-full py-3 px-4 rounded-lg bg-amber-500 text-slate-900 font-semibold text-sm hover:bg-amber-400 hover:shadow-[0_0_24px_rgba(245,158,11,0.3)] transition-all duration-300"
+                                        whileHover={{ scale: 1.02 }}
+                                        whileTap={{ scale: 0.98 }}
+                                    >
+                                        I Understand
+                                    </motion.button>
+                                </div>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             {/* Header */}
             <motion.div
                 initial={{ opacity: 0, y: 10 }}
