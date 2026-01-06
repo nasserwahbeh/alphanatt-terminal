@@ -102,7 +102,7 @@ export default function GEXHeatmapChart() {
                     zmid: 0,
                     zmin: data.gex_min,
                     zmax: data.gex_max,
-                    zsmooth: 'fast',  // Crisp rendering with minimal interpolation
+                    zsmooth: false,  // No interpolation - crisp rectangular blocks like Kingfisher
                     showscale: true,
                     colorbar: {
                         title: { text: 'GEX', font: { color: '#94a3b8', size: 11 } },

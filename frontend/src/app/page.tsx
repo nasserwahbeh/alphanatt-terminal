@@ -65,10 +65,10 @@ const products = [
 
 const premiumFeatures = [
   {
-    title: "Multi-model",
-    accent: "fair value analysis",
-    image: "/premium/fair-value.png",
-    href: "/composite-fair-value",
+    title: "DCA Engine with",
+    accent: "Z-score timing",
+    image: "/premium/dca.png",
+    href: "/dca",
     layout: "text-left" as const,
   },
   {
@@ -79,10 +79,10 @@ const premiumFeatures = [
     layout: "image-left" as const,
   },
   {
-    title: "DCA Engine with",
-    accent: "Z-score timing",
-    image: "/premium/dca.png",
-    href: "/dca",
+    title: "Multi-model",
+    accent: "fair value analysis",
+    image: "/premium/fair-value.png",
+    href: "/composite-fair-value",
     layout: "text-left" as const,
   },
 ];
