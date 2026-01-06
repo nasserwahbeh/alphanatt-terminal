@@ -14,16 +14,17 @@ import {
     User,
     ChevronDown,
     Settings,
+    Crown,
 } from "lucide-react";
 
 const navItems = [
-    { name: "Home", href: "/" },
-    { name: "Charts", href: "/charts" },
-    { name: "Indicators", href: "/indicators" },
-    { name: "DCA", href: "/dca" },
-    { name: "EMRS", href: "/emrs" },
-    { name: "Fair Value", href: "/composite-fair-value" },
-    { name: "Pricing", href: "/pricing" },
+    { name: "Home", href: "/", premium: false },
+    { name: "Charts", href: "/charts", premium: false },
+    { name: "Indicators", href: "/indicators", premium: false },
+    { name: "DCA", href: "/dca", premium: true },
+    { name: "EMRS", href: "/emrs", premium: true },
+    { name: "Fair Value", href: "/composite-fair-value", premium: true },
+    { name: "Pricing", href: "/pricing", premium: false },
 ];
 
 
@@ -86,7 +87,10 @@ export default function Navbar() {
                                     href={item.href}
                                     className={`nav-link ${isActive ? "nav-link-active" : ""}`}
                                 >
-                                    {item.name}
+                                    <span className="flex items-center gap-1">
+                                        {item.name}
+                                        {item.premium && <Crown className="w-3 h-3 text-violet-400" />}
+                                    </span>
                                 </Link>
                             );
                         })}
@@ -226,7 +230,10 @@ export default function Navbar() {
                                                     : "text-white/70 hover:text-white hover:bg-white/5"
                                                     }`}
                                             >
-                                                {item.name}
+                                                <span className="flex items-center gap-1.5">
+                                                    {item.name}
+                                                    {item.premium && <Crown className="w-3.5 h-3.5 text-violet-400" />}
+                                                </span>
                                             </Link>
                                         </motion.div>
                                     );

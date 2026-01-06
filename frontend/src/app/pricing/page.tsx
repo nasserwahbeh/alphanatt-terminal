@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Check, Sparkles, Zap, Crown, Loader2, ExternalLink } from "lucide-react";
+import { Check, Sparkles, Zap, Crown, Loader2, ExternalLink, X, Minus } from "lucide-react";
 import Link from "next/link";
 
 const WHOP_CHECKOUT_URL = process.env.NEXT_PUBLIC_WHOP_CHECKOUT_URL || "https://whop.com/checkout/plan_zREqzUE0FGuSf";
@@ -12,12 +12,11 @@ const WHOP_CHECKOUT_URL = process.env.NEXT_PUBLIC_WHOP_CHECKOUT_URL || "https://
 const freeTier = {
     name: "Free",
     price: "$0",
-    description: "Get started with basic analytics",
+    description: "Access all charts and indicators",
     features: [
-        "Basic price charts",
-        "Limited indicators",
+        "All charts & heatmaps",
+        "All on-chain indicators",
         "Daily data updates",
-        "Community access",
     ],
 };
 
@@ -25,17 +24,28 @@ const premiumTier = {
     name: "Premium",
     price: "$19.99",
     period: "/month",
-    description: "Full access to all features",
+    description: "Unlock quantitative trading systems",
     features: [
-        "All charts & indicators",
-        "Advanced analytics (EMRS, DCA, Fair Value)",
-        "Real-time data",
-        "Liquidation heatmaps",
-        "IV surface analysis",
+        "Everything in Free",
+        "EMRS Quantitative System",
+        "DCA Engine",
+        "Fair Value Model",
+        "AlphaNatt Suite Tools",
         "Priority support",
-        "Early access to new features",
     ],
 };
+
+// Comparison table data
+const comparisonFeatures = [
+    { name: "All Charts & Heatmaps", free: true, premium: true },
+    { name: "On-Chain Indicators", free: true, premium: true },
+    { name: "Daily Data Updates", free: true, premium: true },
+    { name: "EMRS Quantitative System", free: false, premium: true },
+    { name: "DCA Engine", free: false, premium: true },
+    { name: "Fair Value Model", free: false, premium: true },
+    { name: "AlphaNatt Suite Tools", free: false, premium: true },
+    { name: "Priority Support", free: false, premium: true },
+];
 
 function PricingContent() {
     const { data: session, status } = useSession();
@@ -209,12 +219,74 @@ function PricingContent() {
                     </motion.div>
                 </div>
 
-                {/* FAQ or Additional Info */}
+                {/* Comparison Table */}
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5, delay: 0.3 }}
-                    className="mt-16 text-center space-y-3"
+                    className="mt-16 max-w-3xl mx-auto"
+                >
+                    <h2 className="text-2xl font-bold text-white text-center mb-8">
+                        Compare Plans
+                    </h2>
+                    <div className="bg-[rgba(10,10,10,0.9)] border border-[rgba(255,255,255,0.1)] rounded-2xl overflow-hidden">
+                        {/* Table Header */}
+                        <div className="grid grid-cols-3 bg-[rgba(255,255,255,0.03)] border-b border-[rgba(255,255,255,0.1)]">
+                            <div className="p-4 text-sm font-medium text-slate-400">Feature</div>
+                            <div className="p-4 text-sm font-medium text-slate-400 text-center">Free</div>
+                            <div className="p-4 text-sm font-medium text-center">
+                                <span className="bg-gradient-to-r from-[#4ecdc4] to-[#a855f7] bg-clip-text text-transparent">Premium</span>
+                            </div>
+                        </div>
+                        {/* Table Rows */}
+                        {comparisonFeatures.map((feature, index) => (
+                            <div
+                                key={index}
+                                className={`grid grid-cols-3 ${index !== comparisonFeatures.length - 1 ? "border-b border-[rgba(255,255,255,0.05)]" : ""}`}
+                            >
+                                <div className="p-4 text-sm text-slate-300">{feature.name}</div>
+                                <div className="p-4 flex justify-center">
+                                    {feature.free ? (
+                                        <Check className="w-5 h-5 text-slate-500" />
+                                    ) : (
+                                        <Minus className="w-5 h-5 text-slate-700" />
+                                    )}
+                                </div>
+                                <div className="p-4 flex justify-center">
+                                    <Check className="w-5 h-5 text-[#4ecdc4]" />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* CTA Button below table */}
+                    {!session?.user?.isPremium && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.5, delay: 0.4 }}
+                            className="mt-8 text-center"
+                        >
+                            <motion.button
+                                onClick={handleSubscribe}
+                                className="px-8 py-4 rounded-xl font-semibold bg-gradient-to-r from-[#4ecdc4] to-[#a855f7] text-white hover:opacity-90 transition-all duration-300 inline-flex items-center gap-2"
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.98 }}
+                            >
+                                <Crown className="w-5 h-5" />
+                                Upgrade to Premium
+                                <ExternalLink className="w-4 h-4" />
+                            </motion.button>
+                        </motion.div>
+                    )}
+                </motion.div>
+
+                {/* FAQ or Additional Info */}
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.5 }}
+                    className="mt-12 text-center space-y-3"
                 >
                     {!session?.user?.isPremium && (
                         <p className="text-[#71717a] text-sm">

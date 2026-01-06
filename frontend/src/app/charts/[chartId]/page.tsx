@@ -28,8 +28,8 @@ const staticCharts: Record<string, React.ComponentType> = {
     "market-regime": MarketRegimeChart,
 };
 
-// Charts that require premium access
-const premiumCharts = new Set(["iv-heatmap"]);
+// Charts that require premium access (none - premium is for DCA, EMRS, Fair Value pages)
+const premiumCharts = new Set<string>([]);
 
 // Metric definitions with colors and ref lines
 const metricConfigs: Record<string, { color: string; refLines: number[] }> = {
