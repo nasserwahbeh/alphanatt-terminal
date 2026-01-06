@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { API_BASE_URL } from "@/config/api";
 import { motion } from "framer-motion";
-import { TrendingUp, RefreshCw, Maximize2, Minimize2 } from "lucide-react";
+import { RefreshCw, Maximize2, Minimize2 } from "lucide-react";
 import {
     XAxis,
     YAxis,
@@ -11,7 +11,6 @@ import {
     ResponsiveContainer,
     Line,
     ComposedChart,
-    Scatter,
     ReferenceArea,
 } from "recharts";
 
@@ -205,21 +204,6 @@ export default function PowerLawChart() {
         return null;
     };
 
-    // Custom dot renderer for colored price points
-    const renderColoredDot = (props: any): React.ReactElement => {
-        const { cx, cy, payload } = props;
-        if (!cx || !cy || !payload) return <g />;
-        return (
-            <circle
-                cx={cx}
-                cy={cy}
-                r={2}
-                fill={payload.color}
-                stroke="none"
-            />
-        );
-    };
-
     // Color bar gradient for legend
     const ColorBar = () => (
         <div className="flex flex-col items-center gap-1">
@@ -239,31 +223,18 @@ export default function PowerLawChart() {
 
     return (
         <div className="p-3 lg:p-4 min-h-full pb-24">
-            {/* Header */}
-            <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
-                className="mb-4"
-            >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500/20 to-red-500/20 border border-orange-500/30 flex items-center justify-center">
-                            <TrendingUp className="w-4 h-4 text-orange-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-lg font-bold">
-                                <span className="text-orange-400">Bitcoin</span>{" "}
-                                <span className="text-white">Power Law</span>
-                            </h1>
-                            <p className="text-[9px] text-white/60">
-                                Log-log regression model with deviation percentiles
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2">
+            {/* Current Stats */}
+            {data && (
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.1 }}
+                    className="relative mb-4"
+                >
+                    {/* Action buttons */}
+                    <div className="absolute top-0 right-0 flex items-center gap-2 z-10">
                         {isZoomed && (
-                            <span className="text-[10px] text-cyan-400">
+                            <span className="text-[10px] text-cyan-400 mr-2">
                                 Zoomed - Double-click to reset
                             </span>
                         )}
@@ -282,37 +253,28 @@ export default function PowerLawChart() {
                             <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loading ? "animate-spin" : ""}`} />
                         </button>
                     </div>
-                </div>
-            </motion.div>
-
-            {/* Current Stats */}
-            {data && (
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: 0.1 }}
-                    className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4"
-                >
-                    <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                        <div className="text-[10px] text-white/50 uppercase tracking-wider mb-1">Current Price</div>
-                        <div className="text-lg font-bold text-white">${data.current_price.toLocaleString()}</div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                        <div className="text-[10px] text-white/50 uppercase tracking-wider mb-1">Fair Value</div>
-                        <div className="text-lg font-bold text-green-400">${data.fair_value.toLocaleString()}</div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                        <div className="text-[10px] text-white/50 uppercase tracking-wider mb-1">Deviation %ile</div>
-                        <div
-                            className="text-lg font-bold"
-                            style={{ color: getPercentileColor(data.current_percentile) }}
-                        >
-                            {data.current_percentile.toFixed(0)}%
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                            <div className="text-[10px] text-white/50 uppercase tracking-wider mb-1">Current Price</div>
+                            <div className="text-lg font-bold text-white">${data.current_price.toLocaleString()}</div>
                         </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                        <div className="text-[10px] text-white/50 uppercase tracking-wider mb-1">R-Squared</div>
-                        <div className="text-lg font-bold text-purple-400">{(data.r_squared * 100).toFixed(1)}%</div>
+                        <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                            <div className="text-[10px] text-white/50 uppercase tracking-wider mb-1">Fair Value</div>
+                            <div className="text-lg font-bold text-green-400">${data.fair_value.toLocaleString()}</div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                            <div className="text-[10px] text-white/50 uppercase tracking-wider mb-1">Deviation %ile</div>
+                            <div
+                                className="text-lg font-bold"
+                                style={{ color: getPercentileColor(data.current_percentile) }}
+                            >
+                                {data.current_percentile.toFixed(0)}%
+                            </div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                            <div className="text-[10px] text-white/50 uppercase tracking-wider mb-1">R-Squared</div>
+                            <div className="text-lg font-bold text-purple-400">{(data.r_squared * 100).toFixed(1)}%</div>
+                        </div>
                     </div>
                 </motion.div>
             )}
@@ -398,12 +360,21 @@ export default function PowerLawChart() {
                                     <Line type="monotone" dataKey="predicted" stroke="#00ff00" strokeWidth={2} dot={false} />
                                     {/* Support line (red) */}
                                     <Line type="monotone" dataKey="support" stroke="#ff0000" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
-                                    {/* Price scatter with colored dots */}
-                                    <Scatter dataKey="price" shape={renderColoredDot} />
+                                    {/* Price line with colored dots */}
+                                    <Line
+                                        type="monotone"
+                                        dataKey="price"
+                                        stroke="transparent"
+                                        dot={(props: any) => {
+                                            const { cx, cy, payload } = props;
+                                            if (!cx || !cy || !payload) return <g />;
+                                            return <circle cx={cx} cy={cy} r={2} fill={payload.color} stroke="none" />;
+                                        }}
+                                    />
                                     {/* Hidden line for percentile tooltip */}
                                     <Line type="monotone" dataKey="percentile" stroke="transparent" dot={false} />
                                     {refAreaLeft && refAreaRight && (
-                                        <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="rgba(78, 205, 196, 0.3)" fillOpacity={0.3} />
+                                        <ReferenceArea x1={refAreaLeft} x2={refAreaRight} stroke="rgba(78, 205, 196, 0.8)" strokeWidth={1} fill="rgba(78, 205, 196, 0.2)" fillOpacity={0.3} />
                                     )}
                                 </ComposedChart>
                             </ResponsiveContainer>
@@ -504,10 +475,16 @@ export default function PowerLawChart() {
                                     isAnimationActive={false}
                                 />
 
-                                {/* Price scatter with colored dots */}
-                                <Scatter
+                                {/* Price line with colored dots */}
+                                <Line
+                                    type="monotone"
                                     dataKey="price"
-                                    shape={renderColoredDot}
+                                    stroke="transparent"
+                                    dot={(props: any) => {
+                                        const { cx, cy, payload } = props;
+                                        if (!cx || !cy || !payload) return <g />;
+                                        return <circle cx={cx} cy={cy} r={2} fill={payload.color} stroke="none" />;
+                                    }}
                                     isAnimationActive={false}
                                 />
 
@@ -519,8 +496,9 @@ export default function PowerLawChart() {
                                     <ReferenceArea
                                         x1={refAreaLeft}
                                         x2={refAreaRight}
-                                        strokeOpacity={0.3}
-                                        fill="rgba(78, 205, 196, 0.3)"
+                                        stroke="rgba(78, 205, 196, 0.8)"
+                                        strokeWidth={1}
+                                        fill="rgba(78, 205, 196, 0.2)"
                                         fillOpacity={0.3}
                                     />
                                 )}
