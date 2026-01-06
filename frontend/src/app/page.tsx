@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, Zap, Crown, ExternalLink } from "lucide-react";
 import { useMemo } from "react";
 
 // ============================================
@@ -136,11 +136,11 @@ export default function HomePage() {
           transition={{ duration: 1, ease: [0.23, 1, 0.32, 1] }}
         >
           <h1 className="hero-title-kiyotaka">
-            Trade Smarter. <em>Spend Nothing.</em>
+            Escape the gravity of <em>average</em>
           </h1>
 
           <p className="hero-subtitle-kiyotaka">
-            Why pay for premium signals when you can generate your own?
+            Why follow the herd's pull when you have the force to break away?
           </p>
 
           <Link href="/auth/signin">
@@ -253,6 +253,136 @@ export default function HomePage() {
             </motion.div>
           ))}
         </div>
+      </section>
+
+      {/* ============================================
+          CHOOSE YOUR PLAN
+          ============================================ */}
+      <section className="py-24 px-4">
+        <motion.div
+          className="max-w-5xl mx-auto"
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6 }}
+        >
+          <div className="text-center mb-12">
+            <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
+              Choose Your Plan
+            </h2>
+            <p className="text-[#71717a] text-lg max-w-2xl mx-auto">
+              Start free or unlock premium quantitative trading systems
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+            {/* Free Tier */}
+            <motion.div
+              initial={{ opacity: 0, x: -20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5, delay: 0.1 }}
+              className="relative"
+            >
+              <div className="h-full bg-[rgba(10,10,10,0.9)] border border-[rgba(255,255,255,0.1)] rounded-2xl p-8">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.05)] flex items-center justify-center">
+                    <Zap className="w-5 h-5 text-slate-400" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-white">Free</h3>
+                </div>
+
+                <div className="mb-4">
+                  <span className="text-4xl font-bold text-white">$0</span>
+                  <span className="text-[#71717a]">/month</span>
+                </div>
+
+                <p className="text-[#71717a] mb-6">Access all charts and indicators</p>
+
+                <ul className="space-y-3 mb-8">
+                  {["All charts & heatmaps", "All on-chain indicators", "Daily data updates"].map((feature, index) => (
+                    <li key={index} className="flex items-start gap-3">
+                      <Check className="w-5 h-5 text-slate-500 mt-0.5 shrink-0" />
+                      <span className="text-slate-300">{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <Link href="/auth/signup">
+                  <motion.button
+                    className="w-full py-3 rounded-xl font-medium bg-[rgba(255,255,255,0.05)] text-slate-300 hover:bg-[rgba(255,255,255,0.1)] transition-all duration-300"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    Get Started Free
+                  </motion.button>
+                </Link>
+              </div>
+            </motion.div>
+
+            {/* Premium Tier */}
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+              className="relative"
+            >
+              {/* Glow effect */}
+              <div className="absolute -inset-1 bg-gradient-to-r from-[#4ecdc4] via-[#a855f7] to-[#4ecdc4] rounded-2xl blur-xl opacity-20" />
+
+              <div className="relative h-full bg-[rgba(10,10,10,0.9)] border border-[rgba(78,205,196,0.25)] rounded-2xl p-8">
+                {/* Popular badge */}
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                  <span className="px-4 py-1 rounded-full text-xs font-medium bg-gradient-to-r from-[#4ecdc4] to-[#a855f7] text-white">
+                    Most Popular
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3 mb-4 mt-2">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[rgba(78,205,196,0.2)] to-[rgba(168,85,247,0.2)] flex items-center justify-center">
+                    <Crown className="w-5 h-5 text-[#4ecdc4]" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-white">Premium</h3>
+                </div>
+
+                <div className="mb-4">
+                  <span className="text-4xl font-bold text-white">$19.99</span>
+                  <span className="text-[#71717a]">/month</span>
+                </div>
+
+                <p className="text-[#71717a] mb-6">Unlock quantitative trading systems</p>
+
+                <ul className="space-y-3 mb-8">
+                  {[
+                    "Everything in Free",
+                    "EMRS Quantitative System",
+                    "DCA Engine",
+                    "Fair Value Model",
+                    "AlphaNatt Suite Tools",
+                    "Priority support",
+                  ].map((feature, index) => (
+                    <li key={index} className="flex items-start gap-3">
+                      <Check className="w-5 h-5 text-[#4ecdc4] mt-0.5 shrink-0" />
+                      <span className="text-slate-300">{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <Link href="/pricing">
+                  <motion.button
+                    className="w-full py-3 rounded-xl font-medium bg-gradient-to-r from-[#4ecdc4] to-[#a855f7] text-white hover:opacity-90 transition-all duration-300 flex items-center justify-center gap-2"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    Get Premium
+                    <ExternalLink className="w-4 h-4" />
+                  </motion.button>
+                </Link>
+              </div>
+            </motion.div>
+          </div>
+        </motion.div>
       </section>
 
       {/* ============================================
