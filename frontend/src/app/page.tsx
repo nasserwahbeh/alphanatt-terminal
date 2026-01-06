@@ -67,7 +67,6 @@ const premiumFeatures = [
   {
     title: "Multi-model",
     accent: "fair value analysis",
-    description: "Combining M2 money supply regression with on-chain metrics for accurate BTC valuation.",
     image: "/premium/fair-value.png",
     href: "/composite-fair-value",
     layout: "text-left" as const,
@@ -75,7 +74,6 @@ const premiumFeatures = [
   {
     title: "EMRS rotation for",
     accent: "crypto majors",
-    description: "Quantitative system for optimal crypto asset allocation across market regimes.",
     image: "/premium/emrs.png",
     href: "/emrs",
     layout: "image-left" as const,
@@ -83,7 +81,6 @@ const premiumFeatures = [
   {
     title: "DCA Engine with",
     accent: "Z-score timing",
-    description: "Smart dollar-cost averaging with valuation timing to optimize your accumulation strategy.",
     image: "/premium/dca.png",
     href: "/dca",
     layout: "text-left" as const,
@@ -268,19 +265,10 @@ export default function HomePage() {
               }}
             >
               <div className="premium-feature-text">
-                <div className="premium-feature-badge">
-                  <Crown className="w-3.5 h-3.5" />
-                  Premium
-                </div>
                 <h3 className="premium-feature-title">
                   {feature.title}{" "}
                   <span className="premium-accent">{feature.accent}</span>
                 </h3>
-                <p className="premium-feature-desc">{feature.description}</p>
-                <Link href={feature.href} className="premium-feature-link">
-                  Learn more
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
               </div>
               <Link href={feature.href} className="premium-feature-image-wrapper">
                 <div className="premium-feature-image">

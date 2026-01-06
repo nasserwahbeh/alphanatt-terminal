@@ -2280,26 +2280,11 @@ h3 {
   max-width: 450px;
 }
 
-.premium-feature-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, rgba(78, 205, 196, 0.15), rgba(168, 85, 247, 0.15));
-  border: 1px solid rgba(78, 205, 196, 0.3);
-  color: #4ecdc4;
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 24px;
-}
-
 .premium-feature-title {
   font-size: clamp(2rem, 4vw, 3rem);
   font-weight: 700;
   color: #ffffff;
   line-height: 1.15;
-  margin-bottom: 20px;
 }
 
 .premium-accent {
@@ -2307,28 +2292,6 @@ h3 {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-}
-
-.premium-feature-desc {
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 1rem;
-  line-height: 1.7;
-  margin-bottom: 28px;
-}
-
-.premium-feature-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #4ecdc4;
-  font-size: 14px;
-  font-weight: 600;
-  transition: all 0.3s ease;
-}
-
-.premium-feature-link:hover {
-  gap: 12px;
-  color: #a855f7;
 }
 
 .premium-feature-image-wrapper {
@@ -2340,7 +2303,7 @@ h3 {
 .premium-feature-image {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 1920 / 830;
   border-radius: 16px;
   overflow: hidden;
   background: transparent;
