@@ -46,7 +46,7 @@ VALID_SYMBOLS = set(COINS.keys())
 VALID_TIMEFRAMES = set(TIMEFRAMES.keys())
 
 # Popular tokens for default display (top 10)
-POPULAR_TOKENS = ["BTC", "ETH", "SOL", "XRP", "BNB", "ADA", "DOGE", "AVAX", "DOT", "LINK"]
+POPULAR_TOKENS = ["BTC", "ETH", "XRP", "BNB", "SOL", "TRX", "DOGE", "ADA", "BCH", "LINK"]
 
 
 class LiquidationZone(BaseModel):

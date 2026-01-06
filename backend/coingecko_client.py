@@ -21,48 +21,31 @@ log = logging.getLogger(__name__)
 API_URL = "https://pro-api.coingecko.com/api/v3"
 DB_PATH = Path(__file__).parent / "coingecko.db"
 
-# Symbol → CoinGecko ID (Top 100 Cryptocurrencies)
+# Symbol → CoinGecko ID (Top 50 by Market Cap - Jan 2026)
+# Excludes: stablecoins, wrapped tokens, exchange tokens
 COINS = {
     # Top 10
-    "BTC": "bitcoin", "ETH": "ethereum", "BNB": "binancecoin", "XRP": "ripple",
-    "SOL": "solana", "ADA": "cardano", "DOGE": "dogecoin", "AVAX": "avalanche-2",
-    "TRX": "tron", "DOT": "polkadot",
+    "BTC": "bitcoin", "ETH": "ethereum", "XRP": "ripple", "BNB": "binancecoin",
+    "SOL": "solana", "TRX": "tron", "DOGE": "dogecoin", "ADA": "cardano",
+    "BCH": "bitcoin-cash", "LINK": "chainlink",
     # 11-20
-    "LINK": "chainlink", "TON": "the-open-network",
-    "SHIB": "shiba-inu", "LTC": "litecoin", "BCH": "bitcoin-cash", "DAI": "dai",
-    "UNI": "uniswap", "ATOM": "cosmos", "XMR": "monero",
+    "ZEC": "zcash", "XMR": "monero", "XLM": "stellar", "SUI": "sui",
+    "LTC": "litecoin", "HYPE": "hyperliquid", "AVAX": "avalanche-2",
+    "HBAR": "hedera-hashgraph", "SHIB": "shiba-inu", "TON": "the-open-network",
     # 21-30
-    "ETC": "ethereum-classic", "XLM": "stellar", "OKB": "okb", "NEAR": "near",
-    "APT": "aptos", "FIL": "filecoin", "HBAR": "hedera-hashgraph", "ICP": "internet-computer",
-    "ARB": "arbitrum", "OP": "optimism",
+    "CRO": "crypto-com-chain", "UNI": "uniswap", "DOT": "polkadot",
+    "MNT": "mantle", "PEPE": "pepe", "TAO": "bittensor", "AAVE": "aave",
+    "OKB": "okb", "NEAR": "near", "ETC": "ethereum-classic",
     # 31-40
-    "MKR": "maker", "VET": "vechain", "AAVE": "aave", "INJ": "injective-protocol",
-    "RUNE": "thorchain", "GRT": "the-graph", "IMX": "immutable-x", "QNT": "quant-network",
-    "THETA": "theta-token", "ALGO": "algorand",
+    "ENA": "ethena", "ICP": "internet-computer", "WLD": "worldcoin-wld",
+    "APT": "aptos", "ONDO": "ondo-finance", "KAS": "kaspa",
+    "POL": "polygon-ecosystem-token", "ARB": "arbitrum", "ALGO": "algorand",
+    "RENDER": "render-token",
     # 41-50
-    "FTM": "fantom", "SEI": "sei-network", "RNDR": "render-token", "STX": "blockstack",
-    "EGLD": "elrond-erd-2", "SAND": "the-sandbox", "AXS": "axie-infinity", "MANA": "decentraland",
-    "CRV": "curve-dao-token",
-    # 51-60
-    "LDO": "lido-dao", "GALA": "gala", "KAVA": "kava", "XTZ": "tezos",
-    "FLOW": "flow", "MINA": "mina-protocol", "CFX": "conflux-token", "NEO": "neo",
-    "CAKE": "pancakeswap-token", "PEPE": "pepe",
-    # 61-70
-    "WLD": "worldcoin-wld", "SUI": "sui", "TIA": "celestia", "FET": "fetch-ai",
-    "AGIX": "singularitynet", "OCEAN": "ocean-protocol", "ROSE": "oasis-network",
-    "ZIL": "zilliqa", "1INCH": "1inch", "ENS": "ethereum-name-service",
-    # 71-80
-    "RPL": "rocket-pool", "GMX": "gmx", "DYDX": "dydx", "COMP": "compound-governance-token",
-    "BAL": "balancer", "YFI": "yearn-finance", "ZRX": "0x", "ENJ": "enjincoin",
-    "CHZ": "chiliz", "HOT": "holotoken",
-    # 81-90
-    "IOTA": "iota", "KSM": "kusama", "WAVES": "waves", "ZEC": "zcash",
-    "DASH": "dash", "XEM": "nem", "QTUM": "qtum", "ICX": "icon",
-    "OMG": "omisego", "BAT": "basic-attention-token",
-    # 91-100
-    "ANKR": "ankr", "CELO": "celo", "ONE": "harmony", "LRC": "loopring",
-    "SUSHI": "sushi", "MASK": "mask-network", "CKB": "nervos-network", "KDA": "kadena",
-    "AR": "arweave", "BLUR": "blur",
+    "ATOM": "cosmos", "FIL": "filecoin", "QNT": "quant-network",
+    "VET": "vechain", "BONK": "bonk", "FLR": "flare-networks",
+    "INJ": "injective-protocol", "SEI": "sei-network", "FET": "fetch-ai",
+    "IMX": "immutable-x",
 }
 
 # Granularity config: seconds per candle
