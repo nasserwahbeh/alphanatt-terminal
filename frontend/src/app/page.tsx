@@ -170,7 +170,7 @@ export default function HomePage() {
             Why follow the herd's pull when you have the force to break away?
           </p>
 
-          <Link href="/auth/signin">
+          <Link href="/auth/signup">
             <motion.button
               className="hero-cta-light"
               whileHover={{ scale: 1.02 }}
@@ -465,7 +465,7 @@ export default function HomePage() {
             Join traders using data-driven analysis to stay ahead of the market.
           </p>
 
-          <Link href="/auth/signin">
+          <Link href="/auth/signup">
             <motion.button
               className="hero-cta-light"
               whileHover={{ scale: 1.02 }}

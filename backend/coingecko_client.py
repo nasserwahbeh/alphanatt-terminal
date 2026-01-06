@@ -28,7 +28,7 @@ COINS = {
     "SOL": "solana", "ADA": "cardano", "DOGE": "dogecoin", "AVAX": "avalanche-2",
     "TRX": "tron", "DOT": "polkadot",
     # 11-20
-    "LINK": "chainlink", "MATIC": "matic-network", "TON": "the-open-network",
+    "LINK": "chainlink", "TON": "the-open-network",
     "SHIB": "shiba-inu", "LTC": "litecoin", "BCH": "bitcoin-cash", "DAI": "dai",
     "UNI": "uniswap", "ATOM": "cosmos", "XMR": "monero",
     # 21-30
@@ -42,7 +42,7 @@ COINS = {
     # 41-50
     "FTM": "fantom", "SEI": "sei-network", "RNDR": "render-token", "STX": "blockstack",
     "EGLD": "elrond-erd-2", "SAND": "the-sandbox", "AXS": "axie-infinity", "MANA": "decentraland",
-    "SNX": "synthetix-network-token", "CRV": "curve-dao-token",
+    "CRV": "curve-dao-token",
     # 51-60
     "LDO": "lido-dao", "GALA": "gala", "KAVA": "kava", "XTZ": "tezos",
     "FLOW": "flow", "MINA": "mina-protocol", "CFX": "conflux-token", "NEO": "neo",

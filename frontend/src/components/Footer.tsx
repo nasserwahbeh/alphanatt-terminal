@@ -8,7 +8,6 @@ import {
     Layers,
     BarChart3,
     Sparkles,
-    Mail,
 } from "lucide-react";
 
 // X (Twitter) Icon
@@ -137,11 +136,13 @@ export default function Footer() {
                             ))}
                             <li>
                                 <a
-                                    href="mailto:contact@alphanatt.com"
+                                    href="https://x.com/AlphaNatt"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
                                     className="footer-link flex items-center gap-2"
                                 >
-                                    <Mail className="w-3.5 h-3.5" />
-                                    <span>contact@alphanatt.com</span>
+                                    <XIcon />
+                                    <span>Contact via X DMs</span>
                                 </a>
                             </li>
                         </ul>

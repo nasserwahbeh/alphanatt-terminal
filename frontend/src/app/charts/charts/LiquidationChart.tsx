@@ -150,6 +150,26 @@ export default function LiquidationChart() {
                 [1.00, 'rgb(255, 255, 255)'],  // White (hottest)
             ];
 
+            // Determine tick format based on price magnitude
+            const getTickFormat = (price: number): string => {
+                if (price >= 1000) return '$,.0f';
+                if (price >= 10) return '$,.1f';
+                if (price >= 1) return '$,.2f';
+                if (price >= 0.01) return '$,.4f';
+                return '$,.6f';
+            };
+            const tickFormat = getTickFormat(data.current_price);
+
+            // Get decimal places for hover template
+            const getHoverDecimals = (price: number): number => {
+                if (price >= 1000) return 0;
+                if (price >= 10) return 1;
+                if (price >= 1) return 2;
+                if (price >= 0.01) return 4;
+                return 6;
+            };
+            const hoverDecimals = getHoverDecimals(data.current_price);
+
             // Create x indices for proper alignment
             const xIndices = Array.from({ length: data.ohlc_data.length }, (_, i) => i);
 
@@ -181,7 +201,7 @@ export default function LiquidationChart() {
                         ticktext: ['Low', 'Med', 'High'],
                         outlinewidth: 0,
                     },
-                    hovertemplate: '<b>$%{y:,.0f}</b><br>Intensity: %{z:.1f}<extra></extra>',
+                    hovertemplate: `<b>$%{y:,.${hoverDecimals}f}</b><br>Intensity: %{z:.1f}<extra></extra>`,
                 },
                 // Candlesticks (foreground layer)
                 {
@@ -223,7 +243,7 @@ export default function LiquidationChart() {
                     showgrid: false,
                     showline: false,
                     tickfont: { color: '#e2e8f0', size: 10 },
-                    tickformat: '$,.0f',
+                    tickformat: tickFormat,
                     side: 'right',
                 },
                 hovermode: 'x unified',
