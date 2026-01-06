@@ -3,8 +3,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, Zap, Crown, ExternalLink, Lock } from "lucide-react";
-import { useMemo } from "react";
+import { ArrowRight, Check, Zap, Crown, ExternalLink } from "lucide-react";
+import { useMemo, useState, useEffect } from "react";
+import { AnimatePresence } from "framer-motion";
 
 // ============================================
 // GENERATE STARS (memoized to prevent re-render)
@@ -60,21 +61,27 @@ const products = [
       </svg>
     ),
   },
+];
+
+// Premium slideshow data
+const premiumSlides = [
   {
-    brand: "Alphanatt",
-    title: "Premium Tools",
-    description: "Unlock quantitative trading systems: EMRS rotation strategy for crypto majors, DCA Engine with Z-score valuation timing, and Fair Value models combining M2 money supply with on-chain metrics.",
-    href: "/pricing",
+    title: "EMRS rotation for",
+    accent: "crypto majors",
     image: "/premium/premium-tools.png",
-    wide: true,
-    premium: true,
-    // Crown icon SVG
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="product-card-logo">
-        <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z" />
-        <path d="M4 18h16v2H4z" />
-      </svg>
-    ),
+    layout: "text-left",
+  },
+  {
+    title: "DCA Engine with",
+    accent: "Z-score timing",
+    image: "/premium/premium-tools.png",
+    layout: "image-left",
+  },
+  {
+    title: "Multi-model",
+    accent: "fair value analysis",
+    image: "/premium/premium-tools.png",
+    layout: "text-left",
   },
 ];
 
@@ -102,6 +109,15 @@ const steps = [
 
 export default function HomePage() {
   const stars = useStars(100);
+  const [currentSlide, setCurrentSlide] = useState(0);
+
+  // Auto-advance slideshow
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % premiumSlides.length);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <div className="min-h-screen relative">
@@ -193,43 +209,32 @@ export default function HomePage() {
 
         <div className="product-grid">
           {products.map((product, index) => {
-            // Alternate slide direction: left for even indices, right for odd
             const slideDirection = index % 2 === 0 ? -50 : 50;
-            const isWide = 'wide' in product && product.wide;
-            const isPremium = 'premium' in product && product.premium;
 
             return (
               <motion.div
                 key={product.title}
-                initial={{ opacity: 0, x: isWide ? 0 : slideDirection, y: isWide ? 30 : 0 }}
-                whileInView={{ opacity: 1, x: 0, y: 0 }}
+                initial={{ opacity: 0, x: slideDirection }}
+                whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, margin: "-100px" }}
                 transition={{
                   duration: 0.7,
                   delay: index * 0.15,
                   ease: [0.23, 1, 0.32, 1]
                 }}
-                className={isWide ? "md:col-span-2" : ""}
               >
                 <Link href={product.href} className="block h-full">
-                  <div className={`product-card h-full ${isWide ? "product-card-wide" : ""} ${isPremium ? "product-card-premium" : ""}`}>
-                    <div className={`product-card-inner ${isWide ? "md:flex-row" : ""}`}>
-                      <div className={`product-card-image ${isWide ? "md:w-1/2 md:min-h-full" : ""}`}>
+                  <div className="product-card h-full">
+                    <div className="product-card-inner">
+                      <div className="product-card-image">
                         <Image
                           src={product.image}
                           alt={product.title}
                           fill
                           className="object-cover"
                         />
-                        {isPremium && (
-                          <div className="absolute top-4 right-4 px-3 py-1 rounded-full bg-gradient-to-r from-[#4ecdc4] to-[#a855f7] text-white text-xs font-medium flex items-center gap-1.5">
-                            <Crown className="w-3 h-3" />
-                            Premium
-                          </div>
-                        )}
                       </div>
-                      <div className={`product-card-body ${isWide ? "md:w-1/2 md:flex md:flex-col md:justify-center" : ""}`}>
-                        {/* Kiyotaka-style header with icon + brand */}
+                      <div className="product-card-body">
                         <div className="product-card-header">
                           {product.icon}
                           <span className="product-card-brand">{product.brand}</span>
@@ -237,7 +242,7 @@ export default function HomePage() {
                         <h3 className="product-card-title">{product.title}</h3>
                         <p className="product-card-desc">{product.description}</p>
                         <span className="product-card-link">
-                          {isPremium ? "View Plans" : "Explore"}
+                          Explore
                           <ArrowRight className="w-4 h-4" />
                         </span>
                       </div>
@@ -247,6 +252,92 @@ export default function HomePage() {
               </motion.div>
             );
           })}
+        </div>
+
+        {/* Premium Tools Slideshow */}
+        <div className="premium-slideshow">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentSlide}
+              className={`premium-slide ${premiumSlides[currentSlide].layout}`}
+              initial={{ opacity: 0, x: 30 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -30 }}
+              transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+            >
+              {premiumSlides[currentSlide].layout === "text-left" ? (
+                <>
+                  <div className="premium-slide-text">
+                    <h3>
+                      {premiumSlides[currentSlide].title}{" "}
+                      <span className="premium-slide-accent">
+                        {premiumSlides[currentSlide].accent}
+                      </span>
+                    </h3>
+                    <Link href="/pricing">
+                      <motion.button
+                        className="premium-slide-cta"
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                      >
+                        View Plans
+                        <ArrowRight className="w-4 h-4" />
+                      </motion.button>
+                    </Link>
+                  </div>
+                  <div className="premium-slide-image">
+                    <Image
+                      src={premiumSlides[currentSlide].image}
+                      alt={premiumSlides[currentSlide].accent}
+                      fill
+                      className="object-cover rounded-2xl"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="premium-slide-image">
+                    <Image
+                      src={premiumSlides[currentSlide].image}
+                      alt={premiumSlides[currentSlide].accent}
+                      fill
+                      className="object-cover rounded-2xl"
+                    />
+                  </div>
+                  <div className="premium-slide-text">
+                    <h3>
+                      {premiumSlides[currentSlide].title}{" "}
+                      <span className="premium-slide-accent">
+                        {premiumSlides[currentSlide].accent}
+                      </span>
+                    </h3>
+                    <Link href="/pricing">
+                      <motion.button
+                        className="premium-slide-cta"
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                      >
+                        View Plans
+                        <ArrowRight className="w-4 h-4" />
+                      </motion.button>
+                    </Link>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </AnimatePresence>
+
+          {/* Slide indicators */}
+          <div className="premium-indicators">
+            {premiumSlides.map((_, i) => (
+              <button
+                key={i}
+                className={`premium-indicator ${i === currentSlide ? "active" : ""}`}
+                onClick={() => setCurrentSlide(i)}
+                aria-label={`Go to slide ${i + 1}`}
+              />
+            ))}
+          </div>
         </div>
       </section>
 
