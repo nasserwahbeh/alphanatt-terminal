@@ -1,0 +1,300 @@
+"""VAMS (Volatility-Adjusted Momentum Signal) - 42 Macro style indicator.
+
+Implements a cumulative scoring system:
+- Price Momentum: +1 if 21-day EMA > 50-day SMA, -1 otherwise
+- Volatility: +1 if 21-day vol < 50-day median vol, -1 otherwise (crypto is positively correlated with vol)
+- Total Score: -2 (BEARISH), 0 (NEUTRAL), +2 (BULLISH)
+
+Also includes Probable Range Model using ATR bands.
+"""
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel
+from typing import List, Optional
+from datetime import datetime, timezone
+import pandas as pd
+import numpy as np
+from coingecko_client import get_btc_ohlc, get_db
+from cache import cached
+from logging_config import get_logger
+
+log = get_logger("vams")
+
+router = APIRouter()
+
+# Signal colors
+COLORS = {
+    "bullish": "#22c55e",   # Green
+    "neutral": "#eab308",   # Yellow/Orange
+    "bearish": "#ef4444",   # Red
+}
+
+# Asset configurations
+ASSETS = {
+    "bitcoin": {"ticker": "BTC", "name": "Bitcoin"},
+    "ethereum": {"ticker": "ETH", "name": "Ethereum"},
+}
+
+
+class ProbableRange(BaseModel):
+    lower: float
+    upper: float
+    lower_pct: float
+    upper_pct: float
+
+
+class HistoricalDataPoint(BaseModel):
+    date: str
+    price: float
+    signal: int
+    upper_band: float
+    lower_band: float
+
+
+class Statistics(BaseModel):
+    bullish_count: int
+    bearish_count: int
+    neutral_count: int
+    bullish_avg_drawdown: float
+    bearish_avg_drawdown: float
+    neutral_avg_drawdown: float
+
+
+class VAMSResponse(BaseModel):
+    asset: str
+    ticker: str
+    current_price: float
+    current_signal: int
+    signal_label: str
+    signal_color: str
+    probable_range: ProbableRange
+    historical_data: List[HistoricalDataPoint]
+    statistics: Statistics
+    last_updated: str
+
+
+def get_signal_label(signal: int) -> str:
+    """Get human-readable label for VAMS signal."""
+    if signal >= 2:
+        return "BULLISH"
+    elif signal <= -2:
+        return "BEARISH"
+    return "NEUTRAL"
+
+
+def get_signal_color(signal: int) -> str:
+    """Get color for VAMS signal."""
+    if signal >= 2:
+        return COLORS["bullish"]
+    elif signal <= -2:
+        return COLORS["bearish"]
+    return COLORS["neutral"]
+
+
+def calc_vams(df: pd.DataFrame) -> pd.DataFrame:
+    """Calculate VAMS signal and probable range bands.
+
+    Args:
+        df: DataFrame with OHLC data (Open, High, Low, Close columns)
+
+    Returns:
+        DataFrame with additional columns: signal, upper_band, lower_band
+    """
+    close = df['Close']
+    high = df['High'] if 'High' in df.columns else close
+    low = df['Low'] if 'Low' in df.columns else close
+
+    # ===== PRICE MOMENTUM COMPONENT =====
+    # 21-day EMA vs 50-day SMA
+    ema_21 = close.ewm(span=21, adjust=False).mean()
+    sma_50 = close.rolling(50).mean()
+
+    # +1 if EMA > SMA (bullish momentum), -1 otherwise
+    price_score = np.where(ema_21 > sma_50, 1, -1)
+
+    # ===== VOLATILITY COMPONENT =====
+    # Calculate log returns
+    returns = np.log(close / close.shift(1))
+
+    # 21-day rolling volatility (annualized)
+    vol_21 = returns.rolling(21).std() * np.sqrt(365)
+
+    # 50-day rolling median of the 21-day volatility
+    vol_median = vol_21.rolling(50).median()
+
+    # For crypto (positively correlated with volatility):
+    # Low vol = bullish (+1), High vol = bearish (-1)
+    vol_score = np.where(vol_21 < vol_median, 1, -1)
+
+    # ===== TOTAL VAMS SCORE =====
+    # Sum of price and volatility scores: -2, 0, or +2
+    vams_signal = price_score + vol_score
+
+    # ===== PROBABLE RANGE MODEL =====
+    # Calculate ATR (Average True Range)
+    tr1 = high - low
+    tr2 = abs(high - close.shift(1))
+    tr3 = abs(low - close.shift(1))
+    tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+    atr_21 = tr.rolling(21).mean()
+
+    # Upper and lower bands (2x ATR)
+    upper_band = close + (2 * atr_21)
+    lower_band = close - (2 * atr_21)
+
+    # Add to DataFrame
+    df = df.copy()
+    df['signal'] = vams_signal
+    df['upper_band'] = upper_band
+    df['lower_band'] = lower_band
+    df['ema_21'] = ema_21
+    df['sma_50'] = sma_50
+    df['vol_21'] = vol_21
+    df['vol_median'] = vol_median
+
+    return df
+
+
+def calc_statistics(df: pd.DataFrame) -> Statistics:
+    """Calculate forward return statistics by signal regime."""
+    df = df.dropna(subset=['signal'])
+
+    if len(df) < 22:
+        return Statistics(
+            bullish_count=0, bearish_count=0, neutral_count=0,
+            bullish_avg_drawdown=0, bearish_avg_drawdown=0, neutral_avg_drawdown=0
+        )
+
+    # Calculate 21-day forward max drawdown for each point
+    close = df['Close'].values
+    n = len(close)
+
+    forward_drawdowns = []
+    for i in range(n - 21):
+        future_prices = close[i+1:i+22]
+        max_dd = ((future_prices.min() / close[i]) - 1) * 100
+        forward_drawdowns.append(max_dd)
+
+    # Pad with NaN for last 21 days
+    forward_drawdowns.extend([np.nan] * 21)
+    df = df.copy()
+    df['forward_dd'] = forward_drawdowns
+
+    # Group by signal and calculate statistics
+    bullish = df[df['signal'] >= 2]['forward_dd'].dropna()
+    bearish = df[df['signal'] <= -2]['forward_dd'].dropna()
+    neutral = df[(df['signal'] > -2) & (df['signal'] < 2)]['forward_dd'].dropna()
+
+    return Statistics(
+        bullish_count=len(bullish),
+        bearish_count=len(bearish),
+        neutral_count=len(neutral),
+        bullish_avg_drawdown=round(float(bullish.mean()), 1) if len(bullish) > 0 else 0,
+        bearish_avg_drawdown=round(float(bearish.mean()), 1) if len(bearish) > 0 else 0,
+        neutral_avg_drawdown=round(float(neutral.mean()), 1) if len(neutral) > 0 else 0,
+    )
+
+
+def get_asset_ohlc(asset: str, days: int) -> pd.DataFrame:
+    """Get OHLC data for the specified asset."""
+    if asset == "bitcoin":
+        return get_btc_ohlc(days, "ohlc")
+    elif asset == "ethereum":
+        db = get_db()
+        return db.get_ohlc("ethereum", "daily", days)
+    else:
+        raise ValueError(f"Unknown asset: {asset}")
+
+
+@router.get("/data", response_model=VAMSResponse)
+@cached(ttl=300, key_prefix="vams")
+async def get_vams_data(
+    asset: str = Query("bitcoin", description="Asset to analyze (bitcoin or ethereum)"),
+    days: int = Query(1825, description="Number of days of history (default 5 years)")
+):
+    """Get VAMS signal and probable range data for BTC or ETH."""
+    try:
+        if asset not in ASSETS:
+            raise HTTPException(status_code=400, detail=f"Invalid asset. Choose from: {list(ASSETS.keys())}")
+
+        asset_info = ASSETS[asset]
+
+        # Fetch OHLC data
+        df = get_asset_ohlc(asset, days)
+
+        if df.empty or len(df) < 100:
+            raise HTTPException(status_code=500, detail="Insufficient price data")
+
+        log.info(f"Calculating VAMS for {asset} with {len(df)} data points")
+
+        # Calculate VAMS signal and bands
+        df = calc_vams(df)
+
+        # Drop NaN rows (first ~50 days due to rolling calculations)
+        df_clean = df.dropna(subset=['signal', 'upper_band', 'lower_band'])
+
+        if len(df_clean) < 10:
+            raise HTTPException(status_code=500, detail="Not enough data after calculations")
+
+        # Calculate statistics
+        stats = calc_statistics(df_clean)
+
+        # Get current values
+        current = df_clean.iloc[-1]
+        current_price = float(current['Close'])
+        current_signal = int(current['signal'])
+        current_upper = float(current['upper_band'])
+        current_lower = float(current['lower_band'])
+
+        # Calculate probable range percentages
+        upper_pct = round(((current_upper / current_price) - 1) * 100, 2)
+        lower_pct = round(((current_lower / current_price) - 1) * 100, 2)
+
+        # Build historical data (subsample for chart performance)
+        # Keep ~500 points max
+        step = max(1, len(df_clean) // 500)
+        historical_data = []
+
+        for idx in range(0, len(df_clean), step):
+            row = df_clean.iloc[idx]
+            historical_data.append(HistoricalDataPoint(
+                date=row.name.strftime('%Y-%m-%d'),
+                price=round(float(row['Close']), 2),
+                signal=int(row['signal']),
+                upper_band=round(float(row['upper_band']), 2),
+                lower_band=round(float(row['lower_band']), 2),
+            ))
+
+        # Always include the latest point
+        if df_clean.iloc[-1].name != df_clean.iloc[(len(df_clean)-1) // step * step].name:
+            row = df_clean.iloc[-1]
+            historical_data.append(HistoricalDataPoint(
+                date=row.name.strftime('%Y-%m-%d'),
+                price=round(float(row['Close']), 2),
+                signal=int(row['signal']),
+                upper_band=round(float(row['upper_band']), 2),
+                lower_band=round(float(row['lower_band']), 2),
+            ))
+
+        return VAMSResponse(
+            asset=asset,
+            ticker=asset_info["ticker"],
+            current_price=round(current_price, 2),
+            current_signal=current_signal,
+            signal_label=get_signal_label(current_signal),
+            signal_color=get_signal_color(current_signal),
+            probable_range=ProbableRange(
+                lower=round(current_lower, 2),
+                upper=round(current_upper, 2),
+                lower_pct=lower_pct,
+                upper_pct=upper_pct,
+            ),
+            historical_data=historical_data,
+            statistics=stats,
+            last_updated=datetime.now(timezone.utc).isoformat(),
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        log.error(f"VAMS calculation failed for {asset}: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

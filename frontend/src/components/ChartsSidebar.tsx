@@ -42,6 +42,7 @@ const chartCategories = [
         items: [
             { id: "crypto-breadth", name: "Crypto Breadth" },
             { id: "vwap-momentum", name: "VWAP Momentum" },
+            { id: "vams", name: "VAMS Signal" },
             { id: "power-law", name: "Bitcoin Power Law" },
         ],
     },

@@ -18,6 +18,7 @@ import MarketRegimeChart from "../charts/MarketRegimeChart";
 import GEXHeatmapChart from "../charts/GEXHeatmapChart";
 import TreasuryChart from "../charts/TreasuryChart";
 import PowerLawChart from "../charts/PowerLawChart";
+import VAMSChart from "../charts/VAMSChart";
 
 // Static chart components (heatmaps and analysis)
 const staticCharts: Record<string, React.ComponentType> = {
@@ -30,6 +31,7 @@ const staticCharts: Record<string, React.ComponentType> = {
     "market-regime": MarketRegimeChart,
     "treasury": TreasuryChart,
     "power-law": PowerLawChart,
+    "vams": VAMSChart,
 };
 
 // Charts that require premium access (none - premium is for DCA, EMRS, Fair Value pages)
@@ -83,6 +85,7 @@ export default function ChartPage({ params }: PageProps) {
         "market-regime": "Market Regime",
         "treasury": "Bitcoin Treasury",
         "power-law": "Bitcoin Power Law",
+        "vams": "VAMS Signal",
     };
 
     return (
