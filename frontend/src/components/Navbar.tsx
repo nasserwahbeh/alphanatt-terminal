@@ -17,17 +17,22 @@ import {
     Crown,
 } from "lucide-react";
 
+// Regular nav items (no dropdowns)
 const navItems = [
     { name: "Home", href: "/", premium: false },
-    { name: "Charts", href: "/charts", premium: false },
     { name: "Indicators", href: "/indicators", premium: false },
     { name: "DCA", href: "/dca", premium: true },
     { name: "EMRS", href: "/emrs", premium: true },
     { name: "Fair Value", href: "/composite-fair-value", premium: true },
-    { name: "Whales", href: "/whale-tracker", premium: false },
-    { name: "Smart Money", href: "/smart-money", premium: false },
-    { name: "NFTs", href: "/nft-analytics", premium: false },
     { name: "Pricing", href: "/pricing", premium: false },
+];
+
+// Charts dropdown sub-items
+const chartsSubItems = [
+    { name: "Price Charts", href: "/charts", premium: false },
+    { name: "Whale Tracker", href: "/whale-tracker", premium: false },
+    { name: "Smart Money", href: "/smart-money", premium: false },
+    { name: "NFT Analytics", href: "/nft-analytics", premium: false },
 ];
 
 
@@ -36,8 +41,13 @@ export default function Navbar() {
     const [scrolled, setScrolled] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [userMenuOpen, setUserMenuOpen] = useState(false);
+    const [chartsMenuOpen, setChartsMenuOpen] = useState(false);
     const userMenuRef = useRef<HTMLDivElement>(null);
+    const chartsMenuRef = useRef<HTMLDivElement>(null);
     const { data: session, status } = useSession();
+
+    // Check if any charts sub-item is active
+    const isChartsActive = chartsSubItems.some(item => pathname === item.href);
 
     useEffect(() => {
         const handleScroll = () => {
@@ -47,11 +57,14 @@ export default function Navbar() {
         return () => window.removeEventListener("scroll", handleScroll);
     }, []);
 
-    // Close user menu when clicking outside
+    // Close menus when clicking outside
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
                 setUserMenuOpen(false);
+            }
+            if (chartsMenuRef.current && !chartsMenuRef.current.contains(event.target as Node)) {
+                setChartsMenuOpen(false);
             }
         };
         document.addEventListener("mousedown", handleClickOutside);
@@ -82,7 +95,57 @@ export default function Navbar() {
 
                     {/* Desktop Navigation - No icons, bigger text, more spacing */}
                     <div className="hidden md:flex items-center gap-2">
-                        {navItems.map((item) => {
+                        {/* Home link */}
+                        <Link
+                            href="/"
+                            className={`nav-link ${pathname === "/" ? "nav-link-active" : ""}`}
+                        >
+                            Home
+                        </Link>
+
+                        {/* Charts dropdown */}
+                        <div className="relative" ref={chartsMenuRef}>
+                            <button
+                                onClick={() => setChartsMenuOpen(!chartsMenuOpen)}
+                                className={`nav-link flex items-center gap-1 ${isChartsActive ? "nav-link-active" : ""}`}
+                            >
+                                Charts
+                                <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${chartsMenuOpen ? "rotate-180" : ""}`} />
+                            </button>
+
+                            <AnimatePresence>
+                                {chartsMenuOpen && (
+                                    <motion.div
+                                        initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                        exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                                        transition={{ duration: 0.15 }}
+                                        className="absolute left-0 mt-2 w-48 py-2 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-50"
+                                    >
+                                        {chartsSubItems.map((item) => (
+                                            <Link
+                                                key={item.name}
+                                                href={item.href}
+                                                onClick={() => setChartsMenuOpen(false)}
+                                                className={`block px-4 py-2.5 text-sm transition-colors duration-200 ${
+                                                    pathname === item.href
+                                                        ? "text-[#95d5b2] bg-[rgba(149,213,178,0.1)]"
+                                                        : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                                                }`}
+                                            >
+                                                <span className="flex items-center gap-2">
+                                                    {item.name}
+                                                    {item.premium && <Crown className="w-3 h-3 text-[#4ecdc4]" />}
+                                                </span>
+                                            </Link>
+                                        ))}
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </div>
+
+                        {/* Rest of nav items (excluding Home which is already rendered) */}
+                        {navItems.filter(item => item.name !== "Home").map((item) => {
                             const isActive = pathname === item.href;
                             return (
                                 <Link
@@ -231,14 +294,65 @@ export default function Navbar() {
                             className="md:hidden overflow-hidden mt-4 -mx-6 px-6 py-4 bg-[rgba(10,10,15,0.95)] backdrop-blur-xl rounded-lg border border-slate-800/50"
                         >
                             <div className="space-y-1">
-                                {navItems.map((item, index) => {
+                                {/* Home */}
+                                <motion.div
+                                    initial={{ opacity: 0, x: -20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    transition={{ delay: 0, duration: 0.2 }}
+                                >
+                                    <Link
+                                        href="/"
+                                        onClick={() => setMobileOpen(false)}
+                                        className={`block px-4 py-3 rounded-lg transition-all duration-200 font-medium ${pathname === "/"
+                                            ? "bg-[rgba(149,213,178,0.1)] text-[#95d5b2] border border-[rgba(149,213,178,0.2)]"
+                                            : "text-white/70 hover:text-white hover:bg-white/5"
+                                        }`}
+                                    >
+                                        Home
+                                    </Link>
+                                </motion.div>
+
+                                {/* Charts Section */}
+                                <motion.div
+                                    initial={{ opacity: 0, x: -20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    transition={{ delay: 0.05, duration: 0.2 }}
+                                >
+                                    <div className={`px-4 py-3 rounded-lg font-medium ${isChartsActive ? "text-[#95d5b2]" : "text-white/70"}`}>
+                                        Charts
+                                    </div>
+                                    <div className="ml-4 space-y-1">
+                                        {chartsSubItems.map((item, idx) => {
+                                            const isActive = pathname === item.href;
+                                            return (
+                                                <Link
+                                                    key={item.name}
+                                                    href={item.href}
+                                                    onClick={() => setMobileOpen(false)}
+                                                    className={`block px-4 py-2.5 rounded-lg transition-all duration-200 text-sm ${isActive
+                                                        ? "bg-[rgba(149,213,178,0.1)] text-[#95d5b2] border border-[rgba(149,213,178,0.2)]"
+                                                        : "text-white/60 hover:text-white hover:bg-white/5"
+                                                    }`}
+                                                >
+                                                    <span className="flex items-center gap-1.5">
+                                                        {item.name}
+                                                        {item.premium && <Crown className="w-3 h-3 text-[#4ecdc4]" />}
+                                                    </span>
+                                                </Link>
+                                            );
+                                        })}
+                                    </div>
+                                </motion.div>
+
+                                {/* Rest of nav items */}
+                                {navItems.filter(item => item.name !== "Home").map((item, index) => {
                                     const isActive = pathname === item.href;
                                     return (
                                         <motion.div
                                             key={item.name}
                                             initial={{ opacity: 0, x: -20 }}
                                             animate={{ opacity: 1, x: 0 }}
-                                            transition={{ delay: index * 0.05, duration: 0.2 }}
+                                            transition={{ delay: (index + 2) * 0.05, duration: 0.2 }}
                                         >
                                             <Link
                                                 href={item.href}
