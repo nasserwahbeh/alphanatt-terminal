@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { API_BASE_URL } from "@/config/api";
+import AuthGate from "@/components/AuthGate";
 import {
     LineChart,
     Line,
@@ -196,9 +197,10 @@ export default function WhaleTrackerPage() {
     };
 
     return (
-        <div className="min-h-screen px-4 py-6 md:px-8 lg:px-12">
-            <div className="max-w-7xl mx-auto">
-                {/* Header */}
+        <AuthGate accessLevel="free">
+            <div className="min-h-screen px-4 py-6 md:px-8 lg:px-12">
+                <div className="max-w-7xl mx-auto">
+                    {/* Header */}
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -548,7 +550,8 @@ export default function WhaleTrackerPage() {
                         </div>
                     </motion.div>
                 )}
+                </div>
             </div>
-        </div>
+        </AuthGate>
     );
 }

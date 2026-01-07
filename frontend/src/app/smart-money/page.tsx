@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { API_BASE_URL } from "@/config/api";
+import AuthGate from "@/components/AuthGate";
 import {
     BarChart,
     Bar,
@@ -218,17 +219,18 @@ export default function SmartMoneyPage() {
     };
 
     return (
-        <div className="min-h-screen px-4 py-6 md:px-8 lg:px-12">
-            <div className="max-w-7xl mx-auto">
-                {/* Header */}
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4 }}
-                    className="mb-6"
-                >
-                    <div className="flex items-center justify-between">
-                        <Link
+        <AuthGate accessLevel="free">
+            <div className="min-h-screen px-4 py-6 md:px-8 lg:px-12">
+                <div className="max-w-7xl mx-auto">
+                    {/* Header */}
+                    <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.4 }}
+                        className="mb-6"
+                    >
+                        <div className="flex items-center justify-between">
+                            <Link
                             href="/"
                             className="inline-flex items-center gap-2 text-white hover:text-[#95d5b2] transition-colors text-sm"
                         >
@@ -593,7 +595,8 @@ export default function SmartMoneyPage() {
                         </div>
                     </motion.div>
                 )}
+                </div>
             </div>
-        </div>
+        </AuthGate>
     );
 }
