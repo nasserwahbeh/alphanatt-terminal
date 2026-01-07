@@ -27,5 +27,27 @@ export const API_ENDPOINTS = {
         if (days) params.append("days", days.toString());
         return `${API_BASE_URL}/api/vwap-momentum/data${params.toString() ? `?${params}` : ""}`;
     },
+    // Whale Tracker (CoinGecko Analyst)
+    whaleTracker: (network: string, tokenAddress: string) =>
+        `${API_BASE_URL}/api/whale-tracker/data/${network}/${tokenAddress}`,
+    whaleHolders: (network: string, tokenAddress: string) =>
+        `${API_BASE_URL}/api/whale-tracker/holders/${network}/${tokenAddress}`,
+    whaleChart: (network: string, tokenAddress: string) =>
+        `${API_BASE_URL}/api/whale-tracker/chart/${network}/${tokenAddress}`,
+    // Smart Money (CoinGecko Analyst)
+    smartMoney: (network: string, tokenAddress: string) =>
+        `${API_BASE_URL}/api/smart-money/data/${network}/${tokenAddress}`,
+    smartMoneyTraders: (network: string, tokenAddress: string) =>
+        `${API_BASE_URL}/api/smart-money/traders/${network}/${tokenAddress}`,
+    smartMoneyTrades: (network: string, tokenAddress: string) =>
+        `${API_BASE_URL}/api/smart-money/trades/${network}/${tokenAddress}`,
+    // NFT Analytics (CoinGecko Analyst)
+    nftCollections: `${API_BASE_URL}/api/nft-analytics/collections`,
+    nftCollection: (nftId: string, days?: number) =>
+        `${API_BASE_URL}/api/nft-analytics/collection/${nftId}${days ? `?days=${days}` : ""}`,
+    nftChart: (nftId: string, days?: number) =>
+        `${API_BASE_URL}/api/nft-analytics/collection/${nftId}/chart${days ? `?days=${days}` : ""}`,
+    nftMarketplaces: (nftId: string) =>
+        `${API_BASE_URL}/api/nft-analytics/collection/${nftId}/marketplaces`,
     health: `${API_BASE_URL}/api/health`,
 };

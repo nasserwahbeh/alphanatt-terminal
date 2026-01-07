@@ -13,7 +13,7 @@ import os
 # Add parent directory to path to import existing modules
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from routers import emrs, dca, fair_value, composite_fair_value, liquidation, seasonality, metrics, iv_heatmap, vwap_momentum, crypto_breadth, market_regime, gex_heatmap, treasury, power_law
+from routers import emrs, dca, fair_value, composite_fair_value, liquidation, seasonality, metrics, iv_heatmap, vwap_momentum, crypto_breadth, market_regime, gex_heatmap, treasury, power_law, whale_tracker, smart_money, nft_analytics
 from logging_config import get_logger
 
 log = get_logger("main")
@@ -66,6 +66,9 @@ app.include_router(market_regime.router, prefix="/api/market-regime", tags=["Mar
 app.include_router(gex_heatmap.router, prefix="/api/gex-heatmap", tags=["GEX Heatmap"])
 app.include_router(treasury.router, prefix="/api/treasury", tags=["Bitcoin Treasury"])
 app.include_router(power_law.router, prefix="/api/power-law", tags=["Power Law"])
+app.include_router(whale_tracker.router, prefix="/api/whale-tracker", tags=["Whale Tracker"])
+app.include_router(smart_money.router, prefix="/api/smart-money", tags=["Smart Money"])
+app.include_router(nft_analytics.router, prefix="/api/nft-analytics", tags=["NFT Analytics"])
 
 
 @app.get("/")

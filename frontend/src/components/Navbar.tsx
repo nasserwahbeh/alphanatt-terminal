@@ -24,6 +24,9 @@ const navItems = [
     { name: "DCA", href: "/dca", premium: true },
     { name: "EMRS", href: "/emrs", premium: true },
     { name: "Fair Value", href: "/composite-fair-value", premium: true },
+    { name: "Whales", href: "/whale-tracker", premium: false },
+    { name: "Smart Money", href: "/smart-money", premium: false },
+    { name: "NFTs", href: "/nft-analytics", premium: false },
     { name: "Pricing", href: "/pricing", premium: false },
 ];
 
@@ -225,9 +228,9 @@ export default function Navbar() {
                             animate={{ opacity: 1, height: "auto" }}
                             exit={{ opacity: 0, height: 0 }}
                             transition={{ duration: 0.2 }}
-                            className="md:hidden overflow-hidden"
+                            className="md:hidden overflow-hidden mt-4 -mx-6 px-6 py-4 bg-[rgba(10,10,15,0.95)] backdrop-blur-xl rounded-lg border border-slate-800/50"
                         >
-                            <div className="pt-4 pb-2 space-y-1">
+                            <div className="space-y-1">
                                 {navItems.map((item, index) => {
                                     const isActive = pathname === item.href;
                                     return (
