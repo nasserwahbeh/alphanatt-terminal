@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 import numpy as np
 import httpx
 import asyncio
-from scipy.ndimage import gaussian_filter
 
 router = APIRouter()
 
@@ -159,11 +158,11 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
     else:
         iv_min, iv_max = 30, 70
 
-    # High resolution grids for smooth Kingfisher-like appearance
-    n_price = 200  # Dense price rows for smooth vertical gradients
-    n_iv = 100     # Dense IV columns for smooth horizontal gradients
+    # Medium resolution grids for discrete rectangular cells (BackQuant/Kingfisher style)
+    n_price = 30   # Price rows - visible discrete cells
+    n_iv = 20      # IV columns
     price_levels = np.linspace(price_min, price_max, n_price)
-    iv_levels = np.linspace(iv_min, iv_max, n_iv)
+    iv_levels = np.linspace(iv_min, iv_max, n_iv).astype(int)
 
     # Interpolate 1D GEX profile to dense price grid
     gex_profile = np.interp(
@@ -190,9 +189,7 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
 
     # Build 2D heatmap with modulation
     heatmap = np.outer(gex_profile, np.ones(n_iv)) * iv_factors * interactions
-
-    # Apply 2D Gaussian smoothing for professional gradient appearance
-    heatmap = gaussian_filter(heatmap, sigma=(3, 4), mode='reflect')
+    # No smoothing - discrete cells for BackQuant/Kingfisher style
 
     # Calculate current ATM IV
     atm_ivs = [iv for iv in all_ivs if abs(sorted_strikes[np.argmin(np.abs(sorted_strikes - price))] - price) / price < 0.1]
