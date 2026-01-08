@@ -112,15 +112,15 @@ def main():
     
     # Run EMRS update
     results['EMRS'] = run_emrs_update()
-    
+
     # Run Composite Fair Value update
     results['Composite_FV'] = run_composite_fv_update()
-    
-    # Run OHLC data sync
-    results['OHLC_Sync'] = run_ohlc_sync()
 
-    # Run Crypto Breadth50 update
+    # Run Crypto Breadth50 update (before OHLC sync which can timeout on first run)
     results['Breadth50'] = run_breadth_update()
+
+    # Run OHLC data sync (last - can timeout on first run full backfill)
+    results['OHLC_Sync'] = run_ohlc_sync()
 
     # Summary
     end_time = datetime.now(timezone.utc)
