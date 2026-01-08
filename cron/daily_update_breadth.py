@@ -200,6 +200,86 @@ def calculate_breadth50_series(token_prices: dict, btc_df: pd.DataFrame) -> pd.D
     return df_results
 
 
+def run_incremental_breadth(existing_df: pd.DataFrame, db) -> pd.DataFrame:
+    """
+    Incremental update: append new day(s) using cached database prices.
+    No API calls needed - uses previously cached data.
+
+    Returns updated DataFrame or None if incremental not possible.
+    """
+    last_date_str = existing_df['date'].iloc[-1]
+    last_date = pd.to_datetime(last_date_str)
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    # Get list of tokens from database
+    token_ids = db.get_cached_breadth_token_ids()
+    if not token_ids:
+        print("  No cached tokens found, falling back to full rebuild", flush=True)
+        return None
+
+    print(f"  Using {len(token_ids)} cached tokens from database", flush=True)
+
+    # Load all cached prices and pre-compute EMAs
+    token_data = {}
+    for coin_id in token_ids:
+        cached = db.get_breadth_prices(coin_id, START_DATE.strftime("%Y-%m-%d"))
+        if not cached.empty:
+            cached['date'] = pd.to_datetime(cached['date'])
+            cached = cached.sort_values('date')
+            cached['ema50'] = calculate_ema50(cached['price'])
+            token_data[coin_id] = cached.set_index('date')
+
+    print(f"  Loaded price data for {len(token_data)} tokens", flush=True)
+
+    # Calculate breadth for new dates
+    new_dates = pd.date_range(last_date + timedelta(days=1), today, freq='D')
+    if len(new_dates) == 0:
+        print("  No new dates to process", flush=True)
+        return existing_df
+
+    print(f"  Adding {len(new_dates)} new day(s): {new_dates[0].strftime('%Y-%m-%d')} to {new_dates[-1].strftime('%Y-%m-%d')}", flush=True)
+
+    # Get BTC prices for overlay
+    btc_cached = db.get_breadth_prices("bitcoin", START_DATE.strftime("%Y-%m-%d"))
+    btc_lookup = {}
+    if not btc_cached.empty:
+        for _, row in btc_cached.iterrows():
+            btc_lookup[pd.to_datetime(row['date']).strftime('%Y-%m-%d')] = row['price']
+
+    new_rows = []
+    for date in new_dates:
+        tokens_tracked = 0
+        tokens_above_ema = 0
+
+        for coin_id, df in token_data.items():
+            df_to_date = df[df.index <= date]
+            if len(df_to_date) < 50:
+                continue  # Need 50 days for valid EMA
+
+            current_price = df_to_date['price'].iloc[-1]
+            current_ema = df_to_date['ema50'].iloc[-1]
+
+            tokens_tracked += 1
+            if current_price > current_ema:
+                tokens_above_ema += 1
+
+        breadth50 = tokens_above_ema / tokens_tracked if tokens_tracked > 0 else 0
+        date_str = date.strftime('%Y-%m-%d')
+
+        new_rows.append({
+            'date': date_str,
+            'breadth50': breadth50,
+            'btc_price': btc_lookup.get(date_str),
+            'tokens_tracked': tokens_tracked,
+            'tokens_above_ema': tokens_above_ema
+        })
+
+    new_df = pd.DataFrame(new_rows)
+    result = pd.concat([existing_df, new_df], ignore_index=True)
+    result['btc_price'] = result['btc_price'].ffill()
+    return result
+
+
 def update_github_file(filename: str, content: str):
     """Push CSV to GitHub."""
     github_token = os.environ.get("GITHUB_TOKEN")
@@ -239,14 +319,8 @@ def update_github_file(filename: str, content: str):
         return False
 
 
-def main():
-    print("=" * 70, flush=True)
-    print("CRYPTO BREADTH50 - DAILY UPDATE", flush=True)
-    print("=" * 70, flush=True)
-    print(f"Started at: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}", flush=True)
-
-    db = get_db()
-
+def run_full_rebuild(db) -> pd.DataFrame:
+    """Run full breadth calculation fetching all token prices."""
     # Step 1: Get current top 250 tokens
     tokens = get_top_250_tokens()
 
@@ -279,17 +353,51 @@ def main():
     print(f"  BTC data: {len(btc_df)} days", flush=True)
 
     # Step 4: Calculate Breadth50 time series
-    results_df = calculate_breadth50_series(token_prices, btc_df)
+    return calculate_breadth50_series(token_prices, btc_df)
 
-    # Step 5: Save to CSV
+
+def main():
+    print("=" * 70, flush=True)
+    print("CRYPTO BREADTH50 - DAILY UPDATE", flush=True)
+    print("=" * 70, flush=True)
+    print(f"Started at: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}", flush=True)
+
+    db = get_db()
+    results_df = None
+
+    # Try incremental update first (fast path - no API calls needed)
+    if os.path.exists(CSV_FILENAME):
+        try:
+            existing = pd.read_csv(CSV_FILENAME)
+            last_date = pd.to_datetime(existing['date'].iloc[-1]).date()
+            today = datetime.now(timezone.utc).date()
+            days_behind = (today - last_date).days
+
+            if days_behind <= 3:
+                print(f"\nTrying incremental update ({days_behind} day(s) behind)...", flush=True)
+                results_df = run_incremental_breadth(existing, db)
+                if results_df is not None:
+                    print("✅ Incremental update successful!", flush=True)
+            else:
+                print(f"\nData is {days_behind} days behind, running full rebuild...", flush=True)
+        except Exception as e:
+            print(f"\nIncremental update failed: {e}", flush=True)
+            print("Falling back to full rebuild...", flush=True)
+
+    # Fall back to full rebuild if incremental didn't work
+    if results_df is None:
+        print("\nRunning full rebuild (this may take several minutes)...", flush=True)
+        results_df = run_full_rebuild(db)
+
+    # Save to CSV
     csv_content = results_df.to_csv(index=False)
 
     # Save locally
     with open(CSV_FILENAME, 'w') as f:
         f.write(csv_content)
-    print(f"\nSaved locally: {CSV_FILENAME}", flush=True)
+    print(f"\n✅ Saved locally: {CSV_FILENAME}", flush=True)
 
-    # Step 6: Push to GitHub
+    # Push to GitHub
     update_github_file(CSV_FILENAME, csv_content)
     update_github_file(f"backend/{CSV_FILENAME}", csv_content)
 

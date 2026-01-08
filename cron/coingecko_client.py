@@ -570,6 +570,21 @@ class CoinGeckoDB:
             query += " ORDER BY date"
             return pd.read_sql_query(query, conn, params=params)
 
+    def get_cached_breadth_token_ids(self) -> list:
+        """Get list of token IDs that have cached breadth prices."""
+        with sqlite3.connect(self.db) as conn:
+            # Check if table exists
+            table_exists = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='breadth_prices'"
+            ).fetchone()
+
+            if not table_exists:
+                return []
+
+            cursor = conn.cursor()
+            cursor.execute("SELECT DISTINCT coin_id FROM breadth_prices")
+            return [row[0] for row in cursor.fetchall()]
+
 
 # Singleton
 _db: Optional[CoinGeckoDB] = None
