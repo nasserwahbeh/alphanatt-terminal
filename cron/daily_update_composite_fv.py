@@ -4,9 +4,13 @@ Daily Update Script for Composite Fair Value Model
 Run this locally or via cron to pre-compute the composite fair value data.
 The results are saved to a CSV file that the backend reads from.
 
+Supports two modes:
+- INCREMENTAL: If recent CSV exists, append new day using cached models (~seconds)
+- FULL REBUILD: Train all models from scratch (~minutes, may timeout)
+
 Usage:
     python daily_update_composite_fv.py
-    
+
 This generates: composite_fv_results.csv
 """
 
@@ -17,6 +21,7 @@ from sklearn.ensemble import RandomForestRegressor
 from datetime import datetime, timedelta
 import os
 import requests
+import pickle
 
 # CoinGecko client (copied from backend/)
 from coingecko_client import CoinGeckoDB
@@ -30,6 +35,28 @@ except ImportError:
     HAS_XGBOOST = False
 
 CSV_FILENAME = "composite_fv_results.csv"
+MODEL_CACHE_FILE = "composite_fv_models.pkl"
+
+
+def load_cached_models():
+    """Load previously trained models if available."""
+    if os.path.exists(MODEL_CACHE_FILE):
+        try:
+            with open(MODEL_CACHE_FILE, 'rb') as f:
+                return pickle.load(f)
+        except Exception as e:
+            print(f"  Warning: Could not load model cache: {e}")
+    return None
+
+
+def save_cached_models(models_dict):
+    """Cache trained models for next run."""
+    try:
+        with open(MODEL_CACHE_FILE, 'wb') as f:
+            pickle.dump(models_dict, f)
+        print(f"  ✓ Saved model cache to {MODEL_CACHE_FILE}")
+    except Exception as e:
+        print(f"  Warning: Could not save model cache: {e}")
 
 
 def fetch_all_data() -> pd.DataFrame:
@@ -85,7 +112,10 @@ def fetch_all_data() -> pd.DataFrame:
 
 
 def run_single_model(df: pd.DataFrame, feature_col: str, lead_days: int = 0):
-    """Run walk-forward model for a single feature."""
+    """
+    Run walk-forward model for a single feature.
+    Returns: (result_df, model_info) where model_info contains the last trained model for caching.
+    """
     print(f"  Training {feature_col} model (lead={lead_days} days)...")
     
     result_df = df[['BTC']].copy()
@@ -171,10 +201,18 @@ def run_single_model(df: pd.DataFrame, feature_col: str, lead_days: int = 0):
         if future_rows:
             future_df = pd.DataFrame(future_rows).set_index('date')
             result_df = pd.concat([result_df, future_df])
-    
-    return result_df[['fair_value', 'residual_std']].rename(
+
+    # Prepare model info for caching
+    model_info = {
+        'model': last_model,
+        'residual_std': last_residual_std,
+        'lead_days': lead_days
+    }
+
+    result_renamed = result_df[['fair_value', 'residual_std']].rename(
         columns={'fair_value': f'{feature_col}_fair_value', 'residual_std': f'{feature_col}_residual_std'}
     )
+    return result_renamed, model_info
 
 
 def calculate_rolling_correlation(btc_log, fv_log, window=120):
@@ -210,12 +248,20 @@ def calculate_rolling_correlation(btc_log, fv_log, window=120):
 def run_composite_model():
     """Run all models and combine with weighted averaging."""
     df = fetch_all_data()
-    
+
     print("\nRunning individual models...")
-    m2_results = run_single_model(df.copy(), 'M2', lead_days=0)
-    spx_results = run_single_model(df.copy(), 'SPX', lead_days=80)
-    gold_results = run_single_model(df.copy(), 'GOLD', lead_days=0)
-    
+    m2_results, m2_model_info = run_single_model(df.copy(), 'M2', lead_days=0)
+    spx_results, spx_model_info = run_single_model(df.copy(), 'SPX', lead_days=80)
+    gold_results, gold_model_info = run_single_model(df.copy(), 'GOLD', lead_days=0)
+
+    # Cache models for incremental updates
+    models_cache = {
+        'M2': m2_model_info,
+        'SPX': spx_model_info,
+        'GOLD': gold_model_info
+    }
+    save_cached_models(models_cache)
+
     print("\nCombining models...")
     all_dates = m2_results.index.union(spx_results.index).union(gold_results.index)
     composite = pd.DataFrame(index=all_dates)
@@ -316,6 +362,141 @@ def run_composite_model():
     return composite[composite['Composite_FV'].notna()]
 
 
+def run_incremental_update(existing_df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Incremental update: append new day(s) using cached models.
+    Returns updated DataFrame or None if incremental update not possible.
+    """
+    cached = load_cached_models()
+    if cached is None:
+        print("  No cached models found, falling back to full rebuild")
+        return None
+
+    last_existing_date = existing_df.index[-1]
+    print(f"  Last existing data: {last_existing_date.strftime('%Y-%m-%d')}")
+
+    # Fetch fresh data to get today's values
+    df = fetch_all_data()
+    new_dates = df.index[df.index > last_existing_date]
+
+    if len(new_dates) == 0:
+        print("  No new data available")
+        return existing_df
+
+    print(f"  Adding {len(new_dates)} new day(s): {new_dates[0].strftime('%Y-%m-%d')} to {new_dates[-1].strftime('%Y-%m-%d')}")
+
+    # Use cached models to predict for new dates
+    new_rows = []
+    for date in new_dates:
+        row_data = {'date': date}
+
+        # Get actual BTC price
+        if date in df.index:
+            row_data['BTC'] = df.loc[date, 'BTC']
+            row_data['log_BTC'] = np.log(row_data['BTC'])
+
+        # Predict fair values using cached models
+        for model_name in ['M2', 'SPX', 'GOLD']:
+            model_info = cached.get(model_name)
+            if model_info is None:
+                continue
+
+            model = model_info['model']
+            residual_std = model_info['residual_std']
+            lead_days = model_info['lead_days']
+
+            # Get the feature value (with lead if applicable)
+            feature_date = date - timedelta(days=lead_days) if lead_days > 0 else date
+            if feature_date in df.index:
+                feature_val = df.loc[feature_date, model_name]
+                log_feature = np.log(feature_val)
+                pred_log = model.predict([[log_feature]])[0]
+                fair_val = np.exp(pred_log)
+
+                row_data[f'{model_name}_FV'] = fair_val
+                row_data[f'{model_name}_std'] = residual_std
+                row_data[f'log_{model_name}_FV'] = pred_log
+
+        new_rows.append(row_data)
+
+    if not new_rows:
+        return existing_df
+
+    new_df = pd.DataFrame(new_rows).set_index('date')
+
+    # Calculate rolling correlations for new rows (use last 120 days from existing + new)
+    combined = pd.concat([existing_df, new_df])
+
+    # Forward fill correlation values from existing data for simplicity
+    # (Full recalculation would require more context)
+    for model in ['M2', 'SPX', 'GOLD']:
+        if f'{model}_r2' in existing_df.columns:
+            last_r2 = existing_df[f'{model}_r2'].iloc[-1]
+            new_df[f'{model}_r2'] = last_r2
+
+    # Calculate composite FV for new rows
+    def weighted_avg(row):
+        fv_vals, weights, std_vals = [], [], []
+
+        for model in ['M2', 'SPX', 'GOLD']:
+            fv_col = f'{model}_FV'
+            r2_col = f'{model}_r2'
+            std_col = f'{model}_std'
+
+            if fv_col in row and r2_col in row and std_col in row:
+                if pd.notna(row[fv_col]) and pd.notna(row[r2_col]):
+                    fv_vals.append(row[fv_col])
+                    weights.append(row[r2_col])
+                    std_vals.append(row[std_col])
+
+        if len(fv_vals) == 0:
+            return pd.Series({'Composite_FV': np.nan, 'Composite_std': np.nan})
+
+        weights = np.array(weights)
+        fv_vals = np.array(fv_vals)
+        std_vals = np.array(std_vals)
+
+        if weights.sum() > 0:
+            weights_norm = weights / weights.sum()
+        else:
+            weights_norm = np.ones(len(weights)) / len(weights)
+
+        return pd.Series({
+            'Composite_FV': np.sum(fv_vals * weights_norm),
+            'Composite_std': np.sum(std_vals * weights_norm)
+        })
+
+    weighted_results = new_df.apply(weighted_avg, axis=1)
+    new_df['Composite_FV'] = weighted_results['Composite_FV']
+    new_df['Composite_std'] = weighted_results['Composite_std']
+
+    # Calculate bands and z-scores for individual models
+    for model in ['M2', 'SPX', 'GOLD']:
+        if f'{model}_FV' in new_df.columns and f'{model}_std' in new_df.columns:
+            log_fv = np.log(new_df[f'{model}_FV'])
+            std = new_df[f'{model}_std']
+            new_df[f'{model}_upper_1'] = np.exp(log_fv + std)
+            new_df[f'{model}_lower_1'] = np.exp(log_fv - std)
+            new_df[f'{model}_upper_2'] = np.exp(log_fv + 2 * std)
+            new_df[f'{model}_lower_2'] = np.exp(log_fv - 2 * std)
+            if 'log_BTC' in new_df.columns:
+                new_df[f'{model}_z'] = (new_df['log_BTC'] - log_fv) / std
+
+    # Composite bands and z-score
+    new_df['log_composite'] = np.log(new_df['Composite_FV'])
+    new_df['upper_1'] = np.exp(new_df['log_composite'] + new_df['Composite_std'])
+    new_df['lower_1'] = np.exp(new_df['log_composite'] - new_df['Composite_std'])
+    new_df['upper_2'] = np.exp(new_df['log_composite'] + 2 * new_df['Composite_std'])
+    new_df['lower_2'] = np.exp(new_df['log_composite'] - 2 * new_df['Composite_std'])
+    if 'log_BTC' in new_df.columns:
+        new_df['z_score'] = (new_df['log_BTC'] - new_df['log_composite']) / new_df['Composite_std']
+
+    # Merge with existing data, ensuring all columns align
+    result = pd.concat([existing_df, new_df])
+    result = result[~result.index.duplicated(keep='last')]
+    return result.sort_index()
+
+
 def update_github_file(filename: str, content: str):
     """Push CSV to GitHub."""
     github_token = os.environ.get("GITHUB_TOKEN")
@@ -360,13 +541,36 @@ def main():
     print("COMPOSITE FAIR VALUE MODEL - DAILY UPDATE")
     print("=" * 70)
     print(f"Started at: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}")
-    
-    # Run the full composite model
-    composite = run_composite_model()
-    
+
+    composite = None
+
+    # Try incremental update first (fast path)
+    if os.path.exists(CSV_FILENAME):
+        try:
+            existing = pd.read_csv(CSV_FILENAME, index_col=0, parse_dates=True)
+            last_date = existing.index[-1].date()
+            today = datetime.utcnow().date()
+            days_behind = (today - last_date).days
+
+            if days_behind <= 3:  # Recent data exists, try incremental
+                print(f"\nTrying incremental update (data is {days_behind} day(s) behind)...")
+                composite = run_incremental_update(existing)
+                if composite is not None:
+                    print("✅ Incremental update successful!")
+            else:
+                print(f"\nData is {days_behind} days behind, running full rebuild...")
+        except Exception as e:
+            print(f"\nIncremental update failed: {e}")
+            print("Falling back to full rebuild...")
+
+    # Fall back to full rebuild if incremental didn't work
+    if composite is None:
+        print("\nRunning full model rebuild (this may take a few minutes)...")
+        composite = run_composite_model()
+
     # Save to CSV
     csv_content = composite.to_csv()
-    
+
     # Save locally (in cron container)
     with open(CSV_FILENAME, 'w') as f:
         f.write(csv_content)

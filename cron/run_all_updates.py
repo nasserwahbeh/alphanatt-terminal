@@ -113,11 +113,11 @@ def main():
     # Run EMRS update
     results['EMRS'] = run_emrs_update()
 
-    # Run Composite Fair Value update
-    results['Composite_FV'] = run_composite_fv_update()
-
-    # Run Crypto Breadth50 update (before OHLC sync which can timeout on first run)
+    # Run Crypto Breadth50 update (fast - run before slow FV update)
     results['Breadth50'] = run_breadth_update()
+
+    # Run Composite Fair Value update (slow - ML training, may timeout)
+    results['Composite_FV'] = run_composite_fv_update()
 
     # Run OHLC data sync (last - can timeout on first run full backfill)
     results['OHLC_Sync'] = run_ohlc_sync()
