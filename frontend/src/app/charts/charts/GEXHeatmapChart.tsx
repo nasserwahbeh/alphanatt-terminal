@@ -67,23 +67,17 @@ export default function GEXHeatmapChart() {
             const Plotly = await import('plotly.js-dist-min' as any);
             Plotly.purge(container);
 
-            // Smooth 15-stop colorscale: coral red → magenta → purple → navy → teal → cyan
+            // 9-stop colorscale optimized for discrete cells: red → magenta → purple → navy → teal → cyan
             const colorscale: [number, string][] = [
-                [0.00, '#ff5252'],  // Bright coral red (strong negative)
-                [0.08, '#ff7b7b'],  // Light coral
-                [0.16, '#e84393'],  // Magenta
-                [0.24, '#c44569'],  // Rose magenta
-                [0.32, '#9b59b6'],  // Purple
-                [0.40, '#6c5ce7'],  // Blue-purple
-                [0.48, '#3d3d6b'],  // Dark purple-blue
-                [0.50, '#1a1f36'],  // Deep navy (zero - matches background)
-                [0.52, '#1e3a3a'],  // Dark teal
-                [0.60, '#0d7377'],  // Deep teal
-                [0.68, '#14b8a6'],  // Teal
-                [0.76, '#00d4aa'],  // Bright teal
-                [0.84, '#22d3ee'],  // Cyan
-                [0.92, '#67e8f9'],  // Light cyan
-                [1.00, '#a5f3fc'],  // Bright cyan (strong positive)
+                [0.00, '#ff5252'],  // Strong negative (red)
+                [0.15, '#e84393'],  // Magenta
+                [0.30, '#9b59b6'],  // Purple
+                [0.45, '#3d3d6b'],  // Dark purple-blue
+                [0.50, '#1a1f36'],  // Zero (navy - matches background)
+                [0.55, '#1e3a3a'],  // Dark teal
+                [0.70, '#14b8a6'],  // Teal
+                [0.85, '#22d3ee'],  // Cyan
+                [1.00, '#a5f3fc'],  // Strong positive (bright cyan)
             ];
 
             // Find indices for current price and IV crosshairs
@@ -107,7 +101,9 @@ export default function GEXHeatmapChart() {
                     zmid: 0,
                     zmin: data.gex_min,
                     zmax: data.gex_max,
-                    zsmooth: 'best',  // Enable interpolation for smooth gradient appearance
+                    zsmooth: false,  // Discrete cells for BackQuant/Kingfisher style
+                    xgap: 2,         // Dark horizontal gaps between cells
+                    ygap: 2,         // Dark vertical gaps between cells
                     showscale: true,
                     colorbar: {
                         title: { text: 'GEX', font: { color: '#94a3b8', size: 11 } },
