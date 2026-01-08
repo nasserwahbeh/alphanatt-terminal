@@ -83,22 +83,53 @@ class CoinGeckoDB:
     # ─────────────────────────────────────────────────────────────────────────
     
     def fetch_data(self, coin: str, gran: str, from_ts: int, to_ts: int) -> pd.DataFrame:
-        """Fetch OHLC data using the correct endpoint for each granularity."""
+        """Fetch OHLC data using the correct endpoint for each granularity.
+
+        Auto-chunks large date ranges to respect API limits:
+        - Daily: 180 days max per request
+        - Hourly: 31 days max per request
+        - Data only available from Feb 9, 2018 (1518147224)
+        """
         coin = COINS.get(coin.upper(), coin.lower())
 
+        # CoinGecko data only available from Feb 9, 2018
+        MIN_TIMESTAMP = 1518147224
+        from_ts = max(from_ts, MIN_TIMESTAMP)
+
+        if from_ts >= to_ts:
+            return pd.DataFrame()
+
         if gran in ("daily", "1h"):
-            # Use /ohlc/range for true OHLC (daily/hourly) - use ISO dates
-            from_date = datetime.fromtimestamp(from_ts, tz=timezone.utc).strftime("%Y-%m-%d")
-            to_date = datetime.fromtimestamp(to_ts, tz=timezone.utc).strftime("%Y-%m-%d")
+            # API limits: daily=180 days, hourly=31 days
+            max_days = 180 if gran == "daily" else 31
+            max_secs = max_days * 86400
             interval = "daily" if gran == "daily" else "hourly"
-            data = self._api(f"/coins/{coin}/ohlc/range", {
-                "vs_currency": "usd", "from": from_date, "to": to_date, "interval": interval
-            })
-            if not data:
+
+            all_data = []
+            current_from = from_ts
+
+            while current_from < to_ts:
+                current_to = min(current_from + max_secs, to_ts)
+                from_date = datetime.fromtimestamp(current_from, tz=timezone.utc).strftime("%Y-%m-%d")
+                to_date = datetime.fromtimestamp(current_to, tz=timezone.utc).strftime("%Y-%m-%d")
+
+                try:
+                    data = self._api(f"/coins/{coin}/ohlc/range", {
+                        "vs_currency": "usd", "from": from_date, "to": to_date, "interval": interval
+                    })
+                    if data:
+                        all_data.extend(data)
+                except Exception as e:
+                    log.warning(f"Chunk fetch failed for {coin}/{gran} {from_date}-{to_date}: {e}")
+
+                current_from = current_to
+
+            if not all_data:
                 return pd.DataFrame()
-            df = pd.DataFrame(data, columns=["ts", "o", "h", "l", "c"])
+            df = pd.DataFrame(all_data, columns=["ts", "o", "h", "l", "c"])
             df["ts"] = df["ts"] // 1000
             df["v"] = 0.0  # /ohlc/range doesn't include volume
+            df = df.drop_duplicates(subset=["ts"]).sort_values("ts")
         else:
             # 5m via /market_chart with days=1 (auto-granularity gives ~5min candles)
             data = self._api(f"/coins/{coin}/market_chart", {
