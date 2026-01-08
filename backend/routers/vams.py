@@ -12,7 +12,7 @@ Optimized parameters from backtest analysis (31% improvement vs baseline):
 - Bullish win rate: 63.5%, avg signal duration: 25 days
 - Bullish max DD: -4.78%, Bearish max DD: -7.88%
 
-Also includes Probable Range Model using 0.7x ATR bands (tighter, matching 42 Macro visual).
+Also includes Probable Range Model using 1.6x ATR bands (±5% range matching 42 Macro).
 """
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
@@ -105,7 +105,7 @@ def calc_vams(
     smooth: int = 21,
     threshold: float = 0.75,
     atr_period: int = 21,
-    atr_multiplier: float = 0.7
+    atr_multiplier: float = 1.6
 ) -> pd.DataFrame:
     """Calculate VAMS signal using Z-score methodology (42 Macro style).
 
@@ -121,7 +121,7 @@ def calc_vams(
     - lookback=150: Longer normalization window for stability
     - smooth=21: More smoothing reduces whipsaws (25d avg signal vs 15d)
     - threshold=0.75: Slightly more sensitive for better signal separation
-    - atr_multiplier=0.7: Tighter bands matching 42 Macro visual style
+    - atr_multiplier=1.6: Band width matching 42 Macro's ±5% range
 
     Args:
         df: DataFrame with OHLC data (Open, High, Low, Close columns)
@@ -131,7 +131,7 @@ def calc_vams(
         smooth: EMA smoothing period (default 21)
         threshold: Signal generation threshold in std units (default 0.75)
         atr_period: ATR calculation period (default 21)
-        atr_multiplier: ATR band width multiplier (default 2.0)
+        atr_multiplier: ATR band width multiplier (default 1.6)
 
     Returns:
         DataFrame with signal, upper_band, lower_band and other metrics
@@ -163,11 +163,10 @@ def calc_vams(
     # Reduce noise and whipsaws
     vams_smooth = vams_zscore.ewm(span=smooth, adjust=False).mean()
 
-    # ===== DYNAMIC THRESHOLDS =====
-    # Based on rolling standard deviation of the smoothed signal
-    threshold_std = vams_smooth.rolling(lookback).std()
-    upper_threshold = threshold_std * threshold
-    lower_threshold = -threshold_std * threshold
+    # ===== FIXED THRESHOLDS =====
+    # Fixed threshold at ±0.5 on Z-score (matches 42 Macro signal behavior)
+    upper_threshold = 0.5
+    lower_threshold = -0.5
 
     # ===== SIGNAL GENERATION =====
     # +2 bullish, -2 bearish, 0 neutral
