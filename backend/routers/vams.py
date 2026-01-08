@@ -12,7 +12,7 @@ Optimized parameters from backtest analysis (31% improvement vs baseline):
 - Bullish win rate: 63.5%, avg signal duration: 25 days
 - Bullish max DD: -4.78%, Bearish max DD: -7.88%
 
-Also includes Probable Range Model using 1.6x ATR bands (±5% range matching 42 Macro).
+Also includes Probable Range Model using Keltner Channel style bands (10-day EMA center ± 1.9x 14-day ATR).
 """
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
@@ -104,8 +104,8 @@ def calc_vams(
     lookback: int = 150,
     smooth: int = 21,
     threshold: float = 0.75,
-    atr_period: int = 21,
-    atr_multiplier: float = 1.6
+    atr_period: int = 14,
+    atr_multiplier: float = 1.9
 ) -> pd.DataFrame:
     """Calculate VAMS signal using Z-score methodology (42 Macro style).
 
@@ -121,7 +121,7 @@ def calc_vams(
     - lookback=150: Longer normalization window for stability
     - smooth=21: More smoothing reduces whipsaws (25d avg signal vs 15d)
     - threshold=0.75: Slightly more sensitive for better signal separation
-    - atr_multiplier=1.6: Band width matching 42 Macro's ±5% range
+    - atr_period=14, atr_multiplier=1.9: Keltner bands matching 42 Macro's breach rate (~6%)
 
     Args:
         df: DataFrame with OHLC data (Open, High, Low, Close columns)
@@ -130,8 +130,8 @@ def calc_vams(
         lookback: Period for Z-score normalization (default 150)
         smooth: EMA smoothing period (default 21)
         threshold: Signal generation threshold in std units (default 0.75)
-        atr_period: ATR calculation period (default 21)
-        atr_multiplier: ATR band width multiplier (default 1.6)
+        atr_period: ATR calculation period (default 14)
+        atr_multiplier: ATR band width multiplier (default 1.9)
 
     Returns:
         DataFrame with signal, upper_band, lower_band and other metrics
@@ -180,9 +180,10 @@ def calc_vams(
     tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
     atr = tr.rolling(atr_period).mean()
 
-    # Upper and lower bands
-    upper_band = close + (atr_multiplier * atr)
-    lower_band = close - (atr_multiplier * atr)
+    # Upper and lower bands (Keltner Channel style - centered on EMA)
+    center = close.ewm(span=10, adjust=False).mean()  # 10-day EMA as center
+    upper_band = center + (atr_multiplier * atr)
+    lower_band = center - (atr_multiplier * atr)
 
     # Add to DataFrame
     df = df.copy()
