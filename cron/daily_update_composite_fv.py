@@ -16,11 +16,9 @@ import yfinance as yf
 from sklearn.ensemble import RandomForestRegressor
 from datetime import datetime, timedelta
 import os
-import sys
 import requests
 
-# Add backend to path for CoinGecko client
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'backend'))
+# CoinGecko client (copied from backend/)
 from coingecko_client import CoinGeckoDB
 
 # Try XGBoost

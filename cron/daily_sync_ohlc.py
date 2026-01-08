@@ -1,10 +1,8 @@
 """Daily sync job - Updates CoinGecko OHLC database."""
-import sys
-import os
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).parent.parent / "backend"))
-
 from datetime import datetime
+
+# CoinGecko client (copied from backend/)
 from coingecko_client import get_db, COINS
 
 # Check if this is first run (for full history backfill)

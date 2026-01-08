@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Activity, RefreshCw, TrendingUp, TrendingDown, Minus, Maximize2, Minimize2 } from "lucide-react";
+import { RefreshCw, TrendingUp, TrendingDown, Minus, Maximize2, Minimize2 } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
 import {
     Line,
@@ -364,40 +364,24 @@ export default function VAMSChart() {
                 transition={{ duration: 0.3 }}
                 className="mb-2"
             >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-green-500/20 to-red-500/20 border border-green-500/30 flex items-center justify-center">
-                            <Activity className="w-4 h-4 text-green-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-lg font-bold">
-                                <span className="text-green-400">VAMS</span>{" "}
-                                <span className="text-white">& Probable Range</span>
-                            </h1>
-                            <p className="text-[9px] text-white/60">
-                                Volatility-Adjusted Momentum Signal (42 Macro Style)
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <span className="text-[9px] text-white/40 italic">
-                            Drag to zoom. Double-click to reset.
-                        </span>
-                        <button
-                            onClick={() => setIsFullscreen(true)}
-                            className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-green-500/30 transition-all"
-                            title="View Fullscreen"
-                        >
-                            <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-green-400" />
-                        </button>
-                        <button
-                            onClick={() => fetchData(activeAsset)}
-                            disabled={loading}
-                            className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
-                        >
-                            <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loading ? "animate-spin" : ""}`} />
-                        </button>
-                    </div>
+                <div className="flex items-center justify-end gap-2">
+                    <span className="text-[9px] text-white/40 italic">
+                        Drag to zoom. Double-click to reset.
+                    </span>
+                    <button
+                        onClick={() => setIsFullscreen(true)}
+                        className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-green-500/30 transition-all"
+                        title="View Fullscreen"
+                    >
+                        <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-green-400" />
+                    </button>
+                    <button
+                        onClick={() => fetchData(activeAsset)}
+                        disabled={loading}
+                        className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                    >
+                        <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loading ? "animate-spin" : ""}`} />
+                    </button>
                 </div>
             </motion.div>
 

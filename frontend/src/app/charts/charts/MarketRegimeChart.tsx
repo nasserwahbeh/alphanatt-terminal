@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Activity, RefreshCw, TrendingUp, TrendingDown, Minus, Maximize2, Minimize2 } from "lucide-react";
+import { RefreshCw, TrendingUp, TrendingDown, Minus, Maximize2, Minimize2 } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
 import {
     Line,
@@ -238,40 +238,24 @@ export default function MarketRegimeChart() {
                 transition={{ duration: 0.3 }}
                 className="mb-2"
             >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500/20 to-pink-500/20 border border-purple-500/30 flex items-center justify-center">
-                            <Activity className="w-4 h-4 text-purple-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-lg font-bold">
-                                <span className="text-purple-400">Market</span>{" "}
-                                <span className="text-white">Regime</span>
-                            </h1>
-                            <p className="text-[9px] text-white/60">
-                                Trending vs Mean-Reverting Detection (MRDM)
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <span className="text-[9px] text-white/40 italic">
-                            Drag to zoom. Double-click to reset.
-                        </span>
-                        <button
-                            onClick={() => setIsFullscreen(true)}
-                            className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"
-                            title="View Fullscreen"
-                        >
-                            <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-purple-400" />
-                        </button>
-                        <button
-                            onClick={fetchData}
-                            disabled={loading}
-                            className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
-                        >
-                            <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loading ? "animate-spin" : ""}`} />
-                        </button>
-                    </div>
+                <div className="flex items-center justify-end gap-2">
+                    <span className="text-[9px] text-white/40 italic">
+                        Drag to zoom. Double-click to reset.
+                    </span>
+                    <button
+                        onClick={() => setIsFullscreen(true)}
+                        className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-purple-500/30 transition-all"
+                        title="View Fullscreen"
+                    >
+                        <Maximize2 className="w-3.5 h-3.5 text-slate-400 hover:text-purple-400" />
+                    </button>
+                    <button
+                        onClick={fetchData}
+                        disabled={loading}
+                        className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                    >
+                        <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loading ? "animate-spin" : ""}`} />
+                    </button>
                 </div>
             </motion.div>
 
@@ -420,7 +404,7 @@ export default function MarketRegimeChart() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.3, delay: 0.2 }}
                             className="rounded-xl overflow-hidden border border-white/10 relative mb-4"
-                            style={{ backgroundColor: "#0d0d0d", height: "350px" }}
+                            style={{ backgroundColor: "#0d0d0d", height: "450px" }}
                             onDoubleClick={handleZoomReset}
                         >
                             {/* Left Gradient Bar */}

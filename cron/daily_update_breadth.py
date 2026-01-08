@@ -16,14 +16,12 @@ This generates: crypto_breadth_results.csv
 import pandas as pd
 import numpy as np
 import os
-import sys
 import time
 import requests
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-# Add backend to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent / "backend"))
+# CoinGecko client (copied from backend/)
 from coingecko_client import get_db
 
 CSV_FILENAME = "crypto_breadth_results.csv"
