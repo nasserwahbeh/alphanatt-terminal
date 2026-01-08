@@ -267,13 +267,13 @@ export default function VAMSChart() {
                             x1={zone.start}
                             x2={zone.end}
                             fill={getZoneColor(zone.signal)}
-                            fillOpacity={0.25}
+                            fillOpacity={0.3}
                         />
                     ))}
 
                     <XAxis
                         dataKey="date"
-                        stroke="#444"
+                        stroke="#475569"
                         fontSize={9}
                         tickFormatter={(value) => {
                             const date = new Date(value);
@@ -281,18 +281,18 @@ export default function VAMSChart() {
                             return `${months[date.getMonth()]} '${date.getFullYear().toString().slice(-2)}`;
                         }}
                         interval={Math.max(1, Math.floor(chartDataToUse.length / 8))}
-                        axisLine={{ stroke: "#333" }}
-                        tickLine={{ stroke: "#333" }}
-                        tick={{ fill: "#888" }}
+                        axisLine={{ stroke: "#475569" }}
+                        tickLine={{ stroke: "#475569" }}
+                        tick={{ fill: "#94a3b8" }}
                     />
 
                     <YAxis
-                        stroke="#fff"
+                        stroke="#475569"
                         fontSize={9}
                         domain={["dataMin", "dataMax"]}
                         scale="log"
-                        axisLine={{ stroke: "#fff", strokeWidth: 1 }}
-                        tickLine={{ stroke: "#666" }}
+                        axisLine={{ stroke: "#475569", strokeWidth: 1 }}
+                        tickLine={{ stroke: "#475569" }}
                         tick={{ fill: "#fff" }}
                         tickFormatter={(v) => {
                             if (v >= 1000) return `$${(v / 1000).toFixed(0)}K`;
@@ -309,7 +309,7 @@ export default function VAMSChart() {
                                 type="monotone"
                                 dataKey="upper_band"
                                 stroke="#ef4444"
-                                strokeWidth={1}
+                                strokeWidth={1.5}
                                 strokeDasharray="4 4"
                                 dot={false}
                                 connectNulls
@@ -319,7 +319,7 @@ export default function VAMSChart() {
                                 type="monotone"
                                 dataKey="lower_band"
                                 stroke="#22c55e"
-                                strokeWidth={1}
+                                strokeWidth={1.5}
                                 strokeDasharray="4 4"
                                 dot={false}
                                 connectNulls
@@ -332,7 +332,7 @@ export default function VAMSChart() {
                     <Line
                         type="monotone"
                         dataKey="price"
-                        stroke="#000000"
+                        stroke="#ffffff"
                         strokeWidth={2}
                         dot={false}
                         connectNulls
@@ -344,9 +344,9 @@ export default function VAMSChart() {
                         <ReferenceArea
                             x1={refAreaLeft}
                             x2={refAreaRight}
-                            stroke="rgba(78, 205, 196, 0.8)"
+                            stroke="rgba(82, 183, 136, 0.8)"
                             strokeWidth={1}
-                            fill="rgba(78, 205, 196, 0.2)"
+                            fill="rgba(82, 183, 136, 0.2)"
                             fillOpacity={0.3}
                         />
                     )}
@@ -573,13 +573,13 @@ export default function VAMSChart() {
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.3, delay: 0.2 }}
-                            className="rounded-xl overflow-hidden border border-white/10 relative mb-3"
-                            style={{ backgroundColor: "#f5f5f5", height: "350px" }}
+                            className="glass-card rounded-xl overflow-hidden border border-white/10 relative mb-3"
+                            style={{ height: "350px" }}
                             onDoubleClick={handleZoomReset}
                         >
                             {/* AlphaNatt Watermark */}
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-                                <span className="text-[40px] font-bold text-black/[0.06] tracking-widest uppercase">
+                                <span className="text-[40px] font-bold text-white/[0.04] tracking-widest uppercase">
                                     AlphaNatt
                                 </span>
                             </div>
@@ -587,22 +587,22 @@ export default function VAMSChart() {
                             {renderChart(zoomedChartData, "100%")}
 
                             {/* Bottom Legend */}
-                            <div className="absolute bottom-0 left-0 right-0 flex items-center justify-center gap-6 py-1.5 bg-white/70">
+                            <div className="absolute bottom-0 left-0 right-0 flex items-center justify-center gap-6 py-1.5 bg-black/70 backdrop-blur-sm border-t border-white/10">
                                 <div className="flex items-center gap-1.5">
-                                    <div className="w-3 h-3 rounded-sm bg-black"></div>
-                                    <span className="text-[9px] text-black/60">{data.ticker} Price</span>
+                                    <div className="w-3 h-0.5 bg-white rounded-full"></div>
+                                    <span className="text-[9px] text-white/60">{data.ticker} Price</span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                    <div className="w-3 h-0.5 bg-red-500 border-dashed"></div>
-                                    <span className="text-[9px] text-black/60">Upper Range</span>
+                                    <div className="w-3 h-0.5 bg-red-500" style={{ borderStyle: "dashed" }}></div>
+                                    <span className="text-[9px] text-white/60">Upper Range</span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                    <div className="w-3 h-0.5 bg-green-500 border-dashed"></div>
-                                    <span className="text-[9px] text-black/60">Lower Range</span>
+                                    <div className="w-3 h-0.5 bg-green-500" style={{ borderStyle: "dashed" }}></div>
+                                    <span className="text-[9px] text-white/60">Lower Range</span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                     <div className="w-3 h-3 rounded-sm" style={{ background: `linear-gradient(to right, ${COLORS.bullish}, ${COLORS.neutral}, ${COLORS.bearish})` }}></div>
-                                    <span className="text-[9px] text-black/60">VAMS Zone</span>
+                                    <span className="text-[9px] text-white/60">VAMS Zone</span>
                                 </div>
                             </div>
                         </motion.div>
@@ -614,11 +614,11 @@ export default function VAMSChart() {
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.3, delay: 0.25 }}
-                            className="rounded-xl overflow-hidden border border-white/10 relative mb-4"
-                            style={{ backgroundColor: "#f5f5f5", height: "200px" }}
+                            className="glass-card rounded-xl overflow-hidden border border-white/10 relative mb-4"
+                            style={{ height: "200px" }}
                         >
                             <div className="absolute top-2 left-3 z-20">
-                                <span className="text-[10px] font-semibold text-black/60">Recent 90 Days</span>
+                                <span className="text-[10px] font-semibold text-white/60">Recent 90 Days</span>
                             </div>
 
                             <div className="h-full w-full pt-4">
@@ -655,32 +655,32 @@ export default function VAMSChart() {
                                                     x1={zone.start}
                                                     x2={zone.end}
                                                     fill={getZoneColor(zone.signal)}
-                                                    fillOpacity={0.25}
+                                                    fillOpacity={0.3}
                                                 />
                                             ));
                                         })()}
 
                                         <XAxis
                                             dataKey="date"
-                                            stroke="#444"
+                                            stroke="#475569"
                                             fontSize={8}
                                             tickFormatter={(value) => {
                                                 const date = new Date(value);
                                                 return `${date.getMonth() + 1}/${date.getDate()}`;
                                             }}
                                             interval={Math.floor(recentChartData.length / 6)}
-                                            axisLine={{ stroke: "#333" }}
-                                            tickLine={{ stroke: "#333" }}
-                                            tick={{ fill: "#666" }}
+                                            axisLine={{ stroke: "#475569" }}
+                                            tickLine={{ stroke: "#475569" }}
+                                            tick={{ fill: "#94a3b8" }}
                                         />
 
                                         <YAxis
-                                            stroke="#000"
+                                            stroke="#475569"
                                             fontSize={8}
                                             domain={["dataMin", "dataMax"]}
-                                            axisLine={{ stroke: "#000", strokeWidth: 1 }}
-                                            tickLine={{ stroke: "#666" }}
-                                            tick={{ fill: "#000" }}
+                                            axisLine={{ stroke: "#475569", strokeWidth: 1 }}
+                                            tickLine={{ stroke: "#475569" }}
+                                            tick={{ fill: "#fff" }}
                                             tickFormatter={(v) => {
                                                 if (v >= 1000) return `$${(v / 1000).toFixed(0)}K`;
                                                 return `$${v.toFixed(0)}`;
@@ -694,7 +694,7 @@ export default function VAMSChart() {
                                             type="monotone"
                                             dataKey="upper_band"
                                             stroke="#ef4444"
-                                            strokeWidth={1}
+                                            strokeWidth={1.5}
                                             strokeDasharray="4 4"
                                             dot={false}
                                             connectNulls
@@ -704,7 +704,7 @@ export default function VAMSChart() {
                                             type="monotone"
                                             dataKey="lower_band"
                                             stroke="#22c55e"
-                                            strokeWidth={1}
+                                            strokeWidth={1.5}
                                             strokeDasharray="4 4"
                                             dot={false}
                                             connectNulls
@@ -715,7 +715,7 @@ export default function VAMSChart() {
                                         <Line
                                             type="monotone"
                                             dataKey="price"
-                                            stroke="#000000"
+                                            stroke="#ffffff"
                                             strokeWidth={2}
                                             dot={false}
                                             connectNulls
@@ -736,22 +736,23 @@ export default function VAMSChart() {
                     >
                         <h3 className="text-sm font-semibold text-white mb-2">Volatility-Adjusted Momentum Signal (VAMS)</h3>
                         <p className="text-xs text-slate-400 mb-3">
-                            VAMS is a dimension-reduced dynamic factor model based on a cumulative scoring system.
-                            It combines price momentum and volatility to identify favorable risk/reward regimes.
+                            VAMS is a risk-adjusted momentum indicator inspired by 42 Macro methodology.
+                            It divides momentum by volatility, then applies Z-score normalization and EMA smoothing to identify favorable risk/reward regimes.
                         </p>
 
                         <h4 className="text-xs font-semibold text-white/80 mb-1">Calculation:</h4>
                         <ul className="text-[11px] text-slate-400 space-y-0.5 mb-3">
-                            <li><span className="text-green-400">Price Momentum:</span> +1 if 21-day EMA &gt; 50-day SMA, -1 otherwise</li>
-                            <li><span className="text-green-400">Volatility:</span> +1 if volatility below median (low vol = bullish for crypto), -1 otherwise</li>
-                            <li><span className="text-green-400">Total Score:</span> Sum of both components (-2, 0, or +2)</li>
+                            <li><span className="text-[#52b788]">Momentum:</span> 21-day SMA of log returns, annualized</li>
+                            <li><span className="text-[#52b788]">Volatility:</span> 21-day standard deviation of returns, annualized</li>
+                            <li><span className="text-[#52b788]">Raw VAMS:</span> Momentum / Volatility (risk-adjusted)</li>
+                            <li><span className="text-[#52b788]">Final Signal:</span> Z-score normalized and EMA smoothed with dynamic thresholds</li>
                         </ul>
 
                         <h4 className="text-xs font-semibold text-white/80 mb-1">Signal Interpretation:</h4>
                         <ul className="text-[11px] space-y-1">
-                            <li><span style={{ color: COLORS.bullish }}>Bullish (+2):</span> <span className="text-slate-400">Positive momentum with low volatility - favorable for longs</span></li>
+                            <li><span style={{ color: COLORS.bullish }}>Bullish (+2):</span> <span className="text-slate-400">Strong positive risk-adjusted momentum - favorable for longs</span></li>
                             <li><span style={{ color: COLORS.neutral }}>Neutral (0):</span> <span className="text-slate-400">Mixed signals - momentum and volatility diverging</span></li>
-                            <li><span style={{ color: COLORS.bearish }}>Bearish (-2):</span> <span className="text-slate-400">Negative momentum with high volatility - elevated risk</span></li>
+                            <li><span style={{ color: COLORS.bearish }}>Bearish (-2):</span> <span className="text-slate-400">Negative risk-adjusted momentum - elevated drawdown risk</span></li>
                         </ul>
 
                         <h4 className="text-xs font-semibold text-white/80 mt-3 mb-1">Probable Range:</h4>
