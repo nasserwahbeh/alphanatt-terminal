@@ -12,7 +12,7 @@ Optimized parameters from backtest analysis (31% improvement vs baseline):
 - Bullish win rate: 63.5%, avg signal duration: 25 days
 - Bullish max DD: -4.78%, Bearish max DD: -7.88%
 
-Also includes Probable Range Model using 2x ATR bands.
+Also includes Probable Range Model using 0.7x ATR bands (tighter, matching 42 Macro visual).
 """
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
@@ -105,7 +105,7 @@ def calc_vams(
     smooth: int = 21,
     threshold: float = 0.75,
     atr_period: int = 21,
-    atr_multiplier: float = 2.0
+    atr_multiplier: float = 0.7
 ) -> pd.DataFrame:
     """Calculate VAMS signal using Z-score methodology (42 Macro style).
 
@@ -121,7 +121,7 @@ def calc_vams(
     - lookback=150: Longer normalization window for stability
     - smooth=21: More smoothing reduces whipsaws (25d avg signal vs 15d)
     - threshold=0.75: Slightly more sensitive for better signal separation
-    - atr_multiplier=2.0: Balanced band width for probable range
+    - atr_multiplier=0.7: Tighter bands matching 42 Macro visual style
 
     Args:
         df: DataFrame with OHLC data (Open, High, Low, Close columns)
