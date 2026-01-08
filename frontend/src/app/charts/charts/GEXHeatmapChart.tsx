@@ -67,19 +67,23 @@ export default function GEXHeatmapChart() {
             const Plotly = await import('plotly.js-dist-min' as any);
             Plotly.purge(container);
 
-            // KingFisher-exact colorscale: coral red → magenta → purple → dark navy → teal → cyan
+            // Smooth 15-stop colorscale: coral red → magenta → purple → navy → teal → cyan
             const colorscale: [number, string][] = [
-                [0.00, '#ff6b6b'],  // Coral red (strong negative GEX)
-                [0.15, '#fc8181'],  // Salmon
-                [0.25, '#e84393'],  // Hot pink/magenta
-                [0.35, '#9b59b6'],  // Purple
-                [0.45, '#5b4b8a'],  // Dark purple
-                [0.50, '#2c3e50'],  // Dark navy (zero GEX)
-                [0.55, '#2c5a5a'],  // Dark teal
-                [0.65, '#1abc9c'],  // Teal
-                [0.75, '#00d2d3'],  // Cyan
-                [0.85, '#48dbfb'],  // Light cyan
-                [1.00, '#81ecec'],  // Bright cyan (strong positive GEX)
+                [0.00, '#ff5252'],  // Bright coral red (strong negative)
+                [0.08, '#ff7b7b'],  // Light coral
+                [0.16, '#e84393'],  // Magenta
+                [0.24, '#c44569'],  // Rose magenta
+                [0.32, '#9b59b6'],  // Purple
+                [0.40, '#6c5ce7'],  // Blue-purple
+                [0.48, '#3d3d6b'],  // Dark purple-blue
+                [0.50, '#1a1f36'],  // Deep navy (zero - matches background)
+                [0.52, '#1e3a3a'],  // Dark teal
+                [0.60, '#0d7377'],  // Deep teal
+                [0.68, '#14b8a6'],  // Teal
+                [0.76, '#00d4aa'],  // Bright teal
+                [0.84, '#22d3ee'],  // Cyan
+                [0.92, '#67e8f9'],  // Light cyan
+                [1.00, '#a5f3fc'],  // Bright cyan (strong positive)
             ];
 
             // Find indices for current price and IV crosshairs
@@ -103,7 +107,7 @@ export default function GEXHeatmapChart() {
                     zmid: 0,
                     zmin: data.gex_min,
                     zmax: data.gex_max,
-                    zsmooth: false,  // No interpolation - crisp rectangular blocks like Kingfisher
+                    zsmooth: 'best',  // Enable interpolation for smooth gradient appearance
                     showscale: true,
                     colorbar: {
                         title: { text: 'GEX', font: { color: '#94a3b8', size: 11 } },
@@ -246,9 +250,9 @@ export default function GEXHeatmapChart() {
     const getGammaEnvironment = () => {
         if (!data) return { text: "Loading...", color: "#64748b" };
         if (data.total_gex > 0) {
-            return { text: "Positive Gamma", color: "#81ecec", desc: "Dealers long gamma - volatility dampening" };
+            return { text: "Positive Gamma", color: "#a5f3fc", desc: "Dealers long gamma - volatility dampening" };
         } else {
-            return { text: "Negative Gamma", color: "#ff6b6b", desc: "Dealers short gamma - volatility amplifying" };
+            return { text: "Negative Gamma", color: "#ff5252", desc: "Dealers short gamma - volatility amplifying" };
         }
     };
 
@@ -439,11 +443,11 @@ export default function GEXHeatmapChart() {
 
                         {/* GEX Scale Legend - KingFisher style */}
                         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1.5 bg-[#1a1f36]/90 rounded-lg border border-white/10">
-                            <span className="text-[10px] text-[#ff6b6b]">{formatGEX(data.gex_min)}</span>
+                            <span className="text-[10px] text-[#ff5252]">{formatGEX(data.gex_min)}</span>
                             <div className="w-32 h-2 rounded-full" style={{
-                                background: 'linear-gradient(to right, #ff6b6b, #e84393, #9b59b6, #2c3e50, #1abc9c, #00d2d3, #81ecec)'
+                                background: 'linear-gradient(to right, #ff5252, #e84393, #9b59b6, #1a1f36, #14b8a6, #22d3ee, #a5f3fc)'
                             }} />
-                            <span className="text-[10px] text-[#81ecec]">{formatGEX(data.gex_max)}</span>
+                            <span className="text-[10px] text-[#a5f3fc]">{formatGEX(data.gex_max)}</span>
                         </div>
                     </div>
                 </motion.div>
@@ -465,14 +469,14 @@ export default function GEXHeatmapChart() {
 
                     <h4 className="text-xs font-semibold text-white/80 mb-1">Gamma Environments:</h4>
                     <ul className="text-[11px] text-slate-400 space-y-1 mb-3">
-                        <li><span className="text-[#81ecec]">Positive Gamma:</span> Dealers are long gamma. They sell into strength and buy weakness, dampening volatility and creating mean reversion.</li>
-                        <li><span className="text-[#ff6b6b]">Negative Gamma:</span> Dealers are short gamma. They buy into strength and sell weakness, amplifying moves and increasing volatility.</li>
+                        <li><span className="text-[#a5f3fc]">Positive Gamma:</span> Dealers are long gamma. They sell into strength and buy weakness, dampening volatility and creating mean reversion.</li>
+                        <li><span className="text-[#ff5252]">Negative Gamma:</span> Dealers are short gamma. They buy into strength and sell weakness, amplifying moves and increasing volatility.</li>
                     </ul>
 
                     <h4 className="text-xs font-semibold text-white/80 mb-1">Reading the Heatmap:</h4>
                     <ul className="text-[11px] space-y-1">
-                        <li><span className="text-[#81ecec]">Cyan zones:</span> <span className="text-slate-400">Positive GEX - price tends to stabilize in these areas</span></li>
-                        <li><span className="text-[#ff6b6b]">Red/coral zones:</span> <span className="text-slate-400">Negative GEX - price moves can accelerate through these levels</span></li>
+                        <li><span className="text-[#a5f3fc]">Cyan zones:</span> <span className="text-slate-400">Positive GEX - price tends to stabilize in these areas</span></li>
+                        <li><span className="text-[#ff5252]">Red/coral zones:</span> <span className="text-slate-400">Negative GEX - price moves can accelerate through these levels</span></li>
                         <li><span className="text-green-400">Green crosshairs:</span> <span className="text-slate-400">Current price (horizontal) and IV (vertical)</span></li>
                         <li><span className="text-white">Gamma Flip:</span> <span className="text-slate-400">Price level where GEX crosses zero - key inflection point</span></li>
                     </ul>

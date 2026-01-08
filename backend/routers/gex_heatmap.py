@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import numpy as np
 import httpx
 import asyncio
+from scipy.ndimage import gaussian_filter
 
 router = APIRouter()
 
@@ -158,14 +159,13 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
     else:
         iv_min, iv_max = 30, 70
 
-    # Lower resolution grids for visible rectangular blocks like Kingfisher
-    n_price = 60   # Fewer price rows = larger visible rectangles
-    n_iv = 20      # Fewer IV columns = larger visible rectangles
+    # High resolution grids for smooth Kingfisher-like appearance
+    n_price = 200  # Dense price rows for smooth vertical gradients
+    n_iv = 100     # Dense IV columns for smooth horizontal gradients
     price_levels = np.linspace(price_min, price_max, n_price)
     iv_levels = np.linspace(iv_min, iv_max, n_iv)
 
     # Interpolate 1D GEX profile to dense price grid
-    # Use linear interpolation with zero padding outside strike range
     gex_profile = np.interp(
         price_levels,
         sorted_strikes,
@@ -174,14 +174,25 @@ async def build_gex_heatmap(asset: str = "BTC") -> dict:
         right=0
     )
 
-    # Extend to 2D grid - replicate across IV axis
-    # Apply subtle IV modulation: higher IV slightly amplifies GEX magnitude
+    # Create meshgrid for vectorized 2D surface computation
+    IV, PRICE = np.meshgrid(iv_levels, price_levels)
     iv_center = (iv_min + iv_max) / 2
-    iv_factors = 1 + 0.15 * (iv_levels - iv_center) / (iv_max - iv_center)
+    iv_range = iv_max - iv_min
 
-    # Create 2D heatmap: outer product with IV modulation
-    heatmap = np.outer(gex_profile, iv_factors)
-    # No smoothing - raw rectangular blocks like Kingfisher
+    # Vectorized IV modulation - higher IV amplifies GEX
+    iv_factors = 1 + 0.25 * (IV - iv_center) / iv_range
+
+    # Vectorized price deviation from current price
+    price_deviations = np.abs(PRICE - price) / price
+
+    # Price-IV interaction term for organic 2D distribution
+    interactions = 1 + 0.15 * price_deviations * (IV / iv_center - 1)
+
+    # Build 2D heatmap with modulation
+    heatmap = np.outer(gex_profile, np.ones(n_iv)) * iv_factors * interactions
+
+    # Apply 2D Gaussian smoothing for professional gradient appearance
+    heatmap = gaussian_filter(heatmap, sigma=(3, 4), mode='reflect')
 
     # Calculate current ATM IV
     atm_ivs = [iv for iv in all_ivs if abs(sorted_strikes[np.argmin(np.abs(sorted_strikes - price))] - price) / price < 0.1]
