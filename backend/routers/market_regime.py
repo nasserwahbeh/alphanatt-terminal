@@ -18,7 +18,7 @@ from typing import List, Dict
 from datetime import datetime, timezone
 import pandas as pd
 import numpy as np
-from coingecko_client import get_btc_ohlc, ensure_btc_current
+from coingecko_client import get_btc_ohlc
 from cache import cached
 from logging_config import get_logger
 
@@ -483,11 +483,8 @@ def get_regime(signal: float) -> str:
 @router.get("/data", response_model=MarketRegimeResponse)
 @cached(ttl=300, key_prefix="market_regime")
 async def get_market_regime(days: int = 730):
-    """Get market regime detection data with on-demand BTC data updates."""
+    """Get market regime detection data."""
     try:
-        # Ensure BTC data is current before calculating
-        ensure_btc_current()
-
         df = get_btc_ohlc(days, "ohlc")
 
         if df.empty or len(df) < 100:

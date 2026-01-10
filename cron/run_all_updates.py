@@ -1,10 +1,10 @@
 """
-Daily EMRS Update Runner
-========================
-Runs EMRS backtest update daily at 00:01 UTC on Railway.
+Combined Daily Update Runner
+============================
+Runs EMRS, Composite Fair Value, OHLC sync, and Breadth updates.
+Deployed on Railway as a cron job running at 00:01 UTC daily.
 
-Other data (Breadth, Fair Value, Market Regime) updates on-demand
-when users open charts - no cron needed for those.
+Each job runs independently - if one fails, others still complete.
 """
 
 import sys
@@ -32,16 +32,16 @@ def run_emrs_update():
     print("\n" + "=" * 70, flush=True)
     print("RUNNING EMRS UPDATE", flush=True)
     print("=" * 70, flush=True)
-    
+
     try:
         print("  Importing daily_update_emrs...", flush=True)
         from daily_update_emrs import run_update
         print("  Import successful, running update...", flush=True)
         run_update()
-        print("\n✅ EMRS update completed successfully!", flush=True)
+        print("\n[OK] EMRS update completed successfully!", flush=True)
         return True
     except Exception as e:
-        print(f"\n❌ EMRS update failed: {e}", flush=True)
+        print(f"\n[FAIL] EMRS update failed: {e}", flush=True)
         traceback.print_exc()
         return False
 
@@ -51,16 +51,16 @@ def run_composite_fv_update():
     print("\n" + "=" * 70, flush=True)
     print("RUNNING COMPOSITE FAIR VALUE UPDATE", flush=True)
     print("=" * 70, flush=True)
-    
+
     try:
         print("  Importing daily_update_composite_fv...", flush=True)
         from daily_update_composite_fv import main as fv_main
         print("  Import successful, running update...", flush=True)
         fv_main()
-        print("\n✅ Composite Fair Value update completed successfully!", flush=True)
+        print("\n[OK] Composite Fair Value update completed successfully!", flush=True)
         return True
     except Exception as e:
-        print(f"\n❌ Composite Fair Value update failed: {e}", flush=True)
+        print(f"\n[FAIL] Composite Fair Value update failed: {e}", flush=True)
         traceback.print_exc()
         return False
 
@@ -76,10 +76,10 @@ def run_ohlc_sync():
         from daily_sync_ohlc import main as sync_main
         print("  Import successful, running sync...", flush=True)
         sync_main()
-        print("\n✅ OHLC sync completed successfully!", flush=True)
+        print("\n[OK] OHLC sync completed successfully!", flush=True)
         return True
     except Exception as e:
-        print(f"\n❌ OHLC sync failed: {e}", flush=True)
+        print(f"\n[FAIL] OHLC sync failed: {e}", flush=True)
         traceback.print_exc()
         return False
 
@@ -95,24 +95,36 @@ def run_breadth_update():
         from daily_update_breadth import main as breadth_main
         print("  Import successful, running update...", flush=True)
         breadth_main()
-        print("\n✅ Crypto Breadth50 update completed successfully!", flush=True)
+        print("\n[OK] Crypto Breadth50 update completed successfully!", flush=True)
         return True
     except Exception as e:
-        print(f"\n❌ Crypto Breadth50 update failed: {e}", flush=True)
+        print(f"\n[FAIL] Crypto Breadth50 update failed: {e}", flush=True)
         traceback.print_exc()
         return False
 
 
 def main():
-    """Run EMRS daily update. Other data updates on-demand when charts are opened."""
+    """Run all daily updates. Each job is independent."""
     start_time = datetime.now(timezone.utc)
 
     print(f"Started at: {start_time.strftime('%Y-%m-%d %H:%M:%S UTC')}", flush=True)
     print(f"GITHUB_TOKEN set: {'Yes' if os.environ.get('GITHUB_TOKEN') else 'No'}", flush=True)
 
-    # Only EMRS needs cron - it reads from Google Sheets
-    # Other data (Breadth, Fair Value, Market Regime) updates on-demand
-    success = run_emrs_update()
+    results = {}
+
+    # Run each update independently - failures don't stop other updates
+
+    # 1. EMRS update (fast - uses Google Sheets)
+    results['EMRS'] = run_emrs_update()
+
+    # 2. OHLC data sync (fast - updates BTC prices)
+    results['OHLC_Sync'] = run_ohlc_sync()
+
+    # 3. Composite Fair Value update (medium - may rebuild models)
+    results['Composite_FV'] = run_composite_fv_update()
+
+    # 4. Crypto Breadth50 update (can be slow - fetches many tokens)
+    results['Breadth50'] = run_breadth_update()
 
     # Summary
     end_time = datetime.now(timezone.utc)
@@ -122,11 +134,15 @@ def main():
     print("DAILY UPDATE SUMMARY", flush=True)
     print("=" * 70, flush=True)
     print(f"Duration: {duration:.1f} seconds", flush=True)
-    print(f"EMRS: {'✅ Success' if success else '❌ Failed'}", flush=True)
-    print(f"\nNote: Breadth, Fair Value, Market Regime update on-demand when charts are opened.", flush=True)
+    print(f"\nResults:", flush=True)
+    for task, success in results.items():
+        status = "[OK]" if success else "[FAIL]"
+        print(f"  {task}: {status}", flush=True)
+
     print(f"\nCompleted at: {end_time.strftime('%Y-%m-%d %H:%M:%S UTC')}", flush=True)
 
-    if not success:
+    # Exit with error if any task failed
+    if not all(results.values()):
         sys.exit(1)
 
 

@@ -1,35 +1,21 @@
 """Crypto Breadth50 - Percentage of top 250 tokens above their 50-day EMA.
 
-On-demand updates: Checks if data is stale, computes new values if needed.
+Data is updated via separate cron job (cron/daily_update_breadth.py).
 """
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import List, Optional
-from datetime import datetime, timezone, timedelta
+from typing import List
+from datetime import datetime, timezone
 from logging_config import get_logger
 import pandas as pd
 import numpy as np
 import os
-import time
 
 log = get_logger("crypto_breadth")
 
 router = APIRouter()
 
 CSV_FILENAME = "crypto_breadth_results.csv"
-LOOKBACK_DAYS = 100  # Days of price data needed for EMA50
-
-# In-memory cache
-_breadth_cache: Optional[pd.DataFrame] = None
-_cache_date: Optional[str] = None
-
-# Tokens to exclude (stablecoins, wrapped tokens)
-EXCLUDE_TOKENS = {
-    'tether', 'usd-coin', 'dai', 'binance-usd', 'trueusd', 'pax-dollar',
-    'frax', 'usdd', 'gemini-dollar', 'first-digital-usd', 'pyusd',
-    'wrapped-bitcoin', 'wrapped-steth', 'wrapped-eeth', 'staked-ether',
-    'binance-peg-weth', 'bridged-usdc-polygon-pos-bridge'
-}
 
 # Zone definitions (0-1 scale)
 ZONES = {
@@ -100,145 +86,10 @@ def format_zone_name(zone_key: str) -> str:
     return zone_key
 
 
-def calculate_ema50(prices: pd.Series) -> pd.Series:
-    """Calculate 50-day Exponential Moving Average."""
-    return prices.ewm(span=50, adjust=False).mean()
-
-
-def get_top_250_tokens(db) -> list:
-    """Fetch current top 250 tokens by market cap."""
-    coins = db.get_top_coins_list(250)
-    if not coins:
-        return []
-    return [c for c in coins if c["id"] not in EXCLUDE_TOKENS]
-
-
-def fetch_recent_prices(coin_id: str, db, days: int = LOOKBACK_DAYS) -> pd.DataFrame:
-    """Fetch recent price data for a coin (last N days only)."""
-    from_ts = int((datetime.now(timezone.utc) - timedelta(days=days)).timestamp())
-    to_ts = int(datetime.now(timezone.utc).timestamp())
-
-    try:
-        df = db.get_coin_historical_prices(coin_id, from_ts, to_ts)
-        if not df.empty:
-            df['date'] = pd.to_datetime(df['date'])
-            df = df.sort_values('date').reset_index(drop=True)
-        return df
-    except Exception:
-        return pd.DataFrame()
-
-
-def compute_today_breadth(existing_df: pd.DataFrame) -> pd.DataFrame:
-    """Compute breadth for today and append to existing data."""
-    global _breadth_cache
-
-    from coingecko_client import get_db
-    db = get_db()
-
-    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    today_str = today.strftime('%Y-%m-%d')
-
-    log.info(f"Computing breadth for {today_str}...")
-
-    # Get top 250 tokens
-    tokens = get_top_250_tokens(db)
-    if not tokens:
-        log.warning("Could not fetch top tokens list")
-        return existing_df
-
-    log.info(f"Fetching {LOOKBACK_DAYS}-day prices for {len(tokens)} tokens...")
-
-    # Fetch recent prices for each token
-    token_data = {}
-    btc_price = None
-
-    for i, token in enumerate(tokens):
-        coin_id = token["id"]
-        if (i + 1) % 50 == 0:
-            log.info(f"  Fetched {i + 1}/{len(tokens)} tokens")
-
-        df = fetch_recent_prices(coin_id, db, LOOKBACK_DAYS)
-        if not df.empty and len(df) >= 50:
-            df['ema50'] = calculate_ema50(df['price'])
-            token_data[coin_id] = df.set_index('date')
-
-            if coin_id == "bitcoin" and not df.empty:
-                btc_price = df['price'].iloc[-1]
-
-        time.sleep(0.05)  # Rate limiting buffer
-
-    log.info(f"Loaded price data for {len(token_data)} tokens with 50+ days")
-
-    # Calculate breadth for today
-    tokens_tracked = 0
-    tokens_above_ema = 0
-
-    for coin_id, df in token_data.items():
-        df_to_date = df[df.index <= today]
-        if len(df_to_date) < 50:
-            continue
-
-        current_price = df_to_date['price'].iloc[-1]
-        current_ema = df_to_date['ema50'].iloc[-1]
-
-        tokens_tracked += 1
-        if current_price > current_ema:
-            tokens_above_ema += 1
-
-    breadth50 = tokens_above_ema / tokens_tracked if tokens_tracked > 0 else 0
-
-    # Create new row
-    new_row = pd.DataFrame([{
-        'date': today_str,
-        'breadth50': breadth50,
-        'btc_price': btc_price,
-        'tokens_tracked': tokens_tracked,
-        'tokens_above_ema': tokens_above_ema
-    }])
-
-    # Append to existing data
-    result = pd.concat([existing_df, new_row], ignore_index=True)
-    result['btc_price'] = result['btc_price'].ffill()
-
-    log.info(f"Breadth50 for {today_str}: {breadth50:.1%} ({tokens_above_ema}/{tokens_tracked})")
-
-    return result
-
-
-def get_breadth_data_with_update() -> pd.DataFrame:
-    """Load breadth data, update if stale."""
-    global _breadth_cache, _cache_date
-
-    today_str = datetime.now(timezone.utc).strftime('%Y-%m-%d')
-
-    # Return from cache if fresh
-    if _breadth_cache is not None and _cache_date == today_str:
-        return _breadth_cache
-
-    # Load from CSV
-    df = load_breadth_data()
-    df['date'] = pd.to_datetime(df['date']).dt.strftime('%Y-%m-%d')
-
-    # Check if stale
-    last_date = df['date'].iloc[-1]
-
-    if last_date < today_str:
-        log.info(f"Breadth data stale (last: {last_date}, today: {today_str}). Updating...")
-        df['date'] = pd.to_datetime(df['date'])
-        df = compute_today_breadth(df)
-        df['date'] = pd.to_datetime(df['date']).dt.strftime('%Y-%m-%d')
-
-    # Cache result
-    _breadth_cache = df
-    _cache_date = today_str
-
-    return df
-
-
 @router.get("/data", response_model=CryptoBreadthResponse)
 async def get_crypto_breadth_data(days: int = 365):
     """
-    Get Breadth50 indicator data with on-demand updates.
+    Get Breadth50 indicator data from pre-computed CSV.
 
     Args:
         days: Number of days of historical data to return (default: 365)
@@ -247,12 +98,12 @@ async def get_crypto_breadth_data(days: int = 365):
         CryptoBreadthResponse with time series data and current status
     """
     try:
-        df = get_breadth_data_with_update()
+        df = load_breadth_data()
     except FileNotFoundError as e:
         log.error(f"Breadth data not found: {e}")
         raise HTTPException(
             status_code=503,
-            detail="Breadth data not yet available. CSV file missing."
+            detail="Breadth data not yet available. Please run the daily update script first."
         )
 
     # Sort by date and filter to requested days
