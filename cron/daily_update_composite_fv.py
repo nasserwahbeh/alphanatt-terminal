@@ -36,6 +36,31 @@ except ImportError:
 
 CSV_FILENAME = "composite_fv_results.csv"
 MODEL_CACHE_FILE = "composite_fv_models.pkl"
+GITHUB_RAW_URL = "https://raw.githubusercontent.com/nasserwahbeh/alphanatt-terminal/main/cron/composite_fv_results.csv"
+
+
+def fetch_csv_from_github() -> bool:
+    """
+    Download existing fair value CSV from GitHub if local doesn't exist.
+    This enables incremental updates on stateless Railway deployments.
+    """
+    if os.path.exists(CSV_FILENAME):
+        return True  # Already have local copy
+
+    print(f"Fetching existing CSV from GitHub...", flush=True)
+    try:
+        response = requests.get(GITHUB_RAW_URL, timeout=30)
+        if response.status_code == 200:
+            with open(CSV_FILENAME, 'w') as f:
+                f.write(response.text)
+            print(f"  Downloaded {len(response.text)} bytes", flush=True)
+            return True
+        else:
+            print(f"  GitHub fetch failed: {response.status_code}", flush=True)
+            return False
+    except Exception as e:
+        print(f"  GitHub fetch error: {e}", flush=True)
+        return False
 
 
 def load_cached_models():
@@ -543,6 +568,10 @@ def main():
     print(f"Started at: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}")
 
     composite = None
+
+    # Try to fetch existing CSV from GitHub if not present locally
+    # This enables incremental updates on stateless Railway deployments
+    fetch_csv_from_github()
 
     # Try incremental update first (fast path)
     if os.path.exists(CSV_FILENAME):

@@ -104,23 +104,23 @@ def run_breadth_update():
 def main():
     """Run all daily updates."""
     start_time = datetime.now(timezone.utc)
-    
+
     print(f"Started at: {start_time.strftime('%Y-%m-%d %H:%M:%S UTC')}", flush=True)
     print(f"GITHUB_TOKEN set: {'Yes' if os.environ.get('GITHUB_TOKEN') else 'No'}", flush=True)
-    
+
     results = {}
-    
-    # Run EMRS update
+
+    # Run EMRS update (fast - uses Google Sheets)
     results['EMRS'] = run_emrs_update()
 
-    # Run Crypto Breadth50 update (fast - run before slow FV update)
-    results['Breadth50'] = run_breadth_update()
+    # Run OHLC data sync (fast - updates BTC prices for Market Regime)
+    results['OHLC_Sync'] = run_ohlc_sync()
 
-    # Run Composite Fair Value update (slow - ML training, may timeout)
+    # Run Composite Fair Value update (medium - uses cached models or quick rebuild)
     results['Composite_FV'] = run_composite_fv_update()
 
-    # Run OHLC data sync (last - can timeout on first run full backfill)
-    results['OHLC_Sync'] = run_ohlc_sync()
+    # Run Crypto Breadth50 update (last - can be slow on first run)
+    results['Breadth50'] = run_breadth_update()
 
     # Summary
     end_time = datetime.now(timezone.utc)
