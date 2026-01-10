@@ -1,8 +1,10 @@
 """
-Combined Daily Update Runner
-============================
-Runs EMRS, Composite Fair Value, and OHLC sync updates in sequence.
-Deployed on Railway as a cron job running at 00:01 UTC daily.
+Daily EMRS Update Runner
+========================
+Runs EMRS backtest update daily at 00:01 UTC on Railway.
+
+Other data (Breadth, Fair Value, Market Regime) updates on-demand
+when users open charts - no cron needed for those.
 """
 
 import sys
@@ -102,43 +104,29 @@ def run_breadth_update():
 
 
 def main():
-    """Run all daily updates."""
+    """Run EMRS daily update. Other data updates on-demand when charts are opened."""
     start_time = datetime.now(timezone.utc)
 
     print(f"Started at: {start_time.strftime('%Y-%m-%d %H:%M:%S UTC')}", flush=True)
     print(f"GITHUB_TOKEN set: {'Yes' if os.environ.get('GITHUB_TOKEN') else 'No'}", flush=True)
 
-    results = {}
-
-    # Run EMRS update (fast - uses Google Sheets)
-    results['EMRS'] = run_emrs_update()
-
-    # Run OHLC data sync (fast - updates BTC prices for Market Regime)
-    results['OHLC_Sync'] = run_ohlc_sync()
-
-    # Run Composite Fair Value update (medium - uses cached models or quick rebuild)
-    results['Composite_FV'] = run_composite_fv_update()
-
-    # Run Crypto Breadth50 update (last - can be slow on first run)
-    results['Breadth50'] = run_breadth_update()
+    # Only EMRS needs cron - it reads from Google Sheets
+    # Other data (Breadth, Fair Value, Market Regime) updates on-demand
+    success = run_emrs_update()
 
     # Summary
     end_time = datetime.now(timezone.utc)
     duration = (end_time - start_time).total_seconds()
-    
+
     print("\n" + "=" * 70, flush=True)
     print("DAILY UPDATE SUMMARY", flush=True)
     print("=" * 70, flush=True)
     print(f"Duration: {duration:.1f} seconds", flush=True)
-    print(f"\nResults:", flush=True)
-    for task, success in results.items():
-        status = "✅ Success" if success else "❌ Failed"
-        print(f"  {task}: {status}", flush=True)
-    
+    print(f"EMRS: {'✅ Success' if success else '❌ Failed'}", flush=True)
+    print(f"\nNote: Breadth, Fair Value, Market Regime update on-demand when charts are opened.", flush=True)
     print(f"\nCompleted at: {end_time.strftime('%Y-%m-%d %H:%M:%S UTC')}", flush=True)
-    
-    # Exit with error if any task failed
-    if not all(results.values()):
+
+    if not success:
         sys.exit(1)
 
 
