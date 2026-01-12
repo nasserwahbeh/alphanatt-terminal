@@ -24,5 +24,6 @@ COPY *.csv .
 ENV GITHUB_TOKEN=""
 ENV GITHUB_REPO="nasserwahbeh/alphanatt-terminal"
 
-# Run the combined update script
-CMD ["python", "run_all_updates.py"]
+# Default script (override with RUN_SCRIPT env var for breadth service)
+ENV RUN_SCRIPT="run_all_updates.py"
+CMD python ${RUN_SCRIPT}
