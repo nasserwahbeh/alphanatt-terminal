@@ -430,13 +430,13 @@ def main():
             today = datetime.now(timezone.utc).date()
             days_behind = (today - last_date).days
 
-            if days_behind <= 3:
+            if days_behind <= 14:
                 print(f"\nTrying incremental update ({days_behind} day(s) behind)...", flush=True)
                 results_df = run_incremental_breadth(existing, db)
                 if results_df is not None:
                     print("✅ Incremental update successful!", flush=True)
             else:
-                print(f"\nData is {days_behind} days behind, running full rebuild...", flush=True)
+                print(f"\nData is {days_behind} days behind (>14), running full rebuild...", flush=True)
         except Exception as e:
             print(f"\nIncremental update failed: {e}", flush=True)
             print("Falling back to full rebuild...", flush=True)

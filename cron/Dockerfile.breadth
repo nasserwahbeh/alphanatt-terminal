@@ -1,0 +1,27 @@
+# AlphaNatt Terminal - Crypto Breadth50 Cron Job
+# Runs separately from main cron to avoid timeout issues
+# Fetches top 250 tokens and calculates EMA50 breadth
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements and install
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy all Python scripts and data files
+COPY *.py .
+COPY *.csv .
+
+# Set environment variables (set actual values in Railway)
+ENV GITHUB_TOKEN=""
+ENV GITHUB_REPO="nasserwahbeh/alphanatt-terminal"
+
+# Run the standalone breadth update script
+CMD ["python", "cron_breadth.py"]

@@ -306,7 +306,7 @@ def calc_all_raw_indicators(close: np.ndarray, high: np.ndarray, low: np.ndarray
     }
 
 
-def get_historical_indicators(df: pd.DataFrame, step: int = 3) -> tuple:
+def get_historical_indicators(df: pd.DataFrame, step: int = 1) -> tuple:
     """Pre-compute all indicators at each time point for rolling normalization."""
     close = df['Close'].values
     high = df['High'].values if 'High' in df.columns else close
@@ -352,7 +352,7 @@ def normalize_with_direction(value: float, hist: np.ndarray, invert: bool = Fals
     return -z if invert else z
 
 
-def calc_historical_signals(df: pd.DataFrame, step: int = 3) -> List[Dict]:
+def calc_historical_signals(df: pd.DataFrame, step: int = 1) -> List[Dict]:
     """Calculate rolling signals for historical chart using proper normalization."""
 
     # Get all historical raw indicators

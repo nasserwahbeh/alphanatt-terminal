@@ -124,7 +124,12 @@ def main():
     results['Composite_FV'] = run_composite_fv_update()
 
     # 4. Crypto Breadth50 update (can be slow - fetches many tokens)
-    results['Breadth50'] = run_breadth_update()
+    # Skip if SKIP_BREADTH=1 (when running breadth as separate Railway service)
+    if os.environ.get('SKIP_BREADTH') == '1':
+        print("\n[SKIP] Breadth50 update skipped (SKIP_BREADTH=1)", flush=True)
+        results['Breadth50'] = True  # Mark as success since it runs separately
+    else:
+        results['Breadth50'] = run_breadth_update()
 
     # Summary
     end_time = datetime.now(timezone.utc)
