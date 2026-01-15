@@ -5,6 +5,7 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { ArrowRight, Check, Zap, Crown, ExternalLink } from "lucide-react";
 import { useMemo } from "react";
+import SplashCursor from "@/components/SplashCursor";
 
 // ============================================
 // GENERATE STARS (memoized to prevent re-render)
@@ -114,6 +115,13 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen relative">
+      {/* Splash Cursor Effect */}
+      <SplashCursor
+        SPLAT_RADIUS={0.08}
+        SPLAT_FORCE={4000}
+        DENSITY_DISSIPATION={4}
+      />
+
       {/* ============================================
           KIYOTAKA-STYLE HERO
           ============================================ */}
