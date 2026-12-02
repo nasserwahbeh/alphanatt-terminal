@@ -1,0 +1,40 @@
+{
+    "name": "@alphanatt/market",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "files": [
+        "dist",
+        "drizzle"
+    ],
+    "scripts": {
+        "build": "tsup",
+        "dev": "tsx watch --env-file-if-exists=.env src/api.ts",
+        "dev:worker": "tsx watch --env-file-if-exists=.env src/worker.ts",
+        "db:generate": "drizzle-kit generate",
+        "db:migrate": "tsx --env-file-if-exists=.env src/migrate.ts",
+        "openapi": "tsx scripts/write-openapi.ts",
+        "lint": "eslint .",
+        "typecheck": "tsc",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@alphanatt/postgres": "workspace:*",
+        "@alphanatt/tracing": "workspace:*",
+        "@hono/node-server": "catalog:",
+        "@hono/zod-openapi": "^1.6.3",
+        "drizzle-orm": "catalog:",
+        "hono": "catalog:",
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@alphanatt/eslint": "workspace:*",
+        "@types/node": "catalog:",
+        "drizzle-kit": "catalog:",
+        "eslint": "catalog:",
+        "tsup": "catalog:",
+        "tsx": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:"
+    }
+}
