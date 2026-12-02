@@ -1,0 +1,109 @@
+name: CI
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    verify:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        services:
+            postgres:
+                image: postgres:18-alpine
+                env:
+                    POSTGRES_USER: alphanatt
+                    POSTGRES_PASSWORD: alphanatt
+                    POSTGRES_DB: alphanatt_test
+                ports: ['5432:5432']
+                options: >-
+                    --health-cmd "pg_isready -U alphanatt"
+                    --health-interval 5s
+                    --health-timeout 3s
+                    --health-retries 10
+        env:
+            ALN_TEST_DATABASE_URL: postgres://alphanatt:alphanatt@localhost:5432/alphanatt_test
+        steps:
+            - uses: actions/checkout@v6
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v6
+              with: { node-version: 24, cache: pnpm }
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm format:check
+            - run: pnpm lint
+            - run: pnpm typecheck
+            - run: pnpm test
+            - run: pnpm build
+            - name: Check the migration histories are consistent
+              run: |
+                  pnpm --filter @alphanatt/market exec drizzle-kit check
+                  pnpm --filter @alphanatt/web exec drizzle-kit check
+            - name: Enforce the bundle budget
+              run: pnpm --filter @alphanatt/web run size
+            - name: Check the generated SDK is current
+              run: |
+                  pnpm sdk:gen
+                  git diff --exit-code -- services/market/sdk
+
+    audit:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v6
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v6
+              with: { node-version: 24, cache: pnpm }
+            - run: pnpm install --frozen-lockfile --ignore-scripts
+            - run: pnpm audit --prod --audit-level high
+
+    dependencies:
+        # GitHub offers dependency review on public repositories only.
+        if: github.event_name == 'pull_request' && !github.event.repository.private
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@v6
+            - uses: actions/dependency-review-action@v4
+              with: { fail-on-severity: high }
+
+    image:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        strategy:
+            matrix:
+                include:
+                    - { package: '@alphanatt/web', entry: dist/node/index.js }
+                    - { package: '@alphanatt/market', entry: dist/api.js }
+        steps:
+            - uses: actions/checkout@v6
+            - uses: docker/setup-buildx-action@v3
+            - uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  file: infra/docker/service.Dockerfile
+                  build-args: PACKAGE=${{ matrix.package }}
+                  load: true
+                  tags: service:ci
+                  cache-from: type=gha,scope=${{ matrix.package }}
+                  cache-to: type=gha,mode=max,scope=${{ matrix.package }}
+            - name: Start the service the way it is deployed
+              run: |
+                  docker run --detach --name service --publish 8080:8080 \
+                      --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+                      --env ALN_PORT=8080 \
+                      --env ALN_DATABASE_URL=postgres://nobody@localhost/none \
+                      --env ALN_MARKET_API_URL=http://localhost:8081 \
+                      --env ALN_PUBLIC_URL=http://localhost:8080 \
+                      --env ALN_AUTH_SECRET="$(openssl rand -hex 32)" \
+                      --env OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+                      service:ci node --import @alphanatt/tracing/register ${{ matrix.entry }}
+                  curl --fail --silent --show-error --retry 10 --retry-delay 1 \
+                      --retry-all-errors http://localhost:8080/livez || { docker logs service; exit 1; }

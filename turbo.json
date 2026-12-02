@@ -1,0 +1,34 @@
+{
+    "$schema": "https://turbo.build/schema.json",
+    "globalEnv": ["ALN_*", "NODE_ENV"],
+    "globalDependencies": ["tsconfig.base.json"],
+    "tasks": {
+        "build": {
+            "dependsOn": ["^build"],
+            "outputs": ["dist/**"]
+        },
+        "typecheck": {
+            "dependsOn": ["^build"],
+            "outputs": [".react-router/**"]
+        },
+        "lint": {
+            "dependsOn": ["^build"]
+        },
+        "test": {
+            "dependsOn": ["^build"]
+        },
+        "sdk:gen": {
+            "dependsOn": ["^build"],
+            "cache": false
+        },
+        "db:migrate": {
+            "dependsOn": ["^build"],
+            "cache": false
+        },
+        "dev": {
+            "dependsOn": ["^build"],
+            "cache": false,
+            "persistent": true
+        }
+    }
+}

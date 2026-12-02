@@ -1,0 +1,87 @@
+# Production-shaped stack: docker compose up --build
+name: alphanatt
+
+x-service: &service
+    restart: unless-stopped
+    stop_grace_period: 25s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+x-market-environment: &market-environment
+    ALN_DATABASE_URL: postgres://alphanatt:alphanatt@postgres:5432/alphanatt
+    ALN_PORT: '8080'
+
+services:
+    postgres:
+        image: postgres:18-alpine
+        environment:
+            POSTGRES_USER: alphanatt
+            POSTGRES_PASSWORD: alphanatt
+            POSTGRES_DB: alphanatt
+        volumes: ['postgres:/var/lib/postgresql']
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U alphanatt']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+    market-migrate:
+        <<: *service
+        restart: 'no'
+        build: &market-build
+            context: .
+            dockerfile: infra/docker/service.Dockerfile
+            args: { PACKAGE: '@alphanatt/market' }
+        command: ['node', 'dist/migrate.js']
+        environment: *market-environment
+        depends_on:
+            postgres: { condition: service_healthy }
+
+    market-worker:
+        <<: *service
+        build: *market-build
+        command: ['node', 'dist/worker.js']
+        environment: *market-environment
+        depends_on:
+            market-migrate: { condition: service_completed_successfully }
+
+    market-api:
+        <<: *service
+        build: *market-build
+        command: ['node', 'dist/api.js']
+        environment: *market-environment
+        ports: ['127.0.0.1:8080:8080']
+        depends_on:
+            market-migrate: { condition: service_completed_successfully }
+
+    web-migrate:
+        <<: *service
+        restart: 'no'
+        build: &web-build
+            context: .
+            dockerfile: infra/docker/service.Dockerfile
+            args: { PACKAGE: '@alphanatt/web' }
+        command: ['node', 'dist/node/migrate.js']
+        environment: &web-environment
+            ALN_DATABASE_URL: postgres://alphanatt:alphanatt@postgres:5432/alphanatt
+            ALN_MARKET_API_URL: http://market-api:8080
+            ALN_PUBLIC_URL: http://localhost:3000
+            ALN_AUTH_SECRET: ${ALN_AUTH_SECRET:?set a random value of at least 32 characters}
+            ALN_PORT: '3000'
+        depends_on:
+            postgres: { condition: service_healthy }
+
+    web:
+        <<: *service
+        build: *web-build
+        command: ['node', 'dist/node/index.js']
+        environment: *web-environment
+        ports: ['127.0.0.1:3000:3000']
+        depends_on:
+            web-migrate: { condition: service_completed_successfully }
+            market-api: { condition: service_started }
+
+volumes:
+    postgres:

@@ -1,0 +1,29 @@
+{
+    "name": "@alphanatt/market-sdk",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "types": "./src/index.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "scripts": {
+        "build": "tsup src/index.ts --format esm --clean",
+        "sdk:gen": "pnpm --filter @alphanatt/market run openapi && openapi-typescript openapi.json --output src/generated/schema.ts --root-types --root-types-no-schema-prefix",
+        "typecheck": "tsc"
+    },
+    "dependencies": {
+        "openapi-fetch": "^0.17.0"
+    },
+    "devDependencies": {
+        "@types/node": "catalog:",
+        "openapi-typescript": "^7.13.0",
+        "tsup": "catalog:",
+        "typescript": "catalog:"
+    }
+}

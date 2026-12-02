@@ -1,0 +1,2144 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "AlphaNatt market API",
+        "version": "1.0.0",
+        "description": "Crypto market structure, derivatives and quantitative models.",
+        "license": {
+            "name": "MIT",
+            "identifier": "MIT"
+        }
+    },
+    "components": {
+        "schemas": {
+            "DcaValuation": {
+                "type": "object",
+                "properties": {
+                    "priceUsd": {
+                        "type": "number"
+                    },
+                    "zScore": {
+                        "type": "number",
+                        "minimum": -4,
+                        "maximum": 4
+                    },
+                    "label": {
+                        "$ref": "#/components/schemas/ValuationLabel"
+                    },
+                    "multiplier": {
+                        "type": "number",
+                        "description": "Suggested contribution as a multiple of the base amount."
+                    },
+                    "components": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "weight": {
+                                    "type": "number"
+                                },
+                                "zScore": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "name",
+                                "weight",
+                                "zScore"
+                            ]
+                        }
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "example": "2026-12-01"
+                                },
+                                "priceUsd": {
+                                    "type": "number"
+                                },
+                                "zScore": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "date",
+                                "priceUsd",
+                                "zScore"
+                            ]
+                        }
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "priceUsd",
+                    "zScore",
+                    "label",
+                    "multiplier",
+                    "components",
+                    "history",
+                    "updatedAt"
+                ]
+            },
+            "ValuationLabel": {
+                "type": "string",
+                "enum": [
+                    "undervalued",
+                    "fair",
+                    "overvalued"
+                ]
+            },
+            "Problem": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "integer"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "instance": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "instance"
+                ]
+            },
+            "GammaExposure": {
+                "type": "object",
+                "properties": {
+                    "currency": {
+                        "$ref": "#/components/schemas/OptionCurrency"
+                    },
+                    "spotUsd": {
+                        "type": "number"
+                    },
+                    "netGammaUsd": {
+                        "type": "number",
+                        "description": "Dealer gamma for a 1% move, assuming dealers are long calls and short puts."
+                    },
+                    "gammaFlipUsd": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "callWallUsd": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "putWallUsd": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "strikes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StrikeGamma"
+                        }
+                    },
+                    "expiries": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "expiry": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "example": "2026-12-01"
+                                },
+                                "netGammaUsd": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "expiry",
+                                "netGammaUsd"
+                            ]
+                        }
+                    },
+                    "matrix": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": "number"
+                            }
+                        },
+                        "description": "Net gamma per 1% move, `[strike][expiry]`."
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "currency",
+                    "spotUsd",
+                    "netGammaUsd",
+                    "gammaFlipUsd",
+                    "callWallUsd",
+                    "putWallUsd",
+                    "strikes",
+                    "expiries",
+                    "matrix",
+                    "updatedAt"
+                ]
+            },
+            "OptionCurrency": {
+                "type": "string",
+                "enum": [
+                    "BTC",
+                    "ETH"
+                ]
+            },
+            "StrikeGamma": {
+                "type": "object",
+                "properties": {
+                    "strikeUsd": {
+                        "type": "number"
+                    },
+                    "callGammaUsd": {
+                        "type": "number"
+                    },
+                    "putGammaUsd": {
+                        "type": "number"
+                    },
+                    "netGammaUsd": {
+                        "type": "number"
+                    },
+                    "callOpenInterest": {
+                        "type": "number"
+                    },
+                    "putOpenInterest": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "strikeUsd",
+                    "callGammaUsd",
+                    "putGammaUsd",
+                    "netGammaUsd",
+                    "callOpenInterest",
+                    "putOpenInterest"
+                ]
+            },
+            "LiquidationMap": {
+                "type": "object",
+                "properties": {
+                    "symbol": {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9]{1,12}$",
+                        "example": "BTC"
+                    },
+                    "range": {
+                        "$ref": "#/components/schemas/LiquidationRange"
+                    },
+                    "priceUsd": {
+                        "type": "number"
+                    },
+                    "candles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Candle"
+                        }
+                    },
+                    "priceMinUsd": {
+                        "type": "number"
+                    },
+                    "priceStepUsd": {
+                        "type": "number"
+                    },
+                    "bucketCount": {
+                        "type": "integer"
+                    },
+                    "density": {
+                        "type": "string",
+                        "description": "Base64 of one unsigned byte per cell (0-255), column-major: `candles.length` columns of `bucketCount` price buckets, lowest price first."
+                    },
+                    "profile": {
+                        "type": "array",
+                        "items": {
+                            "type": "number"
+                        },
+                        "description": "Liquidation density still open after the last candle, per price bucket, 0-100."
+                    },
+                    "longClusters": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LiquidationCluster"
+                        },
+                        "description": "Heaviest long liquidation levels below price, strongest first."
+                    },
+                    "shortClusters": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LiquidationCluster"
+                        },
+                        "description": "Heaviest short liquidation levels above price, strongest first."
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "symbol",
+                    "range",
+                    "priceUsd",
+                    "candles",
+                    "priceMinUsd",
+                    "priceStepUsd",
+                    "bucketCount",
+                    "density",
+                    "profile",
+                    "longClusters",
+                    "shortClusters",
+                    "updatedAt"
+                ]
+            },
+            "LiquidationRange": {
+                "type": "string",
+                "enum": [
+                    "7d",
+                    "14d",
+                    "1m",
+                    "3m",
+                    "6m",
+                    "1y"
+                ]
+            },
+            "Candle": {
+                "type": "object",
+                "properties": {
+                    "time": {
+                        "type": "integer",
+                        "example": 1796083200
+                    },
+                    "open": {
+                        "type": "number"
+                    },
+                    "high": {
+                        "type": "number"
+                    },
+                    "low": {
+                        "type": "number"
+                    },
+                    "close": {
+                        "type": "number"
+                    },
+                    "volumeUsd": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "time",
+                    "open",
+                    "high",
+                    "low",
+                    "close",
+                    "volumeUsd"
+                ]
+            },
+            "LiquidationCluster": {
+                "type": "object",
+                "properties": {
+                    "priceUsd": {
+                        "type": "number"
+                    },
+                    "distancePct": {
+                        "type": "number"
+                    },
+                    "intensity": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                    }
+                },
+                "required": [
+                    "priceUsd",
+                    "distancePct",
+                    "intensity"
+                ]
+            },
+            "MarketBreadth": {
+                "type": "object",
+                "properties": {
+                    "aboveEma50Pct": {
+                        "type": "number"
+                    },
+                    "aboveSma200Pct": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "aboveEma50Count": {
+                        "type": "integer"
+                    },
+                    "trackedCount": {
+                        "type": "integer"
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "example": "2026-12-01"
+                                },
+                                "priceUsd": {
+                                    "type": "number"
+                                },
+                                "aboveEma50Pct": {
+                                    "type": "number"
+                                },
+                                "aboveSma200Pct": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "date",
+                                "priceUsd",
+                                "aboveEma50Pct",
+                                "aboveSma200Pct"
+                            ]
+                        }
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "aboveEma50Pct",
+                    "aboveSma200Pct",
+                    "aboveEma50Count",
+                    "trackedCount",
+                    "history",
+                    "updatedAt"
+                ]
+            },
+            "MarketRegime": {
+                "type": "object",
+                "properties": {
+                    "signal": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                    },
+                    "label": {
+                        "$ref": "#/components/schemas/RegimeLabel"
+                    },
+                    "components": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "score": {
+                                    "type": "number",
+                                    "minimum": -1,
+                                    "maximum": 1
+                                },
+                                "rawValue": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "name",
+                                "score",
+                                "rawValue"
+                            ]
+                        }
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "example": "2026-12-01"
+                                },
+                                "priceUsd": {
+                                    "type": "number"
+                                },
+                                "signal": {
+                                    "type": "number"
+                                },
+                                "label": {
+                                    "$ref": "#/components/schemas/RegimeLabel"
+                                }
+                            },
+                            "required": [
+                                "date",
+                                "priceUsd",
+                                "signal",
+                                "label"
+                            ]
+                        }
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "signal",
+                    "label",
+                    "components",
+                    "history",
+                    "updatedAt"
+                ]
+            },
+            "RegimeLabel": {
+                "type": "string",
+                "enum": [
+                    "trending",
+                    "neutral",
+                    "mean_reverting"
+                ]
+            },
+            "Overview": {
+                "type": "object",
+                "properties": {
+                    "marketCapUsd": {
+                        "type": "number"
+                    },
+                    "marketCapChange24hPct": {
+                        "type": "number"
+                    },
+                    "volume24hUsd": {
+                        "type": "number"
+                    },
+                    "btcDominancePct": {
+                        "type": "number"
+                    },
+                    "openInterestUsd": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "openInterestChange24hPct": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "sentiment": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "value": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                            },
+                            "classification": {
+                                "type": "string"
+                            },
+                            "history": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "date": {
+                                            "type": "string",
+                                            "format": "date",
+                                            "example": "2026-12-01"
+                                        },
+                                        "value": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": [
+                                        "date",
+                                        "value"
+                                    ]
+                                }
+                            }
+                        },
+                        "required": [
+                            "value",
+                            "classification",
+                            "history"
+                        ]
+                    },
+                    "btcVolatilityIndex": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "value": {
+                                "type": "number"
+                            },
+                            "change24h": {
+                                "type": [
+                                    "number",
+                                    "null"
+                                ]
+                            },
+                            "history": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "date": {
+                                            "type": "string",
+                                            "format": "date",
+                                            "example": "2026-12-01"
+                                        },
+                                        "value": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": [
+                                        "date",
+                                        "value"
+                                    ]
+                                }
+                            }
+                        },
+                        "required": [
+                            "value",
+                            "change24h",
+                            "history"
+                        ]
+                    },
+                    "breadth": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "aboveEma50Pct": {
+                                "type": "number"
+                            },
+                            "trackedCount": {
+                                "type": "integer"
+                            },
+                            "history": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "date": {
+                                            "type": "string",
+                                            "format": "date",
+                                            "example": "2026-12-01"
+                                        },
+                                        "value": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": [
+                                        "date",
+                                        "value"
+                                    ]
+                                }
+                            }
+                        },
+                        "required": [
+                            "aboveEma50Pct",
+                            "trackedCount",
+                            "history"
+                        ]
+                    },
+                    "regime": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "signal": {
+                                "type": "number"
+                            },
+                            "label": {
+                                "$ref": "#/components/schemas/RegimeLabel"
+                            },
+                            "history": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "date": {
+                                            "type": "string",
+                                            "format": "date",
+                                            "example": "2026-12-01"
+                                        },
+                                        "value": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": [
+                                        "date",
+                                        "value"
+                                    ]
+                                }
+                            }
+                        },
+                        "required": [
+                            "signal",
+                            "label",
+                            "history"
+                        ]
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "marketCapUsd",
+                    "marketCapChange24hPct",
+                    "volume24hUsd",
+                    "btcDominancePct",
+                    "openInterestUsd",
+                    "openInterestChange24hPct",
+                    "sentiment",
+                    "btcVolatilityIndex",
+                    "breadth",
+                    "regime",
+                    "updatedAt"
+                ]
+            },
+            "PowerLaw": {
+                "type": "object",
+                "properties": {
+                    "priceUsd": {
+                        "type": "number"
+                    },
+                    "trendUsd": {
+                        "type": "number"
+                    },
+                    "percentile": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                    },
+                    "exponent": {
+                        "type": "number"
+                    },
+                    "intercept": {
+                        "type": "number"
+                    },
+                    "rSquared": {
+                        "type": "number"
+                    },
+                    "genesisDate": {
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-01"
+                    },
+                    "supportMultiplier": {
+                        "type": "number"
+                    },
+                    "resistanceMultiplier": {
+                        "type": "number"
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "example": "2026-12-01"
+                                },
+                                "priceUsd": {
+                                    "type": "number"
+                                },
+                                "percentile": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "date",
+                                "priceUsd",
+                                "percentile"
+                            ]
+                        }
+                    },
+                    "projection": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "example": "2026-12-01"
+                                },
+                                "trendUsd": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "date",
+                                "trendUsd"
+                            ]
+                        }
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "priceUsd",
+                    "trendUsd",
+                    "percentile",
+                    "exponent",
+                    "intercept",
+                    "rSquared",
+                    "genesisDate",
+                    "supportMultiplier",
+                    "resistanceMultiplier",
+                    "history",
+                    "projection",
+                    "updatedAt"
+                ]
+            },
+            "Seasonality": {
+                "type": "object",
+                "properties": {
+                    "symbol": {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9]{1,12}$",
+                        "example": "BTC"
+                    },
+                    "years": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "year": {
+                                    "type": "integer"
+                                },
+                                "months": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ]
+                                    }
+                                },
+                                "totalPct": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "year",
+                                "months",
+                                "totalPct"
+                            ]
+                        }
+                    },
+                    "months": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "meanPct": {
+                                    "type": "number"
+                                },
+                                "medianPct": {
+                                    "type": "number"
+                                },
+                                "positiveSharePct": {
+                                    "type": "number"
+                                },
+                                "sampleCount": {
+                                    "type": "integer",
+                                    "description": "Complete calendar months averaged. The month in progress is left out."
+                                }
+                            },
+                            "required": [
+                                "meanPct",
+                                "medianPct",
+                                "positiveSharePct",
+                                "sampleCount"
+                            ]
+                        }
+                    },
+                    "weekdays": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "meanPct": {
+                                    "type": "number"
+                                },
+                                "positiveSharePct": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "meanPct",
+                                "positiveSharePct"
+                            ]
+                        },
+                        "description": "Monday first."
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "symbol",
+                    "years",
+                    "months",
+                    "weekdays",
+                    "updatedAt"
+                ]
+            },
+            "VolatilityAdjustedMomentum": {
+                "type": "object",
+                "properties": {
+                    "symbol": {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9]{1,12}$",
+                        "example": "BTC"
+                    },
+                    "score": {
+                        "type": "number"
+                    },
+                    "signal": {
+                        "$ref": "#/components/schemas/MomentumSignal"
+                    },
+                    "signalSince": {
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-01"
+                    },
+                    "rangeLowUsd": {
+                        "type": "number"
+                    },
+                    "rangeHighUsd": {
+                        "type": "number"
+                    },
+                    "outcomes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "signal": {
+                                    "$ref": "#/components/schemas/MomentumSignal"
+                                },
+                                "dayCount": {
+                                    "type": "integer"
+                                },
+                                "meanForwardReturn21dPct": {
+                                    "type": "number"
+                                },
+                                "meanForwardDrawdown21dPct": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "signal",
+                                "dayCount",
+                                "meanForwardReturn21dPct",
+                                "meanForwardDrawdown21dPct"
+                            ]
+                        }
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "example": "2026-12-01"
+                                },
+                                "priceUsd": {
+                                    "type": "number"
+                                },
+                                "score": {
+                                    "type": "number"
+                                },
+                                "signal": {
+                                    "$ref": "#/components/schemas/MomentumSignal"
+                                },
+                                "rangeLowUsd": {
+                                    "type": "number"
+                                },
+                                "rangeHighUsd": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "date",
+                                "priceUsd",
+                                "score",
+                                "signal",
+                                "rangeLowUsd",
+                                "rangeHighUsd"
+                            ]
+                        }
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "symbol",
+                    "score",
+                    "signal",
+                    "signalSince",
+                    "rangeLowUsd",
+                    "rangeHighUsd",
+                    "outcomes",
+                    "history",
+                    "updatedAt"
+                ]
+            },
+            "MomentumSignal": {
+                "type": "string",
+                "enum": [
+                    "bullish",
+                    "neutral",
+                    "bearish"
+                ]
+            },
+            "VolatilitySurface": {
+                "type": "object",
+                "properties": {
+                    "currency": {
+                        "$ref": "#/components/schemas/OptionCurrency"
+                    },
+                    "spotUsd": {
+                        "type": "number"
+                    },
+                    "expiries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExpiryVolatility"
+                        }
+                    },
+                    "moneynessPct": {
+                        "type": "array",
+                        "items": {
+                            "type": "number"
+                        },
+                        "description": "Strike distance from spot for each surface row, lowest first."
+                    },
+                    "ivPct": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": [
+                                    "number",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "description": "Mark implied volatility, `[moneyness][expiry]`. Null where unlisted."
+                    },
+                    "volatilityIndex": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "example": "2026-12-01"
+                                },
+                                "value": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "date",
+                                "value"
+                            ]
+                        }
+                    },
+                    "realizedVolatility30d": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "example": "2026-12-01"
+                                },
+                                "value": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "date",
+                                "value"
+                            ]
+                        }
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "currency",
+                    "spotUsd",
+                    "expiries",
+                    "moneynessPct",
+                    "ivPct",
+                    "volatilityIndex",
+                    "realizedVolatility30d",
+                    "updatedAt"
+                ]
+            },
+            "ExpiryVolatility": {
+                "type": "object",
+                "properties": {
+                    "expiry": {
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-01"
+                    },
+                    "daysToExpiry": {
+                        "type": "number"
+                    },
+                    "atmIvPct": {
+                        "type": "number"
+                    },
+                    "skew25dPct": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "description": "Implied volatility of the 25-delta put minus the 25-delta call."
+                    },
+                    "openInterestUsd": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "expiry",
+                    "daysToExpiry",
+                    "atmIvPct",
+                    "skew25dPct",
+                    "openInterestUsd"
+                ]
+            },
+            "VwapMomentum": {
+                "type": "object",
+                "properties": {
+                    "symbol": {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9]{1,12}$",
+                        "example": "BTC"
+                    },
+                    "zScore": {
+                        "type": "number"
+                    },
+                    "zone": {
+                        "$ref": "#/components/schemas/MomentumZone"
+                    },
+                    "vwapUsd": {
+                        "type": "number"
+                    },
+                    "history": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "date": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "example": "2026-12-01"
+                                },
+                                "priceUsd": {
+                                    "type": "number"
+                                },
+                                "vwapUsd": {
+                                    "type": "number"
+                                },
+                                "zScore": {
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "date",
+                                "priceUsd",
+                                "vwapUsd",
+                                "zScore"
+                            ]
+                        }
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "symbol",
+                    "zScore",
+                    "zone",
+                    "vwapUsd",
+                    "history",
+                    "updatedAt"
+                ]
+            },
+            "MomentumZone": {
+                "type": "string",
+                "enum": [
+                    "extreme_oversold",
+                    "oversold",
+                    "neutral",
+                    "overbought",
+                    "extreme_overbought"
+                ]
+            },
+            "AssetList": {
+                "type": "object",
+                "properties": {
+                    "assets": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Asset"
+                        }
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T00:00:00.000Z"
+                    }
+                },
+                "required": [
+                    "assets",
+                    "updatedAt"
+                ]
+            },
+            "Asset": {
+                "type": "object",
+                "properties": {
+                    "symbol": {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9]{1,12}$",
+                        "example": "BTC"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "rank": {
+                        "type": "integer"
+                    },
+                    "priceUsd": {
+                        "type": "number"
+                    },
+                    "change1hPct": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "change24hPct": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "change7dPct": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "volume24hUsd": {
+                        "type": "number"
+                    },
+                    "marketCapUsd": {
+                        "type": "number"
+                    },
+                    "openInterestUsd": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "description": "Perpetual open interest summed across the sampled venues."
+                    },
+                    "openInterestChange24hPct": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "fundingRate8hPct": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "description": "Open-interest-weighted funding, normalised to eight hours."
+                    },
+                    "sparkline7d": {
+                        "type": "array",
+                        "items": {
+                            "type": "number"
+                        },
+                        "description": "Four-hourly closes over the last seven days, oldest first."
+                    }
+                },
+                "required": [
+                    "symbol",
+                    "name",
+                    "rank",
+                    "priceUsd",
+                    "change1hPct",
+                    "change24hPct",
+                    "change7dPct",
+                    "volume24hUsd",
+                    "marketCapUsd",
+                    "openInterestUsd",
+                    "openInterestChange24hPct",
+                    "fundingRate8hPct",
+                    "sparkline7d"
+                ]
+            },
+            "CandlePage": {
+                "type": "object",
+                "properties": {
+                    "symbol": {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9]{1,12}$",
+                        "example": "BTC"
+                    },
+                    "interval": {
+                        "$ref": "#/components/schemas/CandleInterval"
+                    },
+                    "candles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Candle"
+                        },
+                        "description": "Oldest first."
+                    },
+                    "nextCursor": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Pass as `cursor` to read the page of older candles."
+                    }
+                },
+                "required": [
+                    "symbol",
+                    "interval",
+                    "candles",
+                    "nextCursor"
+                ]
+            },
+            "CandleInterval": {
+                "type": "string",
+                "enum": [
+                    "1h",
+                    "4h",
+                    "1d",
+                    "1w"
+                ]
+            }
+        },
+        "parameters": {}
+    },
+    "paths": {
+        "/v1/dca-valuation": {
+            "get": {
+                "operationId": "getDcaValuation",
+                "responses": {
+                    "200": {
+                        "description": "Bitcoin valuation z-score for accumulation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DcaValuation"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/gamma-exposure": {
+            "get": {
+                "operationId": "getGammaExposure",
+                "parameters": [
+                    {
+                        "schema": {
+                            "$ref": "#/components/schemas/OptionCurrency"
+                        },
+                        "required": false,
+                        "name": "currency",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Dealer gamma exposure by strike and expiry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GammaExposure"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/liquidation-map": {
+            "get": {
+                "operationId": "getLiquidationMap",
+                "parameters": [
+                    {
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Z0-9]{1,12}$",
+                            "default": "BTC",
+                            "example": "BTC"
+                        },
+                        "required": false,
+                        "name": "symbol",
+                        "in": "query"
+                    },
+                    {
+                        "schema": {
+                            "$ref": "#/components/schemas/LiquidationRange"
+                        },
+                        "required": false,
+                        "name": "range",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Modelled liquidation density by price and time.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LiquidationMap"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/market-breadth": {
+            "get": {
+                "operationId": "getMarketBreadth",
+                "responses": {
+                    "200": {
+                        "description": "Share of assets above their moving averages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MarketBreadth"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/market-regime": {
+            "get": {
+                "operationId": "getMarketRegime",
+                "responses": {
+                    "200": {
+                        "description": "Trending versus mean-reverting classification.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MarketRegime"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/overview": {
+            "get": {
+                "operationId": "getOverview",
+                "responses": {
+                    "200": {
+                        "description": "Market-wide headline readings.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Overview"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/power-law": {
+            "get": {
+                "operationId": "getPowerLaw",
+                "responses": {
+                    "200": {
+                        "description": "Bitcoin log-log regression and deviation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PowerLaw"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/seasonality": {
+            "get": {
+                "operationId": "getSeasonality",
+                "parameters": [
+                    {
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Z0-9]{1,12}$",
+                            "default": "BTC",
+                            "example": "BTC"
+                        },
+                        "required": false,
+                        "name": "symbol",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Monthly and weekday return distribution.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Seasonality"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/volatility-adjusted-momentum": {
+            "get": {
+                "operationId": "getVolatilityAdjustedMomentum",
+                "parameters": [
+                    {
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Z0-9]{1,12}$",
+                            "default": "BTC",
+                            "example": "BTC"
+                        },
+                        "required": false,
+                        "name": "symbol",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Risk-adjusted momentum signal.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/VolatilityAdjustedMomentum"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/volatility-surface": {
+            "get": {
+                "operationId": "getVolatilitySurface",
+                "parameters": [
+                    {
+                        "schema": {
+                            "$ref": "#/components/schemas/OptionCurrency"
+                        },
+                        "required": false,
+                        "name": "currency",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Listed implied volatility by strike, expiry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/VolatilitySurface"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/vwap-momentum": {
+            "get": {
+                "operationId": "getVwapMomentum",
+                "parameters": [
+                    {
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Z0-9]{1,12}$",
+                            "default": "BTC",
+                            "example": "BTC"
+                        },
+                        "required": false,
+                        "name": "symbol",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Price deviation from its rolling VWAP.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/VwapMomentum"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/assets": {
+            "get": {
+                "operationId": "listAssets",
+                "responses": {
+                    "200": {
+                        "description": "Every tracked asset ordered by market cap.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AssetList"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/assets/{symbol}/candles": {
+            "get": {
+                "operationId": "listCandles",
+                "parameters": [
+                    {
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Z0-9]{1,12}$",
+                            "example": "BTC"
+                        },
+                        "required": true,
+                        "name": "symbol",
+                        "in": "path"
+                    },
+                    {
+                        "schema": {
+                            "$ref": "#/components/schemas/CandleInterval"
+                        },
+                        "required": false,
+                        "name": "interval",
+                        "in": "query"
+                    },
+                    {
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 500
+                        },
+                        "required": false,
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 256
+                        },
+                        "required": false,
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of candles.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CandlePage"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The asset or series is not tracked.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A parameter failed validation.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The series has not finished its first sync.",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "webhooks": {}
+}

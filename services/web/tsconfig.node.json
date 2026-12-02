@@ -1,0 +1,18 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "types": ["node"],
+        "outDir": ".react-router/tsc/node",
+        "tsBuildInfoFile": ".react-router/tsc/node.tsbuildinfo"
+    },
+    "files": [],
+    "references": [],
+    "include": [
+        "server/**/*",
+        "scripts/**/*",
+        "database/**/*",
+        "test/**/*",
+        "*.config.ts",
+        "../../packages/eslint/src/plugins.d.ts"
+    ]
+}
