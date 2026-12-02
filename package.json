@@ -2,6 +2,11 @@
     "name": "alphanatt-terminal",
     "private": true,
     "license": "MIT",
+    "homepage": "https://www.alphanatt.com",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/nasserwahbeh/alphanatt-terminal.git"
+    },
     "type": "module",
     "scripts": {
         "dev": "turbo run dev",
