@@ -3,7 +3,7 @@
 # One recipe for every deployable workspace package.
 #   docker build -f infra/docker/service.Dockerfile --build-arg PACKAGE=@alphanatt/web .
 
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 ARG PACKAGE
 ENV CI=true
 RUN test -n "${PACKAGE}" || { echo "Set the build argument PACKAGE"; exit 1; }
@@ -19,7 +19,7 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm turbo run build --filter="${PACKAGE}"
 RUN pnpm --filter="${PACKAGE}" deploy --prod --legacy /release
 
-FROM node:24-alpine AS runtime
+FROM node:25-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /release ./
