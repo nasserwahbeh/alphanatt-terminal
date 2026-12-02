@@ -1,0 +1,31 @@
+{
+    "name": "@alphanatt/postgres",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "types": "./src/index.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "scripts": {
+        "build": "tsup src/index.ts --format esm --clean",
+        "lint": "eslint .",
+        "typecheck": "tsc"
+    },
+    "dependencies": {
+        "drizzle-orm": "catalog:",
+        "postgres": "catalog:"
+    },
+    "devDependencies": {
+        "@alphanatt/eslint": "workspace:*",
+        "@types/node": "catalog:",
+        "eslint": "catalog:",
+        "tsup": "catalog:",
+        "typescript": "catalog:"
+    }
+}

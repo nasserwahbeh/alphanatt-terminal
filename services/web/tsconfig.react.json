@@ -1,0 +1,15 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "lib": ["ES2024", "DOM", "DOM.Iterable"],
+        "types": ["node", "vite/client"],
+        "jsx": "react-jsx",
+        "rootDirs": [".", "./.react-router/types"],
+        "paths": { "~/*": ["./app/*"], "~database/*": ["./database/*"] },
+        "outDir": ".react-router/tsc/react",
+        "tsBuildInfoFile": ".react-router/tsc/react.tsbuildinfo"
+    },
+    "files": [],
+    "references": [],
+    "include": ["app/**/*", "database/**/*", ".react-router/types/**/*"]
+}

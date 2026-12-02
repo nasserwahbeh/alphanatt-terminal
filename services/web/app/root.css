@@ -1,0 +1,270 @@
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import '@fontsource-variable/inter/opsz.css';
+
+@source './';
+
+/* Primitive tokens. Only the semantic layer below may reference these. */
+:root {
+    --ink-950: #0b0c0e;
+    --ink-900: #111316;
+    --ink-850: #171a1e;
+    --ink-800: #1f2328;
+    --ink-700: #2c3138;
+    --ink-500: #7f8792;
+    --ink-400: #a2a9b4;
+    --ink-200: #d3d7dd;
+    --ink-50: #f1f3f5;
+
+    --green-400: #2ebd85;
+    --red-400: #f6566b;
+    --amber-400: #d8a23a;
+    --blue-400: #78a9ff;
+
+    --z-aln-base: 0;
+    --z-aln-sticky: 200;
+    --z-aln-dropdown: 400;
+    --z-aln-modal: 1000;
+    --z-aln-tooltip: 1200;
+}
+
+@theme static {
+    --color-*: initial;
+    --color-transparent: transparent;
+    --color-current: currentColor;
+
+    /* Surfaces, back to front. */
+    --color-aln-canvas: var(--ink-950);
+    --color-aln-surface: var(--ink-900);
+    --color-aln-raised: var(--ink-850);
+    --color-aln-overlay: var(--ink-800);
+    --color-aln-hover: color-mix(in oklab, var(--ink-50) 6%, transparent);
+    --color-aln-pressed: color-mix(in oklab, var(--ink-50) 10%, transparent);
+    --color-aln-scrim: color-mix(in oklab, var(--ink-950) 70%, transparent);
+
+    /* Lines. `line` separates, `outline` bounds an operable control at 3:1. */
+    --color-aln-line: color-mix(in oklab, var(--ink-50) 9%, transparent);
+    --color-aln-outline: #666e79;
+
+    /* Text. */
+    --color-aln-text: var(--ink-50);
+    --color-aln-text-secondary: var(--ink-400);
+    --color-aln-text-muted: #8a929d;
+    --color-aln-text-inverse: var(--ink-950);
+
+    /* Controls carry no hue, so colour on screen always means a reading. */
+    --color-aln-action: var(--ink-50);
+    --color-aln-action-hover: var(--ink-200);
+    --color-aln-focus: var(--blue-400);
+
+    /* Readings. */
+    --color-aln-up: var(--green-400);
+    --color-aln-down: var(--red-400);
+    --color-aln-caution: var(--amber-400);
+    --color-aln-up-soft: color-mix(in oklab, var(--green-400) 14%, transparent);
+    --color-aln-down-soft: color-mix(in oklab, var(--red-400) 14%, transparent);
+    --color-aln-caution-soft: color-mix(in oklab, var(--amber-400) 14%, transparent);
+
+    /* Chart series, validated for colour-vision separation on `surface`. */
+    --color-aln-series-price: var(--ink-200);
+    --color-aln-series-1: #3987e5;
+    --color-aln-series-2: #d95926;
+    --color-aln-series-3: #199e70;
+    --color-aln-series-4: #c98500;
+
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
+
+    --text-*: initial;
+    --text-aln-caption: 0.6875rem;
+    --text-aln-caption--line-height: 1rem;
+    --text-aln-caption--letter-spacing: 0.01em;
+    --text-aln-footnote: 0.75rem;
+    --text-aln-footnote--line-height: 1rem;
+    --text-aln-footnote--letter-spacing: 0.003em;
+    --text-aln-body: 0.8125rem;
+    --text-aln-body--line-height: 1.25rem;
+    --text-aln-reading: 0.9375rem;
+    --text-aln-reading--line-height: 1.5rem;
+    --text-aln-reading--letter-spacing: -0.006em;
+    --text-aln-title: 1.125rem;
+    --text-aln-title--line-height: 1.5rem;
+    --text-aln-title--letter-spacing: -0.014em;
+    --text-aln-headline: 1.5rem;
+    --text-aln-headline--line-height: 1.875rem;
+    --text-aln-headline--letter-spacing: -0.02em;
+    --text-aln-display: 2rem;
+    --text-aln-display--line-height: 2.25rem;
+    --text-aln-display--letter-spacing: -0.026em;
+
+    --radius-*: initial;
+    --radius-aln-inset: 4px;
+    --radius-aln-control: 6px;
+    --radius-aln-panel: 10px;
+    --radius-aln-sheet: 14px;
+    --radius-aln-pill: 999px;
+
+    /* Below this, two columns of readings have no room for a trend line as well. */
+    --breakpoint-aln-phone: 22.5rem;
+
+    --container-aln-library: 90rem;
+    --container-aln-market: 100rem;
+
+    --shadow-aln-overlay: 0 12px 32px -8px rgb(0 0 0 / 60%), 0 0 0 1px var(--color-aln-line);
+
+    /* Critically damped spring, sampled. Retargets from the live value when interrupted. */
+    --ease-aln-spring: linear(
+        0,
+        0.046,
+        0.154 8%,
+        0.425 18%,
+        0.648 28%,
+        0.801 39%,
+        0.895 50%,
+        0.953 63%,
+        0.985 78%,
+        1
+    );
+
+    --animate-aln-overlay-in: aln-overlay-in 160ms var(--ease-aln-spring);
+    --animate-aln-fade-in: aln-fade-in 120ms ease-out;
+    --animate-aln-skeleton: aln-skeleton 1.6s ease-in-out infinite;
+    /* Starts late, so a page that is ready at once never flashes a bar. */
+    --animate-aln-progress: aln-progress 8s cubic-bezier(0.1, 0.7, 0.1, 1) 150ms both;
+
+    @keyframes aln-overlay-in {
+        from {
+            opacity: 0;
+            transform: scale(0.97);
+        }
+    }
+
+    @keyframes aln-fade-in {
+        from {
+            opacity: 0;
+        }
+    }
+
+    @keyframes aln-skeleton {
+        50% {
+            opacity: 0.45;
+        }
+    }
+
+    @keyframes aln-progress {
+        from {
+            transform: scaleX(0);
+        }
+
+        to {
+            transform: scaleX(0.92);
+        }
+    }
+}
+
+@layer base {
+    html {
+        color-scheme: dark;
+        background-color: var(--color-aln-canvas);
+        scrollbar-color: var(--ink-700) transparent;
+        scroll-padding-block-start: 4rem;
+    }
+
+    body {
+        min-block-size: 100dvh;
+        background-color: var(--color-aln-canvas);
+        color: var(--color-aln-text);
+        font-family: var(--font-sans);
+        font-size: var(--text-aln-body);
+        line-height: var(--text-aln-body--line-height);
+        font-optical-sizing: auto;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-aln-focus);
+        outline-offset: 2px;
+    }
+
+    ::selection {
+        background-color: color-mix(in oklab, var(--color-aln-focus) 35%, transparent);
+    }
+
+    button:not(:disabled),
+    [role='button']:not(:disabled) {
+        cursor: pointer;
+    }
+
+    /* Tabular figures keep columns and live readings from shifting. */
+    table,
+    output,
+    [data-numeric] {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+@layer components {
+    /* Floating chrome: content scrolls underneath. */
+    .aln-material {
+        background-color: color-mix(in oklab, var(--color-aln-canvas) 78%, transparent);
+        backdrop-filter: blur(20px) saturate(160%);
+    }
+
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+        .aln-material {
+            background-color: var(--color-aln-canvas);
+            backdrop-filter: none;
+        }
+    }
+}
+
+@media (prefers-contrast: more) {
+    :root {
+        --color-aln-line: #666e79;
+        --color-aln-text-secondary: var(--ink-200);
+        --color-aln-text-muted: var(--ink-200);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 140ms;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        transition-property: opacity, color, background-color, border-color;
+        animation-name: none;
+    }
+
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none;
+    }
+}
+
+/* Safari on iOS zooms the page when a field with smaller text takes focus. */
+@media (pointer: coarse) {
+    input:not([type='range']) {
+        font-size: max(1rem, 16px);
+    }
+}
+
+/*
+ * lightweight-charts injects unlayered styles that put its attribution over the last pane, where it
+ * covers readings. The corner under the value axis is the one place nothing is drawn.
+ */
+.aln-plot a#tv-attr-logo {
+    --fill: var(--color-aln-text-muted);
+    --stroke: transparent;
+
+    inset-block-end: -1.5rem;
+    inset-inline-start: calc(100% + 0.75rem);
+}

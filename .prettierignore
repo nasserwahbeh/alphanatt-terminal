@@ -1,0 +1,7 @@
+**/dist
+**/generated
+**/drizzle
+**/.react-router
+**/.turbo
+**/openapi.json
+pnpm-lock.yaml

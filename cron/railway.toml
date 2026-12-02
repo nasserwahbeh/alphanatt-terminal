@@ -1,7 +1,0 @@
-[build]
-builder = "DOCKERFILE"
-dockerfilePath = "Dockerfile"
-
-[deploy]
-# Run at 00:01 UTC daily
-cronSchedule = "1 0 * * *"

@@ -1,0 +1,2 @@
+DROP INDEX IF EXISTS "auth"."accounts_provider_id_account_id_index";--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "accounts_provider_id_account_id_index" ON "auth"."accounts" USING btree ("provider_id","account_id");
