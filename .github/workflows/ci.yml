@@ -32,7 +32,7 @@ jobs:
         env:
             ALN_TEST_DATABASE_URL: postgres://alphanatt:alphanatt@localhost:5432/alphanatt_test
         steps:
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
             - uses: pnpm/action-setup@v4
             - uses: actions/setup-node@v6
               with: { node-version: 24, cache: pnpm }
@@ -57,7 +57,7 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
             - uses: pnpm/action-setup@v4
             - uses: actions/setup-node@v6
               with: { node-version: 24, cache: pnpm }
@@ -70,7 +70,7 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
             - uses: actions/dependency-review-action@v4
               with: { fail-on-severity: high }
 
@@ -83,7 +83,7 @@ jobs:
                     - { package: '@alphanatt/web', entry: dist/node/index.js }
                     - { package: '@alphanatt/market', entry: dist/api.js }
         steps:
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
             - uses: docker/setup-buildx-action@v3
             - uses: docker/build-push-action@v6
               with:
