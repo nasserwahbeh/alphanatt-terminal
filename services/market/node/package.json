@@ -22,7 +22,7 @@
         "@alphanatt/postgres": "workspace:*",
         "@alphanatt/tracing": "workspace:*",
         "@hono/node-server": "catalog:",
-        "@hono/zod-openapi": "^1.6.3",
+        "@hono/zod-openapi": "^1.7.3",
         "drizzle-orm": "catalog:",
         "hono": "catalog:",
         "zod": "catalog:"
