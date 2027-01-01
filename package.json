@@ -29,7 +29,7 @@
         "jiti": "catalog:",
         "prettier": "catalog:",
         "prettier-plugin-tailwindcss": "catalog:",
-        "railway": "^3.20.3",
+        "railway": "^3.26.0",
         "tsx": "catalog:",
         "turbo": "catalog:",
         "typescript": "catalog:"
